@@ -126,6 +126,14 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.PhraseBookActivity"
+            android:exported="false"
+            android:label="常用语" />
+        <activity
+            android:name="nie.translator.rtranslator.tabitalk.PhraseBookActivity$PhraseShowActivity"
+            android:exported="false"
+            android:label="常用语" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
             android:exported="false"
             android:label="一键自检" />

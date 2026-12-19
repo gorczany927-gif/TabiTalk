@@ -87,8 +87,12 @@ public class HomeActivity extends Activity {
                 ui.mediumButton("一键自检", v -> startActivity(new Intent(this, SelfCheckActivity.class)))));
 
         root.addView(row(ui,
-                ui.mediumButton("历史", v -> startActivity(new Intent(this, HistoryActivity.class))),
-                ui.mediumButton("离线准备", v -> startActivity(new Intent(this, OfflinePrepActivity.class)))));
+                ui.mediumButton("常用语", v -> startActivity(new Intent(this, PhraseBookActivity.class))),
+                ui.mediumButton("历史", v -> startActivity(new Intent(this, HistoryActivity.class)))));
+        Button prep = ui.mediumButton("离线准备（下载模型）", v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pp.topMargin = ui.dp(12);
+        root.addView(prep, pp);
 
         voiceHint = ui.text("", 18, true);
         voiceHint.setPadding(0, ui.dp(12), 0, 0);
