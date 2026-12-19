@@ -210,6 +210,12 @@ dependencies {
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
     // TabiTalk: .tar.bz2 extraction of downloaded models (Apache-2.0)
     implementation 'org.apache.commons:commons-compress:1.27.1'
+    // TabiTalk: live camera (实时取景)
+    def camerax_version = '1.4.2'
+    implementation "androidx.camera:camera-core:${camerax_version}"
+    implementation "androidx.camera:camera-camera2:${camerax_version}"
+    implementation "androidx.camera:camera-lifecycle:${camerax_version}"
+    implementation "androidx.camera:camera-view:${camerax_version}"
     //JWS parser
     implementation group: 'com.nimbusds', name: 'nimbus-jose-jwt', version: '5.1'
     implementation files('libs/sqlite4java-android-release.aar')

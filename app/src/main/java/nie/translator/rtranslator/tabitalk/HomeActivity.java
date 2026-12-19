@@ -78,7 +78,7 @@ public class HomeActivity extends Activity {
                 ui.bigButton("对话", "我说中文 ⇄ 日本語", v -> openMode("walkieTalkie")),
                 ui.bigButton("拍照翻译", "菜单、招牌、说明", v -> startActivity(new Intent(this, PhotoTranslateActivity.class)))));
         root.addView(row(ui,
-                ui.bigButton("实时取景", "对着文字看翻译", v -> comingSoon("实时取景")),
+                ui.bigButton("实时取景", "对着文字看翻译", v -> startActivity(new Intent(this, LiveCameraActivity.class))),
                 ui.bigButton("收听", "日语广播、讲解变字幕", v -> comingSoon("收听"))));
 
         // smaller tools

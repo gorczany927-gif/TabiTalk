@@ -82,4 +82,22 @@ public final class RgbImage {
         }
         return new RgbImage(newW, newH, out);
     }
+
+    /** Rotates clockwise by 0, 90, 180 or 270 degrees (camera frames come rotated). */
+    public RgbImage rotate(int degrees) {
+        int d = ((degrees % 360) + 360) % 360;
+        if (d == 0) return this;
+        int nw = (d == 180) ? width : height, nh = (d == 180) ? height : width;
+        int[] out = new int[width * height];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int nx, ny;
+                if (d == 90) { nx = height - 1 - y; ny = x; }
+                else if (d == 180) { nx = width - 1 - x; ny = height - 1 - y; }
+                else { nx = y; ny = width - 1 - x; }
+                out[ny * nw + nx] = argb[y * width + x];
+            }
+        }
+        return new RgbImage(nw, nh, out);
+    }
 }

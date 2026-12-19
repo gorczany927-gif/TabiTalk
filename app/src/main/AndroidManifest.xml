@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS" />
     <uses-permission android:name="android.permission.BROADCAST_STICKY" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
@@ -109,6 +111,11 @@
             android:name="nie.translator.rtranslator.tabitalk.HistoryActivity"
             android:exported="false"
             android:label="历史" />
+        <activity
+            android:name="nie.translator.rtranslator.tabitalk.LiveCameraActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:label="实时取景" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
             android:exported="false"

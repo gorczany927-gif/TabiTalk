@@ -148,6 +148,12 @@ public class PhotoTranslateActivity extends Activity {
 
     private void takePhoto() {
         if (!OcrService.get(this).isInstalled()) { showMissingModelToast(); return; }
+        // the app declares CAMERA (for 实时取景), so the system camera app also needs it granted
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            status.setText("需要相机权限：用来拍菜单和招牌，照片只在手机里处理。");
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQUEST_CAMERA);
+            return;
+        }
         try {
             File dir = new File(getCacheDir(), "temporary_images");
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("mkdirs");
@@ -176,6 +182,14 @@ public class PhotoTranslateActivity extends Activity {
 
     private void showMissingModelToast() {
         Toast.makeText(this, "请先到“离线准备”下载拍照识字模型", Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQUEST_CAMERA) return;
+        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto();
+        else status.setText("没有相机权限：可以先用手机相机拍照，再点“相册”选这张照片。");
     }
 
     @Override
