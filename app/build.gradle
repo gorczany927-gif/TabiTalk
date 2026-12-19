@@ -154,7 +154,11 @@ android {
             'native/lib/win-x86_64/**',
             'com/sun/jna/aix-*/**',
             'com/sun/jna/darwin-*/**',
-            'com/sun/jna/win32-*/**'
+            'com/sun/jna/win32-*/**',
+            // TabiTalk: duplicate licence files from commons-compress/io/lang3 (licences are credited in THIRD_PARTY.md)
+            'META-INF/LICENSE*',
+            'META-INF/NOTICE*',
+            'META-INF/DEPENDENCIES'
         ])
     }
 }
@@ -198,6 +202,14 @@ dependencies {
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'  //latest.release
     //implementation 'com.microsoft.onnxruntime:onnxruntime-extensions-android:0.13.0'   //latest.release
     implementation files('libs/onnxruntime-extensions-release.aar')
+    // TabiTalk: sherpa-onnx 1.13.8 (Apache-2.0) for the offline Japanese voice (Supertonic TTS).
+    // Classes from the official AAR; its JNI lib and its own ONNX Runtime 1.28.2 are in src/main/jniLibs
+    // (ORT renamed to libsherpa_ort1.so so it doesn't clash with the app's ORT, see NOTES.md).
+    implementation files('libs/sherpa-onnx-1.13.8-classes.jar')
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24')  // aligns stdlib-jdk7/jdk8 (avoids duplicate classes)
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
+    // TabiTalk: .tar.bz2 extraction of downloaded models (Apache-2.0)
+    implementation 'org.apache.commons:commons-compress:1.27.1'
     //JWS parser
     implementation group: 'com.nimbusds', name: 'nimbus-jose-jwt', version: '5.1'
     implementation files('libs/sqlite4java-android-release.aar')

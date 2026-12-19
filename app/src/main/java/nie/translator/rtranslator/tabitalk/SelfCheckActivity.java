@@ -50,6 +50,11 @@ import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.downloader.DownloadManager;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.RecognizerListener;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder;
+
+import com.k2fsa.sherpa.onnx.GeneratedAudio;
 
 /**
  * TabiTalk 一键自检: checks the phone and the offline models without network, times each step,
@@ -128,7 +133,7 @@ public class SelfCheckActivity extends Activity {
             checkDevice();
             checkModels();
             checkTranslation();
-            report.add("语音识别样本", SelfCheckReport.Status.SKIP, -1, "下一版加入（需要内置日语/中文样本音频）");
+            checkVoiceRoundTrips();
             report.add("拍照识字（OCR）", SelfCheckReport.Status.SKIP, -1, "拍照翻译功能还没做");
             checkTts();
         } catch (Throwable t) {
@@ -195,6 +200,9 @@ public class SelfCheckActivity extends Activity {
         String modeName = mode == Translator.HY_MT ? "HY-MT" : mode == Translator.MOZILLA ? "Mozilla"
                 : (mode == Translator.MADLAD || mode == Translator.MADLAD_CACHE) ? "Madlad" : ("模式 " + mode);
         report.add("当前翻译模型", mode == Translator.HY_MT ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1, modeName);
+        boolean jaVoice = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
+        report.add("日语朗读语音（离线）", jaVoice ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
+                jaVoice ? "已安装" : "没有安装：手机自带日语语音时可以不装；否则请到首页 → 离线准备 下载");
         progress("正在测试翻译…");
     }
 
@@ -257,27 +265,184 @@ public class SelfCheckActivity extends Activity {
         }
     }
 
+    // ---- 4. voice: read a sentence aloud → speech recognition → translation ----
+    static final String JA_VOICE_TEXT = "すみません、駅はどこですか。";
+    static final String ZH_VOICE_TEXT = "请问最近的地铁站在哪里？";
+
+    @Nullable private TextToSpeech systemTts;
+
+    /** Starts the system TTS once (on the main thread, as Android requires) and waits for it. */
+    @Nullable
+    private TextToSpeech systemTts() throws InterruptedException {
+        if (systemTts != null) return systemTts;
+        final CountDownLatch ready = new CountDownLatch(1);
+        final int[] status = {TextToSpeech.ERROR};
+        final AtomicReference<TextToSpeech> holder = new AtomicReference<>();
+        main.post(() -> holder.set(new TextToSpeech(this, s -> {
+            status[0] = s;
+            ready.countDown();
+        })));
+        if (!ready.await(15, TimeUnit.SECONDS) || status[0] != TextToSpeech.SUCCESS) return null;
+        systemTts = holder.get();
+        return systemTts;
+    }
+
+    private boolean systemHasVoice(TextToSpeech tts, Locale locale) {
+        return tts != null && tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE;
+    }
+
+    /** Synthesizes {@code text} with the system TTS into 16 kHz mono float samples, or null. */
+    @Nullable
+    private float[] systemSample(TextToSpeech tts, Locale locale, String text) throws Exception {
+        if (!systemHasVoice(tts, locale)) return null;
+        tts.setLanguage(locale);
+        final File file = new File(getCacheDir(), "selfcheck_" + locale.getLanguage() + ".wav");
+        final CountDownLatch done = new CountDownLatch(1);
+        final String id = "sample_" + locale.getLanguage();
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) { }
+            @Override public void onDone(String utteranceId) { done.countDown(); }
+            @Override public void onError(String utteranceId) { done.countDown(); }
+        });
+        if (tts.synthesizeToFile(text, null, file, id) != TextToSpeech.SUCCESS) return null;
+        done.await(20, TimeUnit.SECONDS);
+        if (!file.isFile() || file.length() < 1000) return null;
+        AudioUtil.Wav wav = AudioUtil.decodeWav(java.nio.file.Files.readAllBytes(file.toPath()));
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+        return AudioUtil.resample(wav.samples, wav.sampleRate, Recorder.SAMPLE_RATE_CANDIDATES[0]);
+    }
+
+    private void checkVoiceRoundTrips() {
+        progress("正在测试语音识别…");
+        Global global = (Global) getApplication();
+        Recognizer recognizer = global.getSpeechRecognizer();
+        Translator translator = global.getTranslator();
+        if (recognizer == null || translator == null) {
+            report.add("语音识别", SelfCheckReport.Status.FAIL, -1, "语音模型还没加载：请先从首页打开一次“对话”，再回来自检");
+            return;
+        }
+        CustomLocale ja = new CustomLocale(this, "jpn");
+        CustomLocale zh = new CustomLocale(this, "zho");
+        try {
+            TextToSpeech tts = systemTts();
+            // Japanese sample: system voice if the phone has one, otherwise the offline Japanese voice
+            float[] jaSample = systemSample(tts, Locale.JAPAN, JA_VOICE_TEXT);
+            String jaSource = "系统语音";
+            if (jaSample == null && ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE)) {
+                GeneratedAudio audio = JapaneseVoice.get(this).synthesize(JA_VOICE_TEXT);
+                if (audio != null) {
+                    jaSample = AudioUtil.resample(audio.getSamples(), audio.getSampleRate(), Recorder.SAMPLE_RATE_CANDIDATES[0]);
+                    jaSource = "离线日语语音";
+                }
+            }
+            if (jaSample == null) {
+                report.add("语音 日→中", SelfCheckReport.Status.SKIP, -1, "没有日语语音可以生成测试录音：请先到 离线准备 下载日语朗读语音");
+            } else {
+                roundTrip(recognizer, translator, "语音 日→中（" + jaSource + "）", JA_VOICE_TEXT, jaSample, ja, zh);
+            }
+            float[] zhSample = systemSample(tts, Locale.SIMPLIFIED_CHINESE, ZH_VOICE_TEXT);
+            if (zhSample == null) {
+                report.add("语音 中→日", SelfCheckReport.Status.SKIP, -1, "手机的中文语音不能生成测试录音");
+            } else {
+                roundTrip(recognizer, translator, "语音 中→日（系统语音）", ZH_VOICE_TEXT, zhSample, zh, ja);
+            }
+        } catch (Throwable t) {
+            report.add("语音识别", SelfCheckReport.Status.FAIL, -1, t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+    }
+
+    /** Recognises {@code audio} (16 kHz) as {@code from}, compares with {@code expected}, then translates it. */
+    private void roundTrip(Recognizer recognizer, Translator translator, String step, String expected, float[] audio, CustomLocale from, CustomLocale to) throws InterruptedException {
+        progress("正在识别：" + expected);
+        final CountDownLatch done = new CountDownLatch(1);
+        final AtomicReference<String> heard = new AtomicReference<>(null);
+        final AtomicReference<String> error = new AtomicReference<>(null);
+        RecognizerListener listener = new RecognizerListener() {
+            @Override
+            public void onSpeechRecognizedResult(String text, CustomLocale language, double confidenceScore, boolean isFinal) {
+                if (isFinal) {
+                    heard.set(text);
+                    done.countDown();
+                }
+            }
+
+            @Override
+            public void onError(int[] reasons, long value) {
+                StringBuilder sb = new StringBuilder("错误码");
+                if (reasons != null) for (int r : reasons) sb.append(' ').append(r);
+                error.set(sb.toString());
+                done.countDown();
+            }
+        };
+        recognizer.addCallback(listener);
+        long t0 = System.currentTimeMillis();
+        try {
+            recognizer.recognize(audio, 1, from);
+            if (!done.await(60, TimeUnit.SECONDS)) error.set("超过 60 秒没有结果");
+        } finally {
+            recognizer.removeCallback(listener);
+        }
+        long asrMs = System.currentTimeMillis() - t0;
+        String text = heard.get();
+        if (text == null || text.trim().isEmpty()) {
+            report.add(step + " 识别", SelfCheckReport.Status.FAIL, asrMs, "没有听出内容" + (error.get() != null ? "（" + error.get() + "）" : ""));
+            return;
+        }
+        double sim = AudioUtil.similarity(expected, text);
+        report.add(step + " 识别", sim >= 0.6 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, asrMs,
+                "听到：" + text.trim() + "（准确度 " + Math.round(sim * 100) + "%）");
+        translateOne(translator, text.trim(), from, to, step + " 翻译");
+    }
+
     // ---- 5. text to speech ----
     private void checkTts() {
         progress("正在测试朗读…");
-        final CountDownLatch ready = new CountDownLatch(1);
-        final AtomicReference<TextToSpeech> holder = new AtomicReference<>();
-        final int[] initStatus = {TextToSpeech.ERROR};
-        main.post(() -> holder.set(new TextToSpeech(this, status -> {
-            initStatus[0] = status;
-            ready.countDown();
-        })));
         try {
-            if (!ready.await(15, TimeUnit.SECONDS) || initStatus[0] != TextToSpeech.SUCCESS) {
-                report.add("朗读引擎", SelfCheckReport.Status.FAIL, -1, "系统朗读（TTS）启动失败：请在手机设置里安装“Google 文字转语音”");
-                return;
+            TextToSpeech tts = systemTts();
+            if (tts == null) {
+                report.add("朗读引擎", SelfCheckReport.Status.FAIL, -1, "系统朗读（TTS）启动失败");
             }
-            TextToSpeech tts = holder.get();
-            speakOne(tts, Locale.JAPAN, "いらっしゃいませ。ご注文はお決まりですか？", "朗读日语");
-            speakOne(tts, Locale.SIMPLIFIED_CHINESE, "您好，这是旅日通的朗读测试。", "朗读中文");
-            tts.shutdown();
+            if (systemHasVoice(tts, Locale.JAPAN)) {
+                speakOne(tts, Locale.JAPAN, "いらっしゃいませ。ご注文はお決まりですか？", "朗读日语（系统语音）");
+            } else if (ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE)) {
+                speakOffline("いらっしゃいませ。ご注文はお決まりですか？", "朗读日语（离线日语语音）");
+            } else {
+                report.add("朗读日语", SelfCheckReport.Status.FAIL, -1, "手机没有日语语音：请到首页 → 离线准备，下载“日语朗读语音”");
+            }
+            if (tts != null) speakOne(tts, Locale.SIMPLIFIED_CHINESE, "您好，这是旅日通的朗读测试。", "朗读中文");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } finally {
+            if (systemTts != null) {
+                systemTts.shutdown();
+                systemTts = null;
+            }
+        }
+    }
+
+    private void speakOffline(String text, String step) throws InterruptedException {
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch finished = new CountDownLatch(1);
+        final AtomicLong startedAt = new AtomicLong(-1);
+        long t0 = System.currentTimeMillis();
+        JapaneseVoice.get(this).speak(text, true, step, new UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) {
+                startedAt.set(System.currentTimeMillis());
+                started.countDown();
+            }
+            @Override public void onDone(String utteranceId) { finished.countDown(); }
+            @Override public void onError(String utteranceId) { started.countDown(); finished.countDown(); }
+            @Override public void onStop(String utteranceId, boolean interrupted) { started.countDown(); finished.countDown(); }
+        });
+        started.await(30, TimeUnit.SECONDS);
+        finished.await(30, TimeUnit.SECONDS);
+        long latency = startedAt.get() > 0 ? startedAt.get() - t0 : -1;
+        if (latency < 0) {
+            report.add(step, SelfCheckReport.Status.FAIL, -1, "没有开始朗读");
+        } else {
+            report.add(step, latency <= 2500 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, latency,
+                    "开始朗读用时 " + latency + " ms（第一次会多花时间加载），离线可用");
         }
     }
 

@@ -33,6 +33,11 @@ import java.util.Set;
 public class TTS {
     //object
     private TextToSpeech tts;
+    // TabiTalk: offline Japanese voice used when the system TTS has no Japanese (e.g. Huawei phones)
+    private final Context appContext;
+    private volatile boolean japaneseFallback = false;
+    @Nullable
+    private UtteranceProgressListener progressListener;
 
     //Attributes used for getting the supported languages
     private static Thread getSupportedLanguageThread;
@@ -42,6 +47,7 @@ public class TTS {
 
 
     public TTS(Context context, final InitListener listener) {
+        appContext = context.getApplicationContext();
         tts = new TextToSpeech(context, new TextToSpeech.OnInitListener() {
             @Override
             public void onInit(int status) {
@@ -93,6 +99,10 @@ public class TTS {
     }
 
     public int speak(CharSequence text, int queueMode, Bundle params, String utteranceId) {
+        if (japaneseFallback) {  // TabiTalk
+            nie.translator.rtranslator.tabitalk.JapaneseVoice.get(appContext).speak(String.valueOf(text), queueMode == TextToSpeech.QUEUE_FLUSH, utteranceId, progressListener);
+            return TextToSpeech.SUCCESS;
+        }
         if (isActive()) {
             return tts.speak(text, queueMode, params, utteranceId);
         }
@@ -101,6 +111,9 @@ public class TTS {
 
     @Nullable
     public Voice getVoice() {
+        if (japaneseFallback) {
+            return null;  // TabiTalk: forces callers to call setLanguage() for the next sentence
+        }
         if (isActive()) {
             return tts.getVoice();
         }
@@ -116,6 +129,7 @@ public class TTS {
     }
 
     public int setOnUtteranceProgressListener(UtteranceProgressListener listener) {
+        progressListener = listener;
         if (isActive()) {
             return tts.setOnUtteranceProgressListener(listener);
         }
@@ -123,13 +137,32 @@ public class TTS {
     }
 
     public int setLanguage(CustomLocale loc, Context context) {
+        japaneseFallback = false;
+        int result = TextToSpeech.ERROR;
         if (isActive()) {
-            return tts.setLanguage(new Locale(loc.getLocale().getLanguage()));
+            result = tts.setLanguage(new Locale(loc.getLocale().getLanguage()));
         }
-        return TextToSpeech.ERROR;
+        // TabiTalk: no (working) system voice for Japanese -> use the offline Japanese voice if installed
+        if (result < TextToSpeech.LANG_AVAILABLE && nie.translator.rtranslator.tabitalk.JapaneseVoice.isJapanese(loc)) {
+            nie.translator.rtranslator.tabitalk.JapaneseVoice voice = nie.translator.rtranslator.tabitalk.JapaneseVoice.get(appContext);
+            if (voice.isInstalled()) {
+                japaneseFallback = true;
+                voice.preload();
+                return TextToSpeech.LANG_AVAILABLE;
+            }
+        }
+        return result;
+    }
+
+    /** TabiTalk: true when Japanese is read by the offline voice instead of the system TTS. */
+    public boolean isUsingOfflineJapaneseVoice() {
+        return japaneseFallback;
     }
 
     public int stop() {
+        if (japaneseFallback) {
+            nie.translator.rtranslator.tabitalk.JapaneseVoice.get(appContext).stop();
+        }
         if (isActive()) {
             return tts.stop();
         }
@@ -233,6 +266,17 @@ public class TTS {
 
                                 ttsLanguages.add(language);
                             }
+                        }
+                    }
+                    // TabiTalk: Japanese can always be read when the offline Japanese voice is installed
+                    if (nie.translator.rtranslator.tabitalk.JapaneseVoice.get(context).isInstalled()) {
+                        boolean hasJapanese = false;
+                        for (CustomLocale l : ttsLanguages) {
+                            if (nie.translator.rtranslator.tabitalk.JapaneseVoice.isJapanese(l)) { hasJapanese = true; break; }
+                        }
+                        if (!hasJapanese) {
+                            ttsLanguages.add(new CustomLocale(context, new Locale("ja", "JP")));
+                            foundLanguage = true;
                         }
                     }
                     if (foundLanguage) {    // start TTS if the above lines find at least 1 supported language

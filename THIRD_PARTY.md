@@ -25,6 +25,10 @@ not checked for this file it says "see project"; check before redistributing.
 | [Bouncy Castle](https://www.bouncycastle.org/) (bcprov 1.83 in app; 1.87 in CI only) | Crypto in app; deterministic signing key in CI | Bouncy Castle Licence (MIT-style) |
 | [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt) 5.1 | JWS parsing | Apache-2.0 |
 | [sqlite4java](https://bitbucket.org/almworks/sqlite4java) (bundled AAR) | Dictionary database | Apache-2.0 |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 (classes + JNI lib from the official Android AAR) | Offline Japanese text-to-speech | Apache-2.0 |
+| ONNX Runtime 1.28.2 bundled inside sherpa-onnx's AAR (file renamed to `libsherpa_ort1.so`) | Runs the TTS models | MIT |
+| [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) 1.27.1 (+ Commons IO, Commons Lang) | Unpacking `.tar.bz2` model archives | Apache-2.0 |
+| [Kotlin standard library](https://kotlinlang.org/) 1.9.24 | Needed by sherpa-onnx's Kotlin API | Apache-2.0 |
 | [Gson](https://github.com/google/gson), AndroidX (Room, WorkManager, Preference, …), Material Components | App framework | Apache-2.0 |
 | [RadioGroupPlus](https://github.com/worker8/RadioGroupPlus) 1.0.1 | UI widget | see project |
 
@@ -42,7 +46,7 @@ RTranslator's author.
 | [MADLAD-400 3B](https://github.com/google-research/google-research/tree/master/madlad_400) | Optional translation model | Apache-2.0 |
 | [Tatoeba](https://tatoeba.org) sentences | Optional translation improvement | CC BY 2.0 FR |
 | Translation dictionaries (Wiktionary, FreeDict, Apertium data, prepared by RTranslator) | Word-level help | see project (sources include CC BY-SA and GPL data) |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) multilingual TTS, int8, packaged by sherpa-onnx (`sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, from github.com/k2-fsa/sherpa-onnx releases "tts-models") | Offline Japanese voice when the phone has none | Model weights: OpenRAIL-M (use-based restrictions); Supertone sample code: MIT |
 | NLLB-200 distilled 600M (code still present upstream, not used by default) | — | CC BY-NC 4.0 |
 
-Planned in later rounds (will be added here when used): PaddleOCR PP-OCRv5 mobile (Apache-2.0),
-sherpa-onnx (Apache-2.0) and its TTS voices.
+Planned in later rounds (will be added here when used): PaddleOCR PP-OCRv5 mobile (Apache-2.0).

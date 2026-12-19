@@ -2,7 +2,7 @@
 
 ## 中文简要说明
 
-- 这个仓库是 RTranslator 的分支。我们跟的是上游 **3.0.0-beta2** 版本（v3.00 分支，比这个版本还多 10 个小改动，比如深色模式），不需要合并或变基。
+- 这个仓库是 RTranslator 的分支。最初基于上游 **3.0.0-beta2** 版本；12 月 19 日因为 beta2 在用户手机上下载模型卡在 0%，合并了上游 `development` 分支（2026-12-17，含下载修复），之后跟踪它。
 - 上游 3.x 已经带了腾讯 **HY-MT1.5-1.8B** 翻译模型（约 1.8 GB 下载、运行时约 1.9 GB 内存）。8 GB 内存的手机可以用：HY-MT 加上 Whisper 语音识别约占 2.8 GB，低于应用可用的大约 4 GB。还要在你手机上实际跑一次自检确认。
 - 第一次打开应用、下载完语音模型后，会出现“选择翻译模型”的页面，我们已经默认选好 HY-MT，你只要点下载。
 - 应用名改成“旅日通”，包名 `com.tabitalk.app`，可以和原版 RTranslator 同时装。界面统一为简体中文，默认语言对是 中文 ⇄ 日语。
@@ -18,10 +18,20 @@
 | Upstream default branch | `v3.00` |
 | Newest 3.x tag | `3.0.0-beta2` (2026-10-12, commit `8414d8d`) |
 | Fork base commit | `ae96b00` on `v3.00` = `3.0.0-beta2` + 10 commits (dark theme, theme colours, README) |
-| Fork working branch | `main` (created from `v3.00`; CI builds `main`) |
+| Now tracking | upstream `development` at `f773dac` (2026-12-17), merged 2026-12-19 |
+| Fork working branch | `main` (CI builds `main`) |
 
-The fork is **ahead of** `3.0.0-beta2`, not behind it, so no merge/rebase was needed.
-To pull upstream fixes later: fetch `niedev/RTranslator` `v3.00` and merge into `main`.
+Why `development` and not the tag: on the owner's phone (Huawei, Android 12, China + VPN) the
+3.0.0-beta2 downloader stayed at 0 % while the browser could download the same file. Upstream
+`development` has 37 newer commits incl. "Optimized download performance and fixed some bugs",
+crash handling, step-based loading, OpenCC for Simplified/Traditional Chinese, a translator queue
+(`translateQueued`) and ISO 639-3 language codes (`zho`, `jpn`, `eng`; `CustomLocale(context, code)`).
+With it, downloads worked. Everything on `v3.00` is contained in `development` except a README
+commit. To pull upstream fixes later: fetch `development` and merge into `main`; re-run the
+strings merge (`values/strings.xml` = upstream English replaced by `values-zh-rCN`).
+
+**Models must never be re-downloaded by an update:** keep the applicationId, the signing key and the
+upstream `DownloadInfo` names/paths (`Global.get*DownloadInfo`). Check them after every upstream merge.
 
 ### Is HY-MT1.5-1.8B usable on an 8 GB phone?
 
@@ -99,6 +109,28 @@ of the CI build; the workflow caches it with ccache.
 - `TravelGlossary` (pure Java, unit-tested): HY-MT prompt now uses the model card's Chinese template
   whenever Chinese is source or target, and adds terminology-intervention lines only for glossary
   terms present in the sentence (お会計→结账 …), so normal sentences keep the short prompt.
+
+## Changes made in round 3
+
+- **Offline Japanese voice** (owner's Huawei has no Japanese system TTS): sherpa-onnx 1.13.8 +
+  Supertonic 3 int8 (31 languages incl. `ja`; ~0.35–0.6 s to synthesize a sentence on an x86 CPU,
+  load 0.5 s). `tabitalk/JapaneseVoice` (synthesis + AudioTrack playback, TextToSpeech-style
+  callbacks). Hooked into upstream `tools/TTS.java`: when the system can't set Japanese and the
+  voice is installed, `setLanguage` switches to it, `speak/stop` go to it, `getVoice()` returns null
+  (forces `TTSEngine` to call `setLanguage` for every sentence), and the supported-languages list gains Japanese.
+- **ONNX Runtime clash:** sherpa's JNI lib needs `OrtGetApiBase@VERS_1.28.2`; the app ships ORT 1.32.0,
+  whose symbols are versioned differently, so the two can't share one `libonnxruntime.so`. The
+  JNI lib's `DT_NEEDED` and its ORT copy's `DT_SONAME` were renamed in place (same length, no
+  layout change) to `libsherpa_ort1.so`; both are in `app/src/main/jniLibs/arm64-v8a/`. Classes
+  come from the AAR's `classes.jar` (`app/libs/sherpa-onnx-1.13.8-classes.jar`, needs kotlin-stdlib).
+  To update sherpa: take the new AAR, repeat the byte rename (see git history of this note).
+- **Offline prep screen** `tabitalk/OfflinePrepActivity`: status of every model, storage used, download
+  of TabiTalk's own models with `ResumableDownloader` (HTTP Range resume, 12 automatic retries with
+  growing pauses, next source on failure, size + SHA-256 check, free-space check) and
+  `ModelInstaller` (tar.bz2 → temp folder → swap in), plus "从手机存储导入" for an archive
+  downloaded in the browser. Model list: `tabitalk/ModelCatalog` (URL, size, SHA-256 pinned).
+- **Self-check** now also does voice round trips: synthesize a Japanese sentence (system voice or
+  offline voice) and a Chinese one (system voice) → Whisper → similarity to the text → translation.
 
 ## Build and signing (CI)
 

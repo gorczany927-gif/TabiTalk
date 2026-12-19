@@ -98,6 +98,10 @@
             android:launchMode="singleTop"
             android:label="@string/app_name" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.OfflinePrepActivity"
+            android:exported="false"
+            android:label="离线准备" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
             android:exported="false"
             android:label="一键自检" />

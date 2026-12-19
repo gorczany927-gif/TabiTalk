@@ -35,6 +35,16 @@ import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
  * Built in code (no XML) to keep it small and easy to restyle.
  */
 public class HomeActivity extends Activity {
+    private TextView voiceHint;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (voiceHint != null) {
+            boolean installed = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
+            voiceHint.setText(installed ? "" : "提示：如果手机读不出日语（比如华为手机），点这里下载“日语朗读语音”。");
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +80,16 @@ public class HomeActivity extends Activity {
         root.addView(row(ui,
                 ui.mediumButton("文字翻译", v -> openMode("text")),
                 ui.mediumButton("一键自检", v -> startActivity(new Intent(this, SelfCheckActivity.class)))));
+
+        Button prep = ui.mediumButton("离线准备（下载模型）", v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pp.topMargin = ui.dp(12);
+        root.addView(prep, pp);
+
+        voiceHint = ui.text("", 18, true);
+        voiceHint.setPadding(0, ui.dp(12), 0, 0);
+        voiceHint.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        root.addView(voiceHint);
 
         TextView hint = ui.text("第一次使用请连 Wi-Fi 下载模型。出问题时点“一键自检”，再点“复制报告”发给开发者。", 18, false);
         hint.setPadding(0, ui.dp(16), 0, 0);
