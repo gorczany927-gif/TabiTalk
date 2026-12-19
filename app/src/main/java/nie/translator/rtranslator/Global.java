@@ -17,8 +17,10 @@
 package nie.translator.rtranslator;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.Application;
+import android.app.ApplicationExitInfo;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -29,11 +31,13 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.ProcessLifecycleOwner;
 
 import com.konovalov.vad.silero.Vad;
 import com.konovalov.vad.silero.VadSilero;
@@ -43,6 +47,7 @@ import com.konovalov.vad.silero.config.SampleRate;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.List;
 
 import nie.translator.rtranslator.access.AccessActivity;
 import nie.translator.rtranslator.bluetooth.BluetoothCommunicator;
@@ -75,7 +80,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         FIRST,
         SECOND
     }
-    public static final boolean ONLY_TEXT_TRANSLATION_MODE = false;
+    public static boolean ONLY_TEXT_TRANSLATION_MODE = false;
     public static final boolean USE_EXTERNAL_MEMORY_FOR_RESOURCES = false;
 
     public static final int REQUEST_CODE_PERMISSIONS_NOTIFICATIONS = 5;
@@ -103,6 +108,18 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private Translator translator;
     @Nullable
     private Recognizer speechRecognizer;
+    private volatile boolean translatorInitializing = false;
+    private volatile boolean speechRecognizerInitializing = false;
+    private volatile boolean translatorInitialized = false;
+    private volatile boolean speechRecognizerInitialized = false;
+    private volatile boolean modelsInitializing = false;
+    @Nullable
+    private ErrorInfo translatorError = null;
+    @Nullable
+    private ErrorInfo speechRecognizerError = null;
+    @Nullable
+    private InitEngineListener initEngineListener = null;
+    private final Object initEngineListenerLock = new Object();
     private String name = "";
     private int micSensitivity = -1;
     private int speechTimeout = -1;
@@ -121,7 +138,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private boolean whisperReducedRam;
     private int translationMode;
     private VadSilero vad;
-    private boolean modelsLoaded = false;
+    private boolean unhandledAppCrashOnLastRun = false;
 
     @Override
     public void onCreate() {
@@ -129,7 +146,9 @@ public class Global extends Application implements DefaultLifecycleObserver {
         mainHandler = new Handler(Looper.getMainLooper());
         recentPeersDataManager = new RecentPeersDataManager(this);
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings
-        //initializeBluetoothCommunicator();
+
+        unhandledAppCrashOnLastRun = checkAppCrashOnLastRun();
+
         getMicSensitivity();
         createNotificationChannel();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
@@ -138,6 +157,21 @@ public class Global extends Application implements DefaultLifecycleObserver {
         useMozillaForVoiceTranslation = sharedPreferences.getBoolean("useMozillaForVoiceTranslation", false);
         whisperReducedRam = sharedPreferences.getBoolean("whisperReducedRam", getTotalRamSize() <= 7000);
         translationMode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+
+        long time = System.currentTimeMillis();
+        vad = Vad.builder()
+                .setContext(Global.this)
+                .setSampleRate(SampleRate.SAMPLE_RATE_16K)
+                .setFrameSize(FrameSize.FRAME_SIZE_512)
+                .setMode(Mode.NORMAL)
+                .setSilenceDurationMs(300)
+                .setSpeechDurationMs(50)
+                .build();
+        android.util.Log.i("performance_vad", "Vad initialization: " + (System.currentTimeMillis() - time) + "ms");
+
+        Translator.initializeNllbLanguagesCodes(this);
+        Translator.initializeMadladLanguagesCodes(this);
+        Translator.initializeMozillaLanguagesCodes(this);
 
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
             REQUIRED_PERMISSIONS_PAIRING = new String[]{
@@ -161,28 +195,254 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
-    public void initializeTranslator(Translator.GeneralListener initListener){
-        if(translator == null) {
-            translator = new Translator(this, getTranslationMode(), isUseMozillaForVoiceTranslation(), isUseTatoeba(), isUseTranslationDictionaries(), initListener);
+    private boolean checkAppCrashOnLastRun() {
+        boolean appCrashedOnLastRun = false;
+        SharedPreferences prefs = getSharedPreferences("default", Context.MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+
+            // Get the most recent exit reason (0 = current process, 1 = max records to return)
+            List<ApplicationExitInfo> exitInfoList = am.getHistoricalProcessExitReasons(getPackageName(), 0, 1);
+
+            if (!exitInfoList.isEmpty()) {
+                ApplicationExitInfo exitInfo = exitInfoList.get(0);
+
+                // Check if the app was actively being used by the user when it died
+                boolean wasInForeground = exitInfo.getImportance() == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+
+                if (wasInForeground) {
+                    switch (exitInfo.getReason()) {
+
+                        case ApplicationExitInfo.REASON_LOW_MEMORY:
+                        case ApplicationExitInfo.REASON_CRASH_NATIVE:
+                        case ApplicationExitInfo.REASON_CRASH:
+                            appCrashedOnLastRun = true;
+                            Log.e("CrashDetection", "App crashed in the previous run.");
+                            break;
+                    }
+                }
+            }
         }else{
-            initListener.onSuccess();
+            // Check the flag on startup
+            boolean dirtyExit = prefs.getBoolean("is_running_in_foreground", false);
+
+            if (dirtyExit) {
+                appCrashedOnLastRun = true;
+                Log.e("CrashDetection", "App crashed in the previous run.");
+            }
+        }
+
+        // Register lifecycle observer to track foreground/background transitions, for API <= 29 (Android 10) check
+        ProcessLifecycleOwner.get().getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            @SuppressLint("ApplySharedPref")
+            @Override
+            public void onStart(@NonNull LifecycleOwner owner) {
+                // App is entering the foreground
+                prefs.edit().putBoolean("is_running_in_foreground", true).commit();
+            }
+
+            @SuppressLint("ApplySharedPref")
+            @Override
+            public void onStop(@NonNull LifecycleOwner owner) {
+                // App safely entered the background.
+                // If the OS kills it now (background kill), it's normal system behavior, not a foreground crash.
+                prefs.edit().putBoolean("is_running_in_foreground", false).commit();
+            }
+        });
+
+        return appCrashedOnLastRun;
+    }
+
+
+    public void initializeEngine(){
+        if(translator == null && !translatorInitializing){
+            Log.i("app", "Engine initialization");
+            final long initTime = System.currentTimeMillis();
+            final long[] time = {System.currentTimeMillis()};
+            modelsInitializing = true;
+            // translator initialization
+            initializeTranslator(new Translator.GeneralListener() {
+                @Override
+                public void onSuccess() {
+                    android.util.Log.i("performance_init", "Translator initialization: " + (System.currentTimeMillis() - time[0]) + "ms");
+                    time[0] = System.currentTimeMillis();
+
+                    // tts initialization
+                    getLanguagesAndCheckTTS(false, false, new Global.GetLocalesListListener() {
+                        @Override
+                        public void onSuccess(ArrayList<CustomLocale> result) {
+                            android.util.Log.i("performance_init", "TTS check: " + (System.currentTimeMillis() - time[0]) + "ms");
+                            InitEngineListener listener;
+                            synchronized (initEngineListenerLock) {
+                                listener = initEngineListener;
+                            }
+                            if(listener != null) listener.onTTSInitialized();
+                        }
+
+                        @Override
+                        public void onFailure(int[] reasons, long value) {
+                            InitEngineListener listener;
+                            synchronized (initEngineListenerLock) {
+                                listener = initEngineListener;
+                            }
+                            if(listener != null) listener.onTTSError(reasons, value);
+                        }
+                    });
+
+                    // speech recognizer initialization
+                    if(!ONLY_TEXT_TRANSLATION_MODE && speechRecognizer == null) {
+                        initializeSpeechRecognizer(new NeuralNetworkApi.InitListener() {
+                            @Override
+                            public void onInitializationFinished() {
+                                modelsInitializing = false;
+                                android.util.Log.i("performance_init", "Speech recognizer initialization: " + (System.currentTimeMillis() - time[0]) + "ms");
+                                android.util.Log.i("performance_init", "App initialization: " + (System.currentTimeMillis() - initTime) + "ms");
+                                //here we do nothing else, the engine callback is already managed inside the method initializeSpeechRecognizer
+                            }
+
+                            @Override
+                            public void onError(int[] reasons, long value) {
+                                modelsInitializing = false;
+                                //here we do nothing else, the error is already managed inside the method initializeSpeechRecognizer
+                            }
+                        });
+                    }else{
+                        modelsInitializing = false;
+                    }
+                }
+
+                @Override
+                public void onFailure(int[] reasons, long value) {
+                    modelsInitializing = false;
+                    //here we do nothing else, the error is already managed inside the method initializeTranslator
+                }
+            });
         }
     }
 
-    public void initializeSpeechRecognizer(NeuralNetworkApi.InitListener initListener){
-        if(speechRecognizer == null) {
-            vad = Vad.builder()
-                    .setContext(this)
-                    .setSampleRate(SampleRate.SAMPLE_RATE_16K)
-                    .setFrameSize(FrameSize.FRAME_SIZE_512)
-                    .setMode(Mode.NORMAL)
-                    .setSilenceDurationMs(300)
-                    .setSpeechDurationMs(50)
-                    .build();
-            speechRecognizer = new Recognizer(this, true, initListener);
-        }else{
-            initListener.onInitializationFinished();
+    public void setInitEngineListener(@Nullable InitEngineListener initEngineListener) {
+        synchronized (initEngineListenerLock) {
+            this.initEngineListener = initEngineListener;
         }
+    }
+
+    public boolean registerInitEngineListenerIfTranslatorNotInitialized(InitEngineListener listener) {
+        synchronized (initEngineListenerLock) {
+            if (translatorInitialized) {
+                return false;
+            }
+
+            setInitEngineListener(listener);
+            return true;
+        }
+    }
+
+    public boolean registerInitEngineListenerIfRecognizerNotInitialized(InitEngineListener listener) {
+        synchronized (initEngineListenerLock) {
+            if (speechRecognizerInitialized) {
+                return false;
+            }
+
+            setInitEngineListener(listener);
+            return true;
+        }
+    }
+
+    public boolean isTranslatorInitializing() {
+        return translatorInitializing;
+    }
+
+    public boolean isTranslatorInitialized() {
+        return translatorInitialized;
+    }
+
+    public boolean isSpeechRecognizerInitializing() {
+        return speechRecognizerInitializing;
+    }
+
+    public boolean isSpeechRecognizerInitialized() {
+        return speechRecognizerInitialized;
+    }
+
+    public void resetTranslationError(){
+        translatorError = null;
+    }
+
+    public void resetSpeechRecognizerError(){
+        speechRecognizerError = null;
+        if(speechRecognizer != null) {
+            speechRecognizer.destroy();
+            speechRecognizer = null;
+        }
+    }
+
+    @Nullable
+    public ErrorInfo getTranslatorError() {
+        return translatorError;
+    }
+
+    @Nullable
+    public ErrorInfo getSpeechRecognizerError() {
+        return speechRecognizerError;
+    }
+
+    public void initializeTranslator(@Nullable Translator.GeneralListener initListener){
+        translatorInitializing = true;
+        // translator initialization
+        translator = new Translator(this, getTranslationMode(), isUseMozillaForVoiceTranslation(), isUseTatoeba(), isUseTranslationDictionaries(), new Translator.GeneralListener() {
+            @Override
+            public void onSuccess() {
+                InitEngineListener listener;
+                synchronized (initEngineListenerLock) {
+                    translatorInitialized = true;
+                    translatorInitializing = false;
+                    listener = initEngineListener;
+                }
+                if (listener != null) listener.onTranslatorInitialized();
+                if(initListener != null) initListener.onSuccess();
+            }
+
+            @Override
+            public void onFailure(int[] reasons, long value) {
+                InitEngineListener listener;
+                synchronized (initEngineListenerLock) {
+                    translatorInitializing = false;
+                    listener = initEngineListener;
+                }
+                translatorError = new ErrorInfo(reasons, value);
+                if(listener != null) listener.onTranslatorError(reasons, value);
+                if(initListener != null) initListener.onFailure(reasons, value);
+            }
+        });
+    }
+
+    public void initializeSpeechRecognizer(@Nullable NeuralNetworkApi.InitListener initListener){
+        speechRecognizerInitializing = true;
+        speechRecognizer = new Recognizer(Global.this, true, new NeuralNetworkApi.InitListener() {
+            @Override
+            public void onInitializationFinished() {
+                InitEngineListener listener;
+                synchronized (initEngineListenerLock) {
+                    speechRecognizerInitialized = true;
+                    speechRecognizerInitializing = false;
+                    listener = initEngineListener;
+                }
+                if(listener != null) listener.onSpeechRecognizerInitialized();
+                if(initListener != null) initListener.onInitializationFinished();
+            }
+
+            @Override
+            public void onError(int[] reasons, long value) {
+                InitEngineListener listener;
+                synchronized (initEngineListenerLock) {
+                    speechRecognizerInitializing = false;
+                    listener = initEngineListener;
+                }
+                speechRecognizerError = new ErrorInfo(reasons, value);
+                if(listener != null) listener.onSpeechRecognizerError(reasons, value);
+                if(initListener != null) initListener.onError(reasons, value);
+            }
+        });
     }
 
     public void initializeBluetoothCommunicator(){
@@ -214,35 +474,37 @@ public class Global extends Application implements DefaultLifecycleObserver {
         return vad;
     }
 
-    public boolean areModelsLoaded() {
-        return modelsLoaded;
+    public boolean doModelsExist() {
+        return translator != null && (ONLY_TEXT_TRANSLATION_MODE || speechRecognizer != null);
     }
 
-    public void setModelsLoaded(boolean areModelsLoaded) {
-        this.modelsLoaded = areModelsLoaded;
+    public boolean areModelsLoading() {
+        return modelsInitializing || translatorInitializing || speechRecognizerInitializing;
     }
 
     public void getLanguagesAndCheckTTS(final boolean recycleResult, boolean ignoreTTSError, final GetLocalesListListener responseListener) {
-        if (recycleResult && !languages.isEmpty()) {
-            responseListener.onSuccess(languages);
-        } else {
-            TTS.getSupportedLanguages(this, new TTS.SupportedLanguagesListener() {    //we load TTS languages to catch eventual TTS errors
-                @Override
-                public void onLanguagesListAvailable(ArrayList<CustomLocale> ttsLanguages) {
-                    responseListener.onSuccess(getLanguages(RTranslatorMode.TEXT_TRANSLATION_MODE, recycleResult));
-                }
+        ArrayList<CustomLocale> languages = getLanguages(RTranslatorMode.TEXT_TRANSLATION_MODE, recycleResult);
+        TTS.getSupportedLanguages(this, new TTS.SupportedLanguagesListener() {    //we load TTS languages to catch eventual TTS errors
+            @Override
+            public void onLanguagesListAvailable(ArrayList<CustomLocale> ttsLanguages) {
+                Global.this.ttsLanguages = ttsLanguages;
+                responseListener.onSuccess(languages);
+            }
 
-                @Override
-                public void onError(int reason) {
+            @Override
+            public void onError(int reason) {
+                if(ignoreTTSError){
+                    responseListener.onSuccess(new ArrayList<>());
+                }else {
                     responseListener.onFailure(new int[]{reason}, 0);
                 }
-            });
-        }
+            }
+        });
     }
 
     public ArrayList<CustomLocale> getLanguages(RTranslatorMode rtranslatorMode, final boolean recycleResult) {
         ArrayList<CustomLocale> translatorLanguages = getTranslatorLanguages(rtranslatorMode, recycleResult);
-        ArrayList<CustomLocale> speechRecognizerLanguages = Recognizer.getSupportedLanguages(Global.this);
+        ArrayList<CustomLocale> speechRecognizerLanguages = Recognizer.getSupportedLanguages(Global.this, true);
         //we return only the languages compatible with the speech recognizer and the translator (without loading TTS languages)
         final ArrayList<CustomLocale> compatibleLanguages = new ArrayList<>();
         for (CustomLocale translatorLanguage : translatorLanguages) {
@@ -264,6 +526,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
 
         // recycleResult is false
+        long time = System.currentTimeMillis();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         int mode;
         if(translator != null){
@@ -271,9 +534,9 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }else{
             mode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
         }
-        boolean qualityLow = sharedPreferences.getBoolean("languagesNNQualityLow", false);
-        ArrayList<CustomLocale> languages = Translator.getSupportedLanguages(Global.this, qualityLow, mode);  //in the case of mozilla, this method will return all the supported languages, not only the installed ones, so for mozilla we will use the getMozillaLanguages method
+        ArrayList<CustomLocale> languages = Translator.getSupportedLanguages(Global.this, true, mode);  //in the case of mozilla, this method will return all the supported languages, not only the installed ones, so for mozilla we will use the getMozillaLanguages method
         ArrayList<CustomLocale> mozillaLanguages = getMozillaLanguages(false);
+        android.util.Log.i("performance_lang", "Translator language loading: " + (System.currentTimeMillis() - time) + "ms");
         if(mode == Translator.MOZILLA) {
             translatorLanguages = mozillaLanguages;
             return mozillaLanguages;
@@ -302,10 +565,13 @@ public class Global extends Application implements DefaultLifecycleObserver {
             for (Global.MozillaLanguageDownloadInfo langDownloadInfo : mozillaLanguageDownloadInfos) {
                 int index = downloads.indexOf(langDownloadInfo.downloadGroupInfo);
                 if (index != -1 && downloads.get(index).isAllDownloadCompleted()) {
+                    if(langDownloadInfo.lang.equalsLanguage(new CustomLocale(this, "zho"))){
+                        mozillaInstalledLanguages.add(CustomLocale.getInstance(this, "zho-TWN"));  //traditional Chinese will be available together with simplified Chinese (we use the same model for both).
+                    }
                     mozillaInstalledLanguages.add(langDownloadInfo.lang);
                 }
             }
-            mozillaInstalledLanguages.add(new CustomLocale("en"));  //English is always present, but it isn't present in the getMozillaLanguagesDownloadInfo list, so we add it manually
+            mozillaInstalledLanguages.add(new CustomLocale(this, "eng"));  //English is always present, but it isn't present in the getMozillaLanguagesDownloadInfo list, so we add it manually
             this.mozillaInstalledLanguages = mozillaInstalledLanguages;
             return mozillaInstalledLanguages;
         }
@@ -326,7 +592,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
-    public void getTTSLanguages(final boolean recycleResult, final GetLocalesListListener responseListener){
+    public void getTTSLanguages(final boolean recycleResult, boolean ignoreError, final GetLocalesListListener responseListener){
         if(recycleResult && !ttsLanguages.isEmpty()){
             responseListener.onSuccess(ttsLanguages);
         }else{
@@ -339,7 +605,11 @@ public class Global extends Application implements DefaultLifecycleObserver {
 
                 @Override
                 public void onError(int reason) {
-                    responseListener.onSuccess(new ArrayList<>());
+                    if(ignoreError) {
+                        responseListener.onSuccess(new ArrayList<>());
+                    }else{
+                        responseListener.onFailure(new int[]{reason}, 0);
+                    }
                 }
             });
         }
@@ -351,7 +621,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         String baseUrl = "https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/";
         ArrayList<MozillaLanguageDownloadInfo> languageDownloadInfos = new ArrayList<>();
         for(Translator.MozillaLanguageInfo langInfo : getMozillaLanguagesInfo(recycleResult)){
-            String fileName = "Mozilla_"+langInfo.lang.getLanguage()+".zip";
+            String fileName = "Mozilla_"+Translator.getMozillaLanguageCode(langInfo.lang.getCode())+".zip";
             languageDownloadInfos.add(new MozillaLanguageDownloadInfo(
                     langInfo.lang,
                     new DownloadGroupInfo(new DownloadInfo[]{new DownloadInfo(fileName, baseUrl+fileName, downloadFolder, langInfo.sizeKb, false, true)})
@@ -610,29 +880,29 @@ public class Global extends Application implements DefaultLifecycleObserver {
     }
 
     // TabiTalk: default language pair is Chinese (user) <-> Japanese (other person)
-    public static final String TABITALK_FIRST_LANGUAGE = "zh";
-    public static final String TABITALK_SECOND_LANGUAGE = "ja";
+    public static final String TABITALK_FIRST_LANGUAGE = "zho";   // ISO 639-3, as used by upstream since 3.0 development
+    public static final String TABITALK_SECOND_LANGUAGE = "jpn";
 
-    private static CustomLocale defaultSecondLanguage(ArrayList<CustomLocale> languages) {
-        CustomLocale japanese = new CustomLocale(TABITALK_SECOND_LANGUAGE);
+    private CustomLocale defaultSecondLanguage(ArrayList<CustomLocale> languages) {
+        CustomLocale japanese = new CustomLocale(this, TABITALK_SECOND_LANGUAGE);
         int index = CustomLocale.search(languages, japanese);
         if (index != -1) {
             return languages.get(index);
         }
-        return new CustomLocale("en");
+        return new CustomLocale(this, "eng");
     }
 
     public CustomLocale getLanguage(final boolean recycleResult) {
         ArrayList<CustomLocale> languages = getLanguages(RTranslatorMode.CONVERSATION_MODE, true);
-        CustomLocale predefinedLanguage = new CustomLocale(TABITALK_FIRST_LANGUAGE);  // TabiTalk: Chinese by default
+        CustomLocale predefinedLanguage = new CustomLocale(this, TABITALK_FIRST_LANGUAGE);  // TabiTalk: Chinese by default (upstream: device language)
         CustomLocale language = null;
         if (recycleResult && Global.this.language != null) {
             language = Global.this.language;
         } else {
             SharedPreferences sharedPreferences = Global.this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            String code = sharedPreferences.getString("language", predefinedLanguage.getCode());
+            String code = sharedPreferences.getString("language", predefinedLanguage.getCompleteCode());
             if (code != null) {
-                language = CustomLocale.getInstance(code);
+                language = CustomLocale.getInstance(this, code);
             }
         }
 
@@ -644,7 +914,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             if (index2 != -1) {
                 language = predefinedLanguage;
             } else {
-                language = new CustomLocale("en");
+                language = new CustomLocale(this, "eng");
             }
         }
 
@@ -660,9 +930,9 @@ public class Global extends Application implements DefaultLifecycleObserver {
             language = Global.this.firstLanguage;
         } else {
             SharedPreferences sharedPreferences = Global.this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            String code = sharedPreferences.getString("firstLanguage", predefinedLanguage.getCode());
+            String code = sharedPreferences.getString("firstLanguage", predefinedLanguage.getCompleteCode());
             if (code != null) {
-                language = CustomLocale.getInstance(code);
+                language = CustomLocale.getInstance(this, code);
             }
         }
 
@@ -676,7 +946,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             } else if(!languages.isEmpty()) {
                 language = languages.get(0);  //we pick the first language of the list
             } else {
-                language = new CustomLocale("en");
+                language = new CustomLocale(this, "eng");
             }
         }
 
@@ -686,7 +956,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
 
     public CustomLocale getSecondLanguage(final boolean recycleResult) {
         ArrayList<CustomLocale> languages = getLanguages(RTranslatorMode.WALKIE_TALKIE_MODE, true);
-        CustomLocale predefinedLanguage = CustomLocale.getDefault();
+        CustomLocale predefinedLanguage = CustomLocale.getDefault(this);
         CustomLocale language = null;
         if (recycleResult && Global.this.secondLanguage != null) {
             language = Global.this.secondLanguage;
@@ -694,7 +964,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             SharedPreferences sharedPreferences = Global.this.getSharedPreferences("default", Context.MODE_PRIVATE);
             String code = sharedPreferences.getString("secondLanguage", null);
             if (code != null) {
-                language = CustomLocale.getInstance(code);
+                language = CustomLocale.getInstance(this, code);
             }
         }
 
@@ -702,7 +972,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if (index != -1) {
             language = languages.get(index);
         } else {
-            language = defaultSecondLanguage(languages);  // TabiTalk: Japanese by default
+            language = defaultSecondLanguage(languages);  // TabiTalk: Japanese by default (upstream: English)
         }
 
         Global.this.secondLanguage = language;
@@ -717,9 +987,9 @@ public class Global extends Application implements DefaultLifecycleObserver {
             language = Global.this.firstTextLanguage;
         } else {
             SharedPreferences sharedPreferences = Global.this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            String code = sharedPreferences.getString("firstTextLanguage", predefinedLanguage.getCode());
+            String code = sharedPreferences.getString("firstTextLanguage", predefinedLanguage.getCompleteCode());
             if (code != null) {
-                language = CustomLocale.getInstance(code);
+                language = CustomLocale.getInstance(this, code);
             }
         }
 
@@ -733,7 +1003,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             } else if(!languages.isEmpty()) {
                 language = languages.get(0);  //we pick the first language of the list
             } else {
-                language = new CustomLocale("en");
+                language = new CustomLocale(this, "eng");
             }
         }
 
@@ -750,7 +1020,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             SharedPreferences sharedPreferences = Global.this.getSharedPreferences("default", Context.MODE_PRIVATE);
             String code = sharedPreferences.getString("secondTextLanguage", null);
             if (code != null) {
-                language = CustomLocale.getInstance(code);
+                language = CustomLocale.getInstance(this, code);
             }
         }
 
@@ -758,7 +1028,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if (index != -1) {
             language = languages.get(index);
         } else {
-            language = defaultSecondLanguage(languages);  // TabiTalk: Japanese by default
+            language = defaultSecondLanguage(languages);  // TabiTalk: Japanese by default (upstream: English)
         }
 
         Global.this.secondTextLanguage = language;
@@ -781,7 +1051,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         this.language = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("language", language.getCode());
+        editor.putString("language", language.getCompleteCode());
         editor.apply();
         if(ConversationService.isRunning && translator != null){
             translator.loadTgtLangResourcesForConversation(language, null);
@@ -791,54 +1061,54 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
-    public void setFirstLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
+    public void setFirstLanguage(CustomLocale language, boolean ignoreError, @Nullable Translator.GeneralListener listener) {
         this.firstLanguage = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("firstLanguage", language.getCode());
+        editor.putString("firstLanguage", language.getCompleteCode());
         editor.apply();
-        loadLanguagesResources(language, getSecondLanguage(true), RTranslatorMode.WALKIE_TALKIE_MODE, listener);
+        loadLanguagesResources(language, getSecondLanguage(true), RTranslatorMode.WALKIE_TALKIE_MODE, ignoreError, listener);
     }
 
-    public void setSecondLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
+    public void setSecondLanguage(CustomLocale language, boolean ignoreError, @Nullable Translator.GeneralListener listener) {
         this.secondLanguage = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("secondLanguage", language.getCode());
+        editor.putString("secondLanguage", language.getCompleteCode());
         editor.apply();
-        loadLanguagesResources(getFirstLanguage(true), language, RTranslatorMode.WALKIE_TALKIE_MODE, listener);
+        loadLanguagesResources(getFirstLanguage(true), language, RTranslatorMode.WALKIE_TALKIE_MODE, ignoreError, listener);
     }
 
-    public void setFirstTextLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
+    public void setFirstTextLanguage(CustomLocale language, boolean ignoreError, @Nullable Translator.GeneralListener listener) {
         this.firstTextLanguage = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("firstTextLanguage", language.getCode());
+        editor.putString("firstTextLanguage", language.getCompleteCode());
         editor.apply();
-        loadLanguagesResources(language, getSecondTextLanguage(true), RTranslatorMode.TEXT_TRANSLATION_MODE, listener);
+        loadLanguagesResources(language, getSecondTextLanguage(true), RTranslatorMode.TEXT_TRANSLATION_MODE, ignoreError, listener);
     }
 
-    public void setSecondTextLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
+    public void setSecondTextLanguage(CustomLocale language, boolean ignoreError, @Nullable Translator.GeneralListener listener) {
         this.secondTextLanguage = language;
         CustomLocale firstLanguage = getFirstTextLanguage(true);
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("secondTextLanguage", language.getCode());
+        editor.putString("secondTextLanguage", language.getCompleteCode());
         editor.apply();
-        loadLanguagesResources(getFirstTextLanguage(true), language, RTranslatorMode.TEXT_TRANSLATION_MODE, listener);
+        loadLanguagesResources(getFirstTextLanguage(true), language, RTranslatorMode.TEXT_TRANSLATION_MODE, ignoreError, listener);
     }
 
-    public void switchTextLanguages(@Nullable Translator.GeneralListener listener) {
+    public void switchTextLanguages(boolean ignoreError, @Nullable Translator.GeneralListener listener) {
         CustomLocale firstLanguage = getFirstTextLanguage(true);
         CustomLocale secondLanguage = getSecondTextLanguage(true);
         this.firstTextLanguage = secondLanguage;
         this.secondTextLanguage = firstLanguage;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("firstTextLanguage", this.firstTextLanguage.getCode());
-        editor.putString("secondTextLanguage", this.secondTextLanguage.getCode());
+        editor.putString("firstTextLanguage", this.firstTextLanguage.getCompleteCode());
+        editor.putString("secondTextLanguage", this.secondTextLanguage.getCompleteCode());
         editor.apply();
-        loadLanguagesResources(secondLanguage, firstLanguage, RTranslatorMode.TEXT_TRANSLATION_MODE, listener);
+        loadLanguagesResources(secondLanguage, firstLanguage, RTranslatorMode.TEXT_TRANSLATION_MODE, ignoreError, listener);
     }
 
 
@@ -938,9 +1208,9 @@ public class Global extends Application implements DefaultLifecycleObserver {
         return whisperReducedRam;
     }
 
-    public void setWhisperReducedRam(boolean whisperReducedRam, @Nullable Translator.GeneralListener listener) {
+    public void setWhisperReducedRam(boolean whisperReducedRam, @NonNull Translator.GeneralListener listener) {
         boolean changed = this.whisperReducedRam != whisperReducedRam;
-        if(changed){
+        if(!ONLY_TEXT_TRANSLATION_MODE && (changed || !speechRecognizerInitialized)){
             this.whisperReducedRam = whisperReducedRam;
             final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
             SharedPreferences.Editor editor = sharedPreferences.edit();
@@ -951,20 +1221,56 @@ public class Global extends Application implements DefaultLifecycleObserver {
                 @Override
                 public void run() {
                     try {
-                        if(speechRecognizer != null) speechRecognizer.initializeEncoderSession();
-                        mainHandler.post(() -> {
-                            if(listener != null) listener.onSuccess();
+                        boolean isSpeechRecognizerInitialized = !registerInitEngineListenerIfRecognizerNotInitialized(new InitEngineListener() {
+                            @Override
+                            public void onSpeechRecognizerInitialized() {
+                                try {
+                                    speechRecognizer.initializeEncoderSession();
+                                    mainHandler.post(listener::onSuccess);
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                    mainHandler.post(() -> {
+                                        listener.onFailure(new int[]{ErrorCodes.ERROR}, 0);
+                                    });
+                                }
+                            }
+
+                            @Override
+                            public void onSpeechRecognizerError(int[] reasons, long value) {
+                                // we ignore the error and return a success, this error will be managed
+                                // when the user will open WalkieTalkie or Conversation mode
+                                mainHandler.post(listener::onSuccess);
+                            }
                         });
+                        if(isSpeechRecognizerInitialized){  //we have not registered the engine init listener
+                            speechRecognizer.initializeEncoderSession();
+                            mainHandler.post(listener::onSuccess);
+                        }else {   //we have registered the engine init listener
+                            if (!speechRecognizerInitializing) {
+                                if(speechRecognizer == null){
+                                    // this means that the speech recognizer initialization has not been started
+                                    // due to a previous error in the translator init, if we are here it means that this
+                                    // problem has been solved (by setTranslationStatus) and we will start the initialization.
+                                    // of the speech recognizer
+                                    initializeSpeechRecognizer(null);  //the listener will be the engine we registered above
+                                }else{
+                                    // if the speech recognizer is not initializing and it is != null,
+                                    // it means we had an error, so we will return a success, this error will be managed
+                                    // when the user will open WalkieTalkie or Conversation mode
+                                    mainHandler.post(listener::onSuccess);
+                                }
+                            }
+                        }
                     } catch (Exception e) {
                         e.printStackTrace();
                         mainHandler.post(() -> {
-                            if (listener != null) listener.onFailure(new int[]{ErrorCodes.ERROR}, 0);
+                            listener.onFailure(new int[]{ErrorCodes.ERROR}, 0);
                         });
                     }
                 }
             }).start();
         }else{
-            if(listener != null) listener.onSuccess();
+            listener.onSuccess();
         }
     }
 
@@ -972,12 +1278,20 @@ public class Global extends Application implements DefaultLifecycleObserver {
         return translationMode;
     }
 
+    public boolean isUnhandledAppCrashOnLastRun() {
+        return unhandledAppCrashOnLastRun;
+    }
+
+    public void resetUnhandledAppCrashOnLastRun() {
+        this.unhandledAppCrashOnLastRun = false;
+    }
+
     public void setTranslationStatus(int translationMode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, @NonNull Translator.GeneralListener listener) {
         boolean changed = this.translationMode != translationMode
                 || this.useMozillaForVoiceTranslation != useMozillaForVoiceTranslation
                 || this.useTatoeba != useTatoeba
                 || this.useTranslationDictionaries != useTranslationDicts;
-        if(changed) {
+        if(changed || !translatorInitialized) {
             this.translationMode = translationMode;
             this.useMozillaForVoiceTranslation = useMozillaForVoiceTranslation;
             this.useTatoeba = useTatoeba;
@@ -989,11 +1303,36 @@ public class Global extends Application implements DefaultLifecycleObserver {
             editor.putBoolean("useTatoeba", useTatoeba);
             editor.putBoolean("useTranslationDictionaries", useTranslationDicts);
             editor.apply();
-            // update of the translator status (if the translator is already initialized)
-            if (translator != null) {
+            // update of the translator status
+            resetTranslationError();
+            boolean isTranslatorInitialized = !registerInitEngineListenerIfTranslatorNotInitialized(new InitEngineListener() {
+                @Override
+                public void onTranslatorInitialized() {
+                    setInitEngineListener(null);
+                    translator.setTranslationStatus(translationMode, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts, listener);
+                }
+
+                @Override
+                public void onTranslatorError(int[] reasons, long value) {
+                    setInitEngineListener(null);
+                    listener.onFailure(new int[]{ErrorCodes.ERROR_LOADING_MODEL}, 0);
+                }
+            });
+            if(isTranslatorInitialized){  //we have not registered the engine init listener
                 translator.setTranslationStatus(translationMode, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts, listener);
-            }else{
-                listener.onSuccess();
+            }else{   //we have registered the engine init listener
+                if(!translatorInitializing){
+                    if(translator != null){
+                        translator.setTranslationStatus(translationMode, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts, listener);  //the listener we registered above will not be called for this
+                        synchronized (initEngineListenerLock) {
+                            translatorInitialized = true;
+                            translatorInitializing = false;
+                        }
+                        setInitEngineListener(null);
+                    }else{
+                        initializeTranslator(null);  //the listener will be the engine we registered above
+                    }
+                }
             }
         }else{
             listener.onSuccess();
@@ -1022,16 +1361,16 @@ public class Global extends Application implements DefaultLifecycleObserver {
      */
     public void updateLanguagesAndResources(Translator.GeneralListener listener){
         getLanguages(RTranslatorMode.TEXT_TRANSLATION_MODE, false);  //this will update the recognizer langs, the translator langs and also the mozilla langs (for all the RTranslator modes)
-        setFirstTextLanguage(getFirstTextLanguage(false), new Translator.GeneralListener() {
+        setFirstTextLanguage(getFirstTextLanguage(false), true, new Translator.GeneralListener() {
             @Override
             public void onSuccess() {
-                setSecondTextLanguage(getSecondTextLanguage(false), new Translator.GeneralListener() {
+                setSecondTextLanguage(getSecondTextLanguage(false), true, new Translator.GeneralListener() {
                     @Override
                     public void onSuccess() {
-                        setFirstLanguage(getFirstLanguage(false), new Translator.GeneralListener() {
+                        setFirstLanguage(getFirstLanguage(false), true, new Translator.GeneralListener() {
                             @Override
                             public void onSuccess() {
-                                setSecondLanguage(getSecondLanguage(false), new Translator.GeneralListener() {
+                                setSecondLanguage(getSecondLanguage(false), true, new Translator.GeneralListener() {
                                     @Override
                                     public void onSuccess() {
                                         setLanguage(getLanguage(false));
@@ -1143,7 +1482,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         ActivityManager.MemoryInfo memInfo = new ActivityManager.MemoryInfo();
         actManager.getMemoryInfo(memInfo);
         long availableMemory = memInfo.availMem;
-        android.util.Log.i("memory", "Total memory: " + availableMemory);
+        android.util.Log.i("memory", "Available memory in MB: " + availableMemory / 1000000);
         return (int) (availableMemory / 1000000);
     }
 
@@ -1220,11 +1559,50 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
-    private void loadLanguagesResources(CustomLocale firstLanguage, CustomLocale secondLanguage, RTranslatorMode mode, Translator.GeneralListener listener){
+    private void loadLanguagesResources(CustomLocale firstLanguage, CustomLocale secondLanguage, RTranslatorMode mode, boolean ignoreError, Translator.GeneralListener listener){
         if(translator != null) {
-            translator.loadLanguageResources(firstLanguage, secondLanguage, mode, listener);
+            // if the translator is initialized we load the language resource.
+            // We do that even if the translator is still initializing but it is not null,
+            // in this case the concurrency will be managed by the langResourcesLock,
+            // and in case of errors this method will just do nothing.
+            translator.loadLanguageResources(firstLanguage, secondLanguage, mode, new Translator.GeneralListener() {
+                @Override
+                public void onSuccess() {
+                    if(listener != null) listener.onSuccess();
+                }
+
+                @Override
+                public void onFailure(int[] reasons, long value) {
+                    if(listener != null) {
+                        if (ignoreError) {
+                            listener.onSuccess();
+                        }else{
+                            listener.onFailure(reasons, value);
+                        }
+                    }
+                }
+            });
         }else{
             listener.onSuccess();  //if the translator is not initialized yet we do not load the language resources
+        }
+    }
+
+    public static abstract class InitEngineListener{
+        public void onTranslatorInitialized(){}
+        public void onSpeechRecognizerInitialized(){}
+        public void onTTSInitialized(){}
+        public void onTranslatorError(int[] reasons, long value){}
+        public void onSpeechRecognizerError(int[] reasons, long value){}
+        public void onTTSError(int[] reasons, long value){}
+    }
+
+    public static class ErrorInfo{
+        public int[] reasons;
+        public long value;
+
+        public ErrorInfo(int[] reasons, long value) {
+            this.reasons = reasons;
+            this.value = value;
         }
     }
 }

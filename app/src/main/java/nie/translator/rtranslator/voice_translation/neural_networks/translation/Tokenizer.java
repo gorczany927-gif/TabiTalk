@@ -16,6 +16,8 @@
 
 package nie.translator.rtranslator.voice_translation.neural_networks.translation;
 
+import android.util.Log;
+
 import androidx.annotation.Nullable;
 
 import java.io.IOException;
@@ -157,6 +159,8 @@ public class Tokenizer {
                     + TravelGlossary.buildHyUserPrompt(text, srcLanguage, tgtLanguage, tgtLangZhName, tgtLangEnName)
                     + "<｜hy_Assistant｜>";
             Encoding result = hfTokenizer.encode(new String[]{excludePrompt ? text : prompt}, false, false);
+
+            //Log.d("tokenizer_prompt", prompt);
 
             //we convert inputIds and attention mask from long[] to int[]
             long[] inputIdsLong = result.getIds();

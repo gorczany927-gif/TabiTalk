@@ -41,6 +41,14 @@ public class TravelGlossaryTest {
     }
 
     @Test
+    public void iso3CodesWork() {
+        assertEquals(1, TravelGlossary.termsFor("お会計をお願いします", "jpn", "zho").size());
+        assertEquals(1, TravelGlossary.termsFor("我想买单", "zho", "jpn").size());
+        assertTrue(TravelGlossary.termsFor("お会計", "jpn", "zho-TWN").isEmpty());  // traditional: no simplified terms
+        assertTrue(TravelGlossary.buildHyUserPrompt("こんにちは", "jpn", "zho-TWN", "繁体中文", "Traditional Chinese").startsWith("将以下文本翻译为"));
+    }
+
+    @Test
     public void otherPairsUseEnglishTemplateWithoutTerms() {
         assertTrue(TravelGlossary.termsFor("お会計", "ja", "en").isEmpty());
         String prompt = TravelGlossary.buildHyUserPrompt("お会計", "ja", "en", "英语", "English");

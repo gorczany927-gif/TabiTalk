@@ -206,8 +206,8 @@ public class SelfCheckActivity extends Activity {
             report.add("翻译", SelfCheckReport.Status.FAIL, -1, "翻译模型还没加载：请先从首页打开一次“对话”，再回来自检");
             return;
         }
-        CustomLocale ja = new CustomLocale("ja");
-        CustomLocale zh = new CustomLocale("zh");
+        CustomLocale ja = new CustomLocale(this, "jpn");
+        CustomLocale zh = new CustomLocale(this, "zho");
         for (int i = 0; i < JA_SENTENCES.length; i++) {
             translateOne(translator, JA_SENTENCES[i], ja, zh, "日→中 " + (i + 1));
         }
@@ -223,7 +223,7 @@ public class SelfCheckActivity extends Activity {
         final AtomicReference<String> error = new AtomicReference<>(null);
         long t0 = System.currentTimeMillis();
         try {
-            translator.translate(text, from, to, 1, false, Global.RTranslatorMode.WALKIE_TALKIE_MODE, new Translator.TranslateListener() {
+            translator.translateQueued(text, from, to, 1, Global.RTranslatorMode.WALKIE_TALKIE_MODE, new Translator.TranslateListener() {
                 @Override
                 public void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                     if (isFinal) {

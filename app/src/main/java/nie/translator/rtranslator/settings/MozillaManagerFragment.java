@@ -38,6 +38,7 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.downloader.DownloadGroupInfo;
 import nie.translator.rtranslator.downloader.DownloadInfo;
 import nie.translator.rtranslator.downloader.DownloadManager;
+import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.DownloaderTools;
 import nie.translator.rtranslator.tools.gui.ResourceManagerView;
 
@@ -131,6 +132,17 @@ public class MozillaManagerFragment  extends Fragment {
         float compressionRatio = 1.4F;
         ArrayList<ResourceManager> mozillaModelsInstalled = new ArrayList<>();
         ArrayList<ResourceManager> mozillaModelsAvailable = new ArrayList<>();
+        mozillaModelsInstalled.add(new ResourceManager(   //we add the preinstalled English language
+                activity,
+                null,
+                downloadManager,
+                new CustomLocale(activity, "eng").getDisplayLanguage(),
+                "",
+                0,
+                ResourceManagerView.State.PREINSTALLED,
+                100,
+                false
+        ));
         for(Global.MozillaLanguageDownloadInfo langDownloadInfo: mozillaLanguageDownloadInfos){
             int index = downloads.indexOf(langDownloadInfo.downloadGroupInfo);
             if(index != -1 && downloads.get(index).isAllDownloadCompleted()) {
@@ -139,7 +151,7 @@ public class MozillaManagerFragment  extends Fragment {
                                 activity,
                                 langDownloadInfo.downloadGroupInfo,
                                 downloadManager,
-                                langDownloadInfo.lang.getDisplayNameWithoutTTS(),
+                                langDownloadInfo.lang.getDisplayName(false),
                                 "",
                                 (int) (((float) langDownloadInfo.downloadGroupInfo.downloadsInfo[0].getSize() / 1000) * compressionRatio),
                                 ResourceManagerView.State.DOWNLOADED,
@@ -153,7 +165,7 @@ public class MozillaManagerFragment  extends Fragment {
                                 activity,
                                 langDownloadInfo.downloadGroupInfo,
                                 downloadManager,
-                                langDownloadInfo.lang.getDisplayNameWithoutTTS(),
+                                langDownloadInfo.lang.getDisplayName(false),
                                 "",
                                 (int) (((float) langDownloadInfo.downloadGroupInfo.downloadsInfo[0].getSize() / 1000) * compressionRatio),
                                 ResourceManagerView.State.EMPTY,

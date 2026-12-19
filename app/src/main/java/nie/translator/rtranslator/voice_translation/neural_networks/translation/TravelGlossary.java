@@ -97,6 +97,20 @@ public final class TravelGlossary {
 
     private TravelGlossary() {}
 
+    /** Language codes may be ISO 639-1 ("zh", "ja") or ISO 639-3 ("zho", "jpn", "zho-TWN"). */
+    static boolean isChinese(String code) {
+        return code != null && code.startsWith("zh");
+    }
+
+    /** Simplified Chinese only: the glossary's Chinese terms are simplified characters. */
+    static boolean isSimplifiedChinese(String code) {
+        return code != null && (code.equals("zh") || code.equals("zho") || code.equals("zh-CN") || code.equals("zho-CHN"));
+    }
+
+    static boolean isJapanese(String code) {
+        return code != null && (code.startsWith("ja") || code.startsWith("jpn"));
+    }
+
     /** Returns the glossary entries whose source term appears in {@code text}, longest terms first, no duplicates. */
     public static List<String[]> termsFor(String text, String srcLanguage, String tgtLanguage) {
         List<String[]> result = new ArrayList<>();
@@ -104,9 +118,9 @@ public final class TravelGlossary {
             return result;
         }
         String[][] table;
-        if (srcLanguage.startsWith("ja") && tgtLanguage.startsWith("zh")) {
+        if (isJapanese(srcLanguage) && isSimplifiedChinese(tgtLanguage)) {
             table = JA_TO_ZH;
-        } else if (srcLanguage.startsWith("zh") && tgtLanguage.startsWith("ja")) {
+        } else if (isSimplifiedChinese(srcLanguage) && isJapanese(tgtLanguage)) {
             table = ZH_TO_JA;
         } else {
             return result;
@@ -135,7 +149,7 @@ public final class TravelGlossary {
      * (recommended for ZH⇄XX), otherwise the English one.
      */
     public static String buildHyUserPrompt(String text, String srcLanguage, String tgtLanguage, String tgtLangZhName, String tgtLangEnName) {
-        boolean chineseInvolved = (srcLanguage != null && srcLanguage.startsWith("zh")) || (tgtLanguage != null && tgtLanguage.startsWith("zh"));
+        boolean chineseInvolved = isChinese(srcLanguage) || isChinese(tgtLanguage);
         if (!chineseInvolved) {
             return "Translate the following segment into " + tgtLangEnName + ", without additional explanation.\n\n" + text;
         }
