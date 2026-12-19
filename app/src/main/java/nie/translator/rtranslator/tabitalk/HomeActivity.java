@@ -40,6 +40,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        JapaneseVoice.get(this).preload();  // so the first Japanese sentence in 对话 starts quickly
         if (voiceHint != null) {
             boolean installed = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
             voiceHint.setText(installed ? "" : "提示：如果手机读不出日语（比如华为手机），点这里下载“日语朗读语音”。");

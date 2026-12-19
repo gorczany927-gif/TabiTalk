@@ -441,8 +441,17 @@ public class SelfCheckActivity extends Activity {
         if (latency < 0) {
             report.add(step, SelfCheckReport.Status.FAIL, -1, "没有开始朗读");
         } else {
-            report.add(step, latency <= 2500 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, latency,
-                    "开始朗读用时 " + latency + " ms（第一次会多花时间加载），离线可用");
+            report.add(step, latency <= 1500 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, latency,
+                    "开始朗读用时 " + latency + " ms，离线可用");
+        }
+        // Extra numbers for the developer: how fast the voice is generated on this phone.
+        long g0 = System.currentTimeMillis();
+        com.k2fsa.sherpa.onnx.GeneratedAudio audio = JapaneseVoice.get(this).synthesize(text);
+        long genMs = System.currentTimeMillis() - g0;
+        if (audio != null && audio.getSamples() != null && audio.getSampleRate() > 0) {
+            long audioMs = audio.getSamples().length * 1000L / audio.getSampleRate();
+            report.add("日语语音生成速度", SelfCheckReport.Status.INFO, genMs,
+                    "生成 " + audioMs + " ms 的语音用了 " + genMs + " ms（" + JapaneseVoice.numThreads() + " 线程）");
         }
     }
 
