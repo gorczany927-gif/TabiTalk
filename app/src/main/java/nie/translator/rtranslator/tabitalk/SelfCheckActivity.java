@@ -233,7 +233,7 @@ public class SelfCheckActivity extends Activity {
                 }
 
                 @Override
-                public void onError(int[] reasons, long value) {
+                public void onFailure(int[] reasons, long value) {
                     StringBuilder sb = new StringBuilder("错误码");
                     if (reasons != null) for (int r : reasons) sb.append(' ').append(r);
                     error.set(sb.toString());
