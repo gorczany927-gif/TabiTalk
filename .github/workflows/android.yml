@@ -36,13 +36,13 @@ jobs:
     timeout-minutes: 150
     steps:
       - name: Checkout (with submodules)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
           fetch-depth: 1
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -53,10 +53,12 @@ jobs:
       - name: Install Android NDK, CMake and ccache
         run: |
           set -e
-          sudo apt-get update -qq && sudo apt-get install -y -qq ccache ninja-build > /dev/null
+          sudo apt-get update -qq || true
+          ci/annotate.sh "Install ccache" sudo apt-get install -y -qq ccache
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}" "platforms;android-36" > /dev/null
+          echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME" "$ANDROID_HOME/ndk" 2>&1 | head -20
+          yes 2>/dev/null | "$SDKM" --licenses > /dev/null 2>&1 || true
+          ci/annotate.sh "Install NDK/CMake with sdkmanager" "$SDKM" --install "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}" "platforms;android-36"
           echo "TABITALK_USE_CCACHE=1" >> "$GITHUB_ENV"
           echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
@@ -89,7 +91,7 @@ jobs:
           elif [ -n "$KEYSTORE_PASSWORD" ]; then
             mkdir -p "$RUNNER_TEMP/bc"
             for a in bcprov bcpkix bcutil; do
-              curl -sSfL -o "$RUNNER_TEMP/bc/$a.jar" \
+              ci/annotate.sh "Download Bouncy Castle $a" curl -sSfL -o "$RUNNER_TEMP/bc/$a.jar" \
                 "https://repo1.maven.org/maven2/org/bouncycastle/${a}-jdk18on/${BC_VERSION}/${a}-jdk18on-${BC_VERSION}.jar"
             done
             ( cd "$RUNNER_TEMP/bc" && sha256sum -c - <<'SUMS'
@@ -98,7 +100,7 @@ jobs:
           af46dd381553fdc466cd0c18f8bf2144c7dbcb7337eee3e16cab15e96613ddf0  bcutil.jar
           SUMS
             )
-            TABITALK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" java \
+            TABITALK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" ci/annotate.sh "Create signing key" java \
               -cp "$RUNNER_TEMP/bc/bcprov.jar:$RUNNER_TEMP/bc/bcpkix.jar:$RUNNER_TEMP/bc/bcutil.jar" \
               ci/DeterministicKeystore.java "$KS" tabitalk
             echo "TABITALK_KEY_ALIAS=tabitalk" >> "$GITHUB_ENV"
