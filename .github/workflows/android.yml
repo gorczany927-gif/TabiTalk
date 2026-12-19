@@ -91,8 +91,14 @@ jobs:
           elif [ -n "$KEYSTORE_PASSWORD" ]; then
             mkdir -p "$RUNNER_TEMP/bc"
             for a in bcprov bcpkix bcutil; do
-              ci/annotate.sh "Download Bouncy Castle $a" curl -sSfL -o "$RUNNER_TEMP/bc/$a.jar" \
-                "https://repo1.maven.org/maven2/org/bouncycastle/${a}-jdk18on/${BC_VERSION}/${a}-jdk18on-${BC_VERSION}.jar"
+              path="org/bouncycastle/${a}-jdk18on/${BC_VERSION}/${a}-jdk18on-${BC_VERSION}.jar"
+              ok=0
+              # Maven Central sometimes answers 429 (rate limit) to CI runners: retry, then try mirrors.
+              # The SHA-256 check below makes any mirror safe to use.
+              for base in https://repo1.maven.org/maven2 https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+                if curl -sSfL --retry 4 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP/bc/$a.jar" "$base/$path"; then ok=1; break; fi
+              done
+              if [ $ok -ne 1 ]; then echo "::error title=Download Bouncy Castle $a failed::all mirrors failed"; exit 1; fi
             done
             ( cd "$RUNNER_TEMP/bc" && sha256sum -c - <<'SUMS'
           12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa  bcprov.jar
