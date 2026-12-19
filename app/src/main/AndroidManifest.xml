@@ -134,6 +134,11 @@
             android:exported="false"
             android:label="常用语" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.ConversationActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:label="对话" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
             android:exported="false"
             android:label="一键自检" />

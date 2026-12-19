@@ -1,0 +1,67 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk;
+
+import androidx.annotation.Nullable;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import nie.translator.rtranslator.Global;
+import nie.translator.rtranslator.tools.CustomLocale;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.RecognizerListener;
+
+/** Blocking speech recognition with the app's Whisper (upstream Recognizer). Call off the main thread. */
+final class Asr {
+    private Asr() { }
+
+    static boolean isReady(Global g) {
+        return g.getSpeechRecognizer() != null && g.isSpeechRecognizerInitialized();
+    }
+
+    /** Waits up to maxWaitMs for the recogniser to finish loading. */
+    static boolean waitReady(Global g, long maxWaitMs) throws InterruptedException {
+        long end = System.currentTimeMillis() + maxWaitMs;
+        while (!isReady(g) && System.currentTimeMillis() < end) Thread.sleep(300);
+        return isReady(g);
+    }
+
+    @Nullable
+    static String recognize(Global g, float[] audio16k, String languageCode) throws InterruptedException {
+        Recognizer recognizer = g.getSpeechRecognizer();
+        if (recognizer == null) return null;
+        final CountDownLatch done = new CountDownLatch(1);
+        final AtomicReference<String> heard = new AtomicReference<>(null);
+        RecognizerListener l = new RecognizerListener() {
+            @Override public void onSpeechRecognizedResult(String text, CustomLocale language, double confidenceScore, boolean isFinal) {
+                if (isFinal) { heard.set(text); done.countDown(); }
+            }
+            @Override public void onError(int[] reasons, long value) { done.countDown(); }
+        };
+        recognizer.addCallback(l);
+        try {
+            recognizer.recognize(audio16k, 1, new CustomLocale(g, languageCode));
+            done.await(60, TimeUnit.SECONDS);
+        } finally {
+            recognizer.removeCallback(l);
+        }
+        String t = heard.get();
+        return t == null ? null : t.trim();
+    }
+}

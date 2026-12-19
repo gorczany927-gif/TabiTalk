@@ -75,7 +75,7 @@ public class HomeActivity extends Activity {
 
         // four big buttons in a 2 x 2 grid
         root.addView(row(ui,
-                ui.bigButton("对话", "我说中文 ⇄ 日本語", v -> openMode("walkieTalkie")),
+                ui.bigButton("对话", "我说中文 ⇄ 日本語", v -> startActivity(new Intent(this, ConversationActivity.class))),
                 ui.bigButton("拍照翻译", "菜单、招牌、说明", v -> startActivity(new Intent(this, PhotoTranslateActivity.class)))));
         root.addView(row(ui,
                 ui.bigButton("实时取景", "对着文字看翻译", v -> startActivity(new Intent(this, LiveCameraActivity.class))),
