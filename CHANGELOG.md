@@ -12,7 +12,7 @@
 这一轮还没有：首页四个大按钮、拍照翻译、实时取景、收听、常用语、历史、一键自检（后面几轮做）。
 
 在手机上这样验证：
-1. 用 Wi-Fi，打开 https://github.com/Jinlong75/RTranslator/releases/latest ，点 `TabiTalk-v0.1.x.apk` 下载并安装（提示“未知来源”时选允许）。
+1. 用 Wi-Fi，打开 https://github.com/gorczany927-gif/TabiTalk/releases/latest ，点 `TabiTalk-v0.1.x.apk` 下载并安装（提示“未知来源”时选允许）。
 2. 桌面上应该出现“旅日通”图标，原来的 RTranslator 还在。
 3. 打开后按提示走完：同意说明 → 填个名字 → 等语音模型下载完。
 4. 到“选择翻译模型”页面，确认已经选中 HY-MT，点它的下载，下载完点继续。
