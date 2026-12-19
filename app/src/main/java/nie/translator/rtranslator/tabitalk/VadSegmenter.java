@@ -1,0 +1,112 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk;
+
+import java.util.ArrayDeque;
+
+/**
+ * Cuts a continuous microphone stream into sentence-sized pieces for 收听 (listen mode), from the
+ * per-frame speech / no-speech decisions of the Silero VAD.
+ * A piece ends after {@link #endSilenceMs} of silence, or is cut at {@link #maxSegmentMs} so a long
+ * announcement still gets subtitles within a few seconds. A little audio before the speech
+ * started is kept, so the first syllable isn't lost; very short noises are dropped.
+ * Pure Java (16-bit PCM in, float PCM out), unit-tested.
+ */
+public final class VadSegmenter {
+    public final int sampleRate;
+    public final int frameSamples;
+    public int preRollMs = 300;
+    public int endSilenceMs = 600;
+    public int maxSegmentMs = 7000;
+    public int minSpeechMs = 250;
+
+    private final ArrayDeque<short[]> preRoll = new ArrayDeque<>();
+    private final java.util.ArrayList<short[]> current = new java.util.ArrayList<>();
+    private boolean inSpeech;
+    private int speechFrames;
+    private int silenceFrames;
+
+    public VadSegmenter(int sampleRate, int frameSamples) {
+        this.sampleRate = sampleRate;
+        this.frameSamples = frameSamples;
+    }
+
+    private int frames(int ms) {
+        return Math.max(1, (int) Math.round(ms * sampleRate / 1000.0 / frameSamples));
+    }
+
+    public boolean isInSpeech() {
+        return inSpeech;
+    }
+
+    /** Feeds one frame. Returns a finished piece (float samples in [-1,1]) or null. */
+    public float[] offer(short[] frame, boolean speech) {
+        short[] copy = frame.clone();
+        if (!inSpeech) {
+            preRoll.addLast(copy);
+            while (preRoll.size() > frames(preRollMs)) preRoll.removeFirst();
+            if (speech) {
+                inSpeech = true;
+                current.addAll(preRoll);
+                preRoll.clear();
+                speechFrames = 1;
+                silenceFrames = 0;
+            }
+            return null;
+        }
+        current.add(copy);
+        if (speech) {
+            speechFrames++;
+            silenceFrames = 0;
+        } else {
+            silenceFrames++;
+        }
+        if (silenceFrames >= frames(endSilenceMs)) {
+            return finish(false);
+        }
+        if (current.size() >= frames(maxSegmentMs)) {
+            return finish(true);
+        }
+        return null;
+    }
+
+    /** Ends the current piece now (e.g. when listening stops). */
+    public float[] flush() {
+        return inSpeech ? finish(false) : null;
+    }
+
+    private float[] finish(boolean continuing) {
+        boolean enough = speechFrames >= frames(minSpeechMs);
+        float[] out = enough ? toFloat(current) : null;
+        current.clear();
+        speechFrames = 0;
+        silenceFrames = 0;
+        // when cut because it was too long, the speaker is still talking: stay in speech
+        inSpeech = continuing;
+        if (continuing) speechFrames = 1;
+        return out;
+    }
+
+    private static float[] toFloat(java.util.List<short[]> frames) {
+        int n = 0;
+        for (short[] f : frames) n += f.length;
+        float[] out = new float[n];
+        int i = 0;
+        for (short[] f : frames) for (short s : f) out[i++] = s / 32768f;
+        return out;
+    }
+}

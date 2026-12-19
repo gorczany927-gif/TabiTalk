@@ -117,6 +117,15 @@
             android:screenOrientation="portrait"
             android:label="实时取景" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.ListenActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:label="收听" />
+        <service
+            android:name="nie.translator.rtranslator.tabitalk.ListenService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
             android:exported="false"
             android:label="一键自检" />

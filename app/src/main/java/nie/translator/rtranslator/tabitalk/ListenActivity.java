@@ -1,0 +1,208 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** 收听: Chinese subtitles for Japanese speech (guides, announcements), newest at the bottom. */
+public class ListenActivity extends Activity {
+    private static final int REQUEST_PERMS = 71;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private TabiUi ui;
+    private LinearLayout subtitles;
+    private ScrollView scroll;
+    private TextView status;
+    private LevelBar level;
+    private Button startStop;
+    private Button speakToggle;
+    private int shownVersion = -1;
+    private int shownLines = 0;
+    private final List<TextView[]> lineViews = new ArrayList<>();
+    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            refresh();
+            main.postDelayed(this, 150);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ui = new TabiUi(this);
+        LinearLayout root = ui.column();
+        root.setBackgroundColor(ui.background);
+        root.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+
+        status = ui.text("点“开始收听”，把手机对着说日语的人或广播。", 18, false);
+        root.addView(status);
+        level = new LevelBar(this, ui);
+        root.addView(level, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(14)));
+
+        scroll = new ScrollView(this);
+        subtitles = ui.column();
+        subtitles.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        scroll.addView(subtitles);
+        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        startStop = ui.mediumButton("开始收听", v -> toggle());
+        speakToggle = ui.mediumButton("朗读中文：关", v -> toggleSpeak());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(ui.dp(4), ui.dp(6), ui.dp(4), 0);
+        bar.addView(startStop, lp);
+        bar.addView(speakToggle, new LinearLayout.LayoutParams(lp));
+        root.addView(bar);
+        TextView tip = ui.text("提示：要“朗读中文”请戴耳机，不然手机会听到自己的声音。", 18, false);
+        root.addView(tip);
+        setContentView(root);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        shownVersion = -1;
+        main.post(poll);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        main.removeCallbacks(poll);
+    }
+
+    private void toggle() {
+        if (ListenService.state.running) {
+            ListenService.stop(this);
+            return;
+        }
+        List<String> need = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!need.isEmpty()) {
+            status.setText("需要麦克风权限：用来听日语并变成字幕，声音只在手机里处理。");
+            requestPermissions(need.toArray(new String[0]), REQUEST_PERMS);
+            return;
+        }
+        ListenService.start(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQUEST_PERMS) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            ListenService.start(this);
+        } else {
+            status.setText("没有麦克风权限，收听用不了。可以在手机“设置 → 应用 → 旅日通 → 权限”里打开麦克风。");
+        }
+    }
+
+    private void toggleSpeak() {
+        ListenService.state.speakChinese = !ListenService.state.speakChinese;
+        speakToggle.setText(ListenService.state.speakChinese ? "朗读中文：开" : "朗读中文：关");
+    }
+
+    private void refresh() {
+        ListenService.State s = ListenService.state;
+        level.set(s.running ? s.level : 0, s.hearingSpeech);
+        if (s.version == shownVersion) return;
+        shownVersion = s.version;
+        startStop.setText(s.running ? "停止" : "开始收听");
+        speakToggle.setText(s.speakChinese ? "朗读中文：开" : "朗读中文：关");
+        if (s.running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (s.status != null && !s.status.isEmpty()) status.setText(s.running ? s.status : "已停止。字幕已存进“历史”。");
+        boolean atBottom = scroll.getScrollY() + scroll.getHeight() >= subtitles.getHeight() - ui.dp(80);
+        List<ListenService.Line> copy;
+        synchronized (s.lines) { copy = new ArrayList<>(s.lines); }
+        while (lineViews.size() < copy.size()) {
+            LinearLayout box = ui.column();
+            box.setPadding(0, ui.dp(6), 0, ui.dp(10));
+            TextView time = ui.text("", 18, false);
+            TextView zh = new TextView(this);
+            zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+            zh.setTextColor(ui.foreground);
+            zh.setTextIsSelectable(true);
+            TextView ja = ui.text("", 20, false);
+            ja.setTextIsSelectable(true);
+            box.addView(time);
+            box.addView(zh);
+            box.addView(ja);
+            subtitles.addView(box);
+            lineViews.add(new TextView[]{time, zh, ja});
+        }
+        while (lineViews.size() > copy.size()) {
+            subtitles.removeViewAt(0);
+            lineViews.remove(0);
+        }
+        for (int i = 0; i < copy.size(); i++) {
+            ListenService.Line l = copy.get(i);
+            TextView[] v = lineViews.get(i);
+            v[0].setText(clock.format(new Date(l.time)));
+            v[1].setText(l.chinese == null ? "正在翻译…" : l.chinese);
+            v[2].setText(l.japanese);
+        }
+        boolean grew = copy.size() != shownLines;
+        shownLines = copy.size();
+        if (grew && atBottom) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    /** Live microphone level, so the user can see that the phone is hearing. */
+    static final class LevelBar extends View {
+        private final Paint back = new Paint(), fill = new Paint();
+        private float value;
+        LevelBar(Activity a, TabiUi ui) {
+            super(a);
+            back.setColor(ui.card);
+            fill.setColor(ui.accent);
+        }
+        void set(float v, boolean speech) {
+            value = v;
+            fill.setAlpha(speech ? 255 : 140);
+            invalidate();
+        }
+        @Override protected void onDraw(Canvas c) {
+            c.drawRect(0, 0, getWidth(), getHeight(), back);
+            c.drawRect(0, 0, getWidth() * Math.max(0, Math.min(1, value)), getHeight(), fill);
+        }
+    }
+}
