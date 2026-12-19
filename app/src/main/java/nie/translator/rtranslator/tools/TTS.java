@@ -139,17 +139,24 @@ public class TTS {
     public int setLanguage(CustomLocale loc, Context context) {
         japaneseFallback = false;
         int result = TextToSpeech.ERROR;
+        boolean needsNetwork = false;
         if (isActive()) {
             result = tts.setLanguage(new Locale(loc.getLocale().getLanguage()));
+            try {
+                android.speech.tts.Voice v = tts.getVoice();
+                needsNetwork = v != null && (v.isNetworkConnectionRequired()
+                        || (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)));
+            } catch (RuntimeException ignored) { }
         }
-        // TabiTalk: no (working) system voice for Japanese -> use the offline Japanese voice if installed
-        if (result < TextToSpeech.LANG_AVAILABLE && nie.translator.rtranslator.tabitalk.JapaneseVoice.isJapanese(loc)) {
-            nie.translator.rtranslator.tabitalk.JapaneseVoice voice = nie.translator.rtranslator.tabitalk.JapaneseVoice.get(appContext);
-            if (voice.isInstalled()) {
-                japaneseFallback = true;
-                voice.preload();
-                return TextToSpeech.LANG_AVAILABLE;
-            }
+        // TabiTalk: prefer a system voice that works offline; otherwise the offline Japanese voice
+        boolean japanese = nie.translator.rtranslator.tabitalk.JapaneseVoice.isJapanese(loc);
+        nie.translator.rtranslator.tabitalk.JapaneseVoice voice = japanese ? nie.translator.rtranslator.tabitalk.JapaneseVoice.get(appContext) : null;
+        nie.translator.rtranslator.tabitalk.TtsChoice.Engine engine = nie.translator.rtranslator.tabitalk.TtsChoice.decide(
+                result >= TextToSpeech.LANG_AVAILABLE, needsNetwork, japanese, voice != null && voice.isInstalled());
+        if (engine == nie.translator.rtranslator.tabitalk.TtsChoice.Engine.OFFLINE_JAPANESE) {
+            japaneseFallback = true;
+            voice.preload();
+            return TextToSpeech.LANG_AVAILABLE;
         }
         return result;
     }

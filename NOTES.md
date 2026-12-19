@@ -167,6 +167,31 @@ of the CI build; the workflow caches it with ccache.
 - **Offline prep** now lists every TabiTalk model (`ModelCatalog.ALL`), supports multi-file models,
   "全部下载" queues them, and import recognises a file by its size and checks its SHA-256.
 
+## Changes made in rounds 5–8
+
+- **Live camera** `LiveCameraActivity` (CameraX 1.4.2: Preview + ImageAnalysis RGBA, 4:3, KEEP_ONLY_LATEST,
+  portrait). `FrameGate` (unit-tested) runs OCR only when the 32×24 grey thumbnail is steady (mean diff < 6
+  vs previous frame) and changed (> 10 vs the frame on screen), at most every 600 ms; labels are hidden while
+  the picture moves. Translations come from the shared `TranslationBatch` cache. Torch, pause, 定格 (saves
+  the frame and opens `PhotoTranslateActivity`), thermal pause at `THERMAL_STATUS_SEVERE`. Overlay maps
+  frame coordinates with PreviewView's FIT_CENTER. Declaring CAMERA means 拍照翻译's system-camera intent now
+  also asks for the permission first.
+- **Listen mode** `ListenService` (foreground service, type microphone, notification) + `ListenActivity`:
+  own `AudioRecord` 16 kHz → upstream Silero VAD (`Global.getVad()`, 512-sample frames) → `VadSegmenter`
+  (unit-tested: 300 ms pre-roll, ends after 600 ms silence, cuts at 7 s, drops < 250 ms) → Whisper
+  (`Asr`, blocking wrapper of upstream `Recognizer`) → HY-MT → subtitles (max 300, timestamps, newest at the
+  bottom), live mic level bar, optional Chinese TTS, session saved to history on stop. Known Whisper
+  hallucinations on noise ("ご視聴ありがとうございました") are dropped.
+- **Phrase book** `PhraseBook` (61 phrases, 8 groups, zh/ja/kana; test checks the kana has no kanji) +
+  `PhraseBookActivity` (full-screen display, reads the Japanese aloud).
+- **Conversation** `ConversationActivity`: new layout on the same engines as upstream WalkieTalkie (Whisper,
+  HY-MT, TTS): bottom 「我说中文」, top half rotated 180° with 「日本語で話す」; tap to speak, VAD stops after
+  900 ms of silence (or a second tap, 25 s max, 8 s without speech); translation shown big on the other half
+  and read aloud (toggle); quick buttons 再说一遍 / 请慢一点说 / もう一度お願いします; history. The upstream
+  walkie-talkie stays reachable through the 「原版」 button.
+- **TTS choice** `TtsChoice` (unit-tested): system voice if it works offline, else TabiTalk's offline
+  Japanese voice, else an online-only system voice. Used by upstream `tools/TTS.setLanguage`.
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:
@@ -199,9 +224,13 @@ The proxy used by Claude Code cannot write Actions secrets, so the owner adds th
 
 Local build: `./gradlew assembleRelease` works without any of this (falls back to the debug key).
 
-## Not done yet (next rounds, in priority order)
+## Not done yet / ideas
 
-1. Live camera (CameraX, 1–2 fps, frame-difference gate, thermal pause, freeze → photo mode).
-2. Conversation restyle (big 「我说中文」 / upside-down 「日本語で話す」, quick phrases) on top of WalkieTalkie.
-3. Listen mode (VAD-segmented subtitles, foreground service), phrase book.
-4. Automatic low-RAM Whisper mode; auto-retry in the upstream (PRDownloader) model downloads.
+1. Verify everything on the owner's phone (self-check report): speed of the offline Japanese voice,
+   OCR and translation timings, live camera and listen mode in real use.
+2. Self-check speech samples are synthesized by TTS at run time, not bundled recordings.
+3. Whisper low-RAM mode is upstream's (default on for phones with ≤ 7 GB RAM); not switched automatically
+   by free memory yet.
+4. Chinese offline TTS fallback (matcha-icefall-zh-en) not added: the owner's phone has a working
+   offline Chinese system voice.
+5. Upstream model downloads (Whisper, HY-MT) still use upstream's downloader and mirrors.
