@@ -3,6 +3,9 @@
 buildscript {
     repositories {
         google()
+        // TabiTalk: Google's official mirror of Maven Central first; Maven Central itself rate-limits
+        // (HTTP 429) GitHub's build machines at times. Same artifacts, checked by Gradle.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
         maven { url 'https://jitpack.io' }
         maven { url 'https://maven.google.com' }
@@ -18,6 +21,9 @@ buildscript {
 allprojects {
     repositories {
         google()
+        // TabiTalk: Google's official mirror of Maven Central first; Maven Central itself rate-limits
+        // (HTTP 429) GitHub's build machines at times. Same artifacts, checked by Gradle.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
         maven { url 'https://jitpack.io' }
         maven { url 'https://maven.google.com' }
