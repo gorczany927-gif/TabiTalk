@@ -1,0 +1,48 @@
+# Third-party software and models used by 旅日通 TabiTalk
+
+TabiTalk is a fork of **RTranslator** by niedev (Luca Martino), licensed under the
+Apache License 2.0 (`LICENSE.txt`, `NOTICE.txt` in this repository are kept unchanged).
+TabiTalk's own changes are released under the same licence.
+
+Licences below were taken from each project's repository or model card. Where a licence was
+not checked for this file it says "see project"; check before redistributing.
+
+## Code (bundled in the APK)
+
+| Component | Used for | Licence |
+|---|---|---|
+| [RTranslator](https://github.com/niedev/RTranslator) | Whole app base: Whisper/translation pipelines, downloader, WalkieTalkie, UI | Apache-2.0 |
+| [ONNX Runtime Android](https://github.com/microsoft/onnxruntime) 1.30.0 | Running all AI models | MIT |
+| [ONNX Runtime Extensions](https://github.com/microsoft/onnxruntime-extensions) 0.13.0 | Pre/post-processing ops | MIT |
+| [SentencePiece](https://github.com/google/sentencepiece) (niedev fork, git submodule) | Tokenisation | Apache-2.0 |
+| [bergamot-translator](https://github.com/browsermt/bergamot-translator) (niedev fork, git submodule) | Mozilla translation models | MPL-2.0 |
+| [fastText](https://github.com/facebookresearch/fastText) (niedev fork, git submodule) | Language identification | MIT |
+| [Protocol Buffers](https://github.com/protocolbuffers/protobuf) (lite, git submodule + protobuf-javalite) | Dictionary data | BSD-3-Clause |
+| [Lingua](https://github.com/pemistahl/lingua) 1.2.2 | Language identification | Apache-2.0 |
+| [android-vad (Silero)](https://github.com/gkonovalov/android-vad) 2.0.10 | Voice activity detection | MIT |
+| [PRDownloader](https://github.com/amitshekhariitbhu/PRDownloader) 1.0.2 | Resumable model downloads | Apache-2.0 |
+| [DJL HuggingFace tokenizers](https://github.com/deepjavalibrary/djl) 0.33.0 | HY-MT / Madlad tokeniser | Apache-2.0 |
+| [Bouncy Castle](https://www.bouncycastle.org/) (bcprov 1.83 in app; 1.87 in CI only) | Crypto in app; deterministic signing key in CI | Bouncy Castle Licence (MIT-style) |
+| [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt) 5.1 | JWS parsing | Apache-2.0 |
+| [sqlite4java](https://bitbucket.org/almworks/sqlite4java) (bundled AAR) | Dictionary database | Apache-2.0 |
+| [Gson](https://github.com/google/gson), AndroidX (Room, WorkManager, Preference, …), Material Components | App framework | Apache-2.0 |
+| [RadioGroupPlus](https://github.com/worker8/RadioGroupPlus) 1.0.1 | UI widget | see project |
+
+## AI models (downloaded by the app on first use, not bundled in the APK)
+
+All are downloaded from niedev's releases (`github.com/niedev/RTranslator/releases/download/2.0.0/`
+and `github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/`), converted to ONNX by
+RTranslator's author.
+
+| Model | Used for | Licence |
+|---|---|---|
+| [OpenAI Whisper](https://github.com/openai/whisper) Small, int8, KV cache | Speech recognition | MIT |
+| [Tencent HY-MT1.5-1.8B](https://huggingface.co/tencent/HY-MT1.5-1.8B) | Default zh ⇄ ja translation | Tencent HY Community License Agreement (not licensed in the EU, UK and South Korea; separate licence needed above 100 M monthly users) |
+| [Mozilla Firefox Translations models](https://github.com/mozilla/firefox-translations-models) | Lightweight fallback translation | MPL-2.0 |
+| [MADLAD-400 3B](https://github.com/google-research/google-research/tree/master/madlad_400) | Optional translation model | Apache-2.0 |
+| [Tatoeba](https://tatoeba.org) sentences | Optional translation improvement | CC BY 2.0 FR |
+| Translation dictionaries (Wiktionary, FreeDict, Apertium data, prepared by RTranslator) | Word-level help | see project (sources include CC BY-SA and GPL data) |
+| NLLB-200 distilled 600M (code still present upstream, not used by default) | — | CC BY-NC 4.0 |
+
+Planned in later rounds (will be added here when used): PaddleOCR PP-OCRv5 mobile (Apache-2.0),
+sherpa-onnx (Apache-2.0) and its TTS voices.

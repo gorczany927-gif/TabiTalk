@@ -1,0 +1,128 @@
+# NOTES — 旅日通 TabiTalk (fork of niedev/RTranslator)
+
+## 中文简要说明
+
+- 这个仓库是 RTranslator 的分支。我们跟的是上游 **3.0.0-beta2** 版本（v3.00 分支，比这个版本还多 10 个小改动，比如深色模式），不需要合并或变基。
+- 上游 3.x 已经带了腾讯 **HY-MT1.5-1.8B** 翻译模型（约 1.8 GB 下载、运行时约 1.9 GB 内存）。8 GB 内存的手机可以用：HY-MT 加上 Whisper 语音识别约占 2.8 GB，低于应用可用的大约 4 GB。还要在你手机上实际跑一次自检确认。
+- 第一次打开应用、下载完语音模型后，会出现“选择翻译模型”的页面，我们已经默认选好 HY-MT，你只要点下载。
+- 应用名改成“旅日通”，包名 `com.tabitalk.app`，可以和原版 RTranslator 同时装。界面统一为简体中文，默认语言对是 中文 ⇄ 日语。
+- 每次推送到 main，GitHub 会自动打包、签名、发布 APK。签名只需要一个仓库密钥 `KEYSTORE_PASSWORD`（原因见下文“Signing”）。
+
+---
+
+## Upstream base
+
+| Item | Value |
+|---|---|
+| Upstream repo | https://github.com/niedev/RTranslator (Apache-2.0) |
+| Upstream default branch | `v3.00` |
+| Newest 3.x tag | `3.0.0-beta2` (2026-10-12, commit `8414d8d`) |
+| Fork base commit | `ae96b00` on `v3.00` = `3.0.0-beta2` + 10 commits (dark theme, theme colours, README) |
+| Fork working branch | `main` (created from `v3.00`; CI builds `main`) |
+
+The fork is **ahead of** `3.0.0-beta2`, not behind it, so no merge/rebase was needed.
+To pull upstream fixes later: fetch `niedev/RTranslator` `v3.00` and merge into `main`.
+
+### Is HY-MT1.5-1.8B usable on an 8 GB phone?
+
+Yes, in this tag:
+
+- `Translator.HY_MT` (mode 8) is a decoder-only ONNX model with KV cache, tokenised with the
+  HuggingFace tokenizer through DJL (`Tokenizer.HY_MT`). Prompt templates are in
+  `Tokenizer.java` (Chinese template when source or target is Chinese).
+- Download: `HY-MT.zip`, ~1.79 GB, from
+  `https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/` (see `Global.getHyMtDownloadInfo()`),
+  unzipped to `files/Translation/HY-MT/`.
+- Upstream's own RAM estimates (`ModelManagerFragment`): HY-MT 1900 MB, Whisper 900 MB
+  (500 MB in reduced-RAM mode), dictionaries 140 MB. Upstream's per-app budget is
+  `Global.getMaxAllocatableRAM()` = 55 % of total RAM ≈ 4.1 GB on a phone reporting ~7.5 GB.
+  So Whisper + HY-MT ≈ 2.8 GB fits. Not yet measured on the owner's phone: the self-check
+  (planned) must confirm it. If it fails there, fall back to Mozilla Bergamot ja/zh models
+  (both are in `mozilla_supported_languages.xml`; pivot through English, ~100 MB RAM).
+- Default translation model upstream is Mozilla. TabiTalk pre-selects **HY-MT** in the model
+  manager on first run (`ModelManagerFragment.restoreGuiPreferenceState`). Applying still
+  requires HY-MT to be downloaded (upstream check), so the app can't end up with a missing model;
+  `LoadingActivity.adaptResourcesPreferencesToDownloads()` also falls back to whatever is installed.
+
+## Module map
+
+Single Gradle module `:app`, Java, package `nie.translator.rtranslator` (namespace kept to
+make upstream merges easy; only the `applicationId` changed).
+
+| Area | Where |
+|---|---|
+| App state, settings, language choice, model download definitions, RAM helpers | `Global.java` (Application) |
+| Startup, model presence checks, fallback model choice | `LoadingActivity.java` |
+| First-run flow: notice → user data → initial download → model manager | `access/` (`AccessActivity`, `DownloadFragment`) |
+| **Model downloader** (PRDownloader-based, pause/resume, unzip, integrity test, foreground service) | `downloader/` (`DownloadManager`, `Downloader`, `DownloaderService`, `DownloadInfo`, `DownloadGroupInfo`) |
+| Model manager screen (choose Mozilla / HY-MT / Madlad, Tatoeba, dictionaries, Whisper low-RAM switch, RAM bar) | `settings/ModelManagerFragment.java`, `settings/MozillaManagerFragment.java`, `settings/ResourceManager.java` |
+| **Speech recognition** (Whisper-Small, ONNX, KV cache, int8, separated parts) | `voice_translation/neural_networks/voice/Recognizer.java` |
+| Microphone + **VAD** (volume + Silero VAD via `com.github.gkonovalov.android-vad:silero`) | `voice_translation/neural_networks/voice/Recorder.java` |
+| **Translation engine** (NLLB/Madlad/HY-MT via ONNX Runtime, beam search, cache) | `voice_translation/neural_networks/translation/Translator.java`, `Tokenizer.java` |
+| Mozilla Bergamot (native, JNI) | `translation/BergamotTranslator.java`, `app/src/main/cpp/src/bergamot_translator/` |
+| Dictionaries / Tatoeba | `translation/DictionaryTranslator.java`, `databases/tatoeba/` |
+| Language detection (FastText + Lingua) | `translation/LanguageDetector.java` |
+| **TTS** (Android system TTS wrapper) | `tools/TTS.java`, `voice_translation/TTSEngine.java` |
+| **WalkieTalkie mode** (one phone, two languages, auto language detection) | `voice_translation/_walkie_talkie_mode/_walkie_talkie/` (`WalkieTalkieFragment`, `WalkieTalkieService`) |
+| Conversation mode (two phones over Bluetooth LE) | `voice_translation/_conversation_mode/`, `bluetooth/` |
+| Text translation screen | `voice_translation/_text_translation/TranslationFragment.java` |
+| Main screen with the three modes | `voice_translation/VoiceTranslationActivity.java`, `VoiceTranslationFragment.java` |
+| ONNX helpers | `tools/nn/` |
+| Native code (SentencePiece, protobuf-lite, Bergamot, fastText, dictionary lookup) | `app/src/main/cpp/src/` (git submodules from github.com/niedev/*) |
+| WalkieTalkie widget | `widgets/WalkieTalkieWidgetProvider.java` |
+
+Native build: CMake 3.22.1, NDK 28.0.12674087, arm64-v8a only, `-GNinja`. This is the slow part
+of the CI build; the workflow caches it with ccache.
+
+## Changes made in this fork (round 1)
+
+- `applicationId` → `com.tabitalk.app`; app name → 旅日通; FileProvider authority made
+  `${applicationId}.fileprovider` (the old fixed authority would block installing next to RTranslator).
+- UI Simplified Chinese: the default `values/strings.xml` now holds the Chinese text (from
+  upstream `values-zh-rCN`), and `resourceConfigurations` keeps only `zh-rCN`, so the UI is
+  Chinese whatever the phone language. A few hard-coded English layout labels were translated.
+- Default language pair: first language `zh`, second language `ja` (`Global.TABITALK_*`).
+- Version: `versionName 0.1.<run>`, `versionCode <run>` from `GITHUB_RUN_NUMBER`.
+- Packaged ABIs restricted to arm64-v8a.
+- Release signing from environment variables set by CI.
+
+## Build and signing (CI)
+
+`.github/workflows/android.yml`, on every push to `main`:
+JDK 17 → NDK/CMake from the upstream pins → `./gradlew test lint assembleRelease` → verify the
+signature → publish Release `v0.1.<run>` (marked latest) with assets `TabiTalk-v0.1.<run>.apk`
+and `TabiTalk-latest.apk` (stable link `releases/latest/download/TabiTalk-latest.apk`).
+If any step fails, nothing is published, so "latest" is always a working build.
+
+### Signing
+
+The spec asks for four secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), and
+for the workflow to generate a keystore and print instructions when they are missing. That last
+part is **not safe here**: a fork of a public repo is public, including Actions logs and
+artifacts, so a printed keystore would let anyone sign "updates". And the owner has no computer
+to create a keystore.
+
+So the workflow supports, in order:
+1. `KEYSTORE_BASE64` + `KEYSTORE_PASSWORD` (+ optional `KEY_ALIAS`, default `tabitalk`, and
+   `KEY_PASSWORD`, default = `KEYSTORE_PASSWORD`): use that keystore (spec behaviour).
+2. Only `KEYSTORE_PASSWORD`: `ci/DeterministicKeystore.java` derives the **same** EC P-256 key
+   and a byte-identical self-signed certificate from the password on every run
+   (scrypt → private key; RFC 6979 deterministic ECDSA for the certificate). Nothing is stored
+   or printed except the public certificate fingerprint. The password must be long: whoever
+   knows it can sign updates. **If the password is lost or changed, the next APK cannot be
+   installed over the old one** (uninstall → models must be downloaded again).
+3. Nothing: build + tests run, nothing is published, the run fails with Chinese instructions
+   in the run summary.
+
+The proxy used by Claude Code cannot write Actions secrets, so the owner adds the secret on the phone.
+
+Local build: `./gradlew assembleRelease` works without any of this (falls back to the debug key).
+
+## Not done yet (next rounds, in priority order)
+
+1. Home screen with four big buttons; Conversation restyle on top of WalkieTalkie (big
+   「我说中文」 / upside-down 「日本語で話す」, quick phrases); travel terminology hint for HY-MT
+   (`Tokenizer.java` prompt, e.g. お会計 → 结账, using HY-MT's terminology-intervention template).
+2. Self-check screen (一键自检).
+3. Photo translate (PP-OCRv5 ONNX), live camera, listen mode, phrase book, history,
+   offline-prep screen with mirrors, sherpa-onnx TTS fallback.

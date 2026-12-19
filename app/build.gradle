@@ -18,6 +18,19 @@
 
 apply plugin: 'com.android.application'
 
+// TabiTalk: versionCode comes from the GitHub Actions run number so every CI build
+// can be installed over the previous one. Local builds use 1.
+def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def tabiVersionName = "0.1.${ciRunNumber}"
+
+// TabiTalk: release signing from environment variables (set by the CI workflow from
+// repository secrets). When they are missing (local builds) the debug key is used.
+def releaseKeystorePath = System.getenv("TABITALK_KEYSTORE_FILE")
+def hasReleaseKeystore = releaseKeystorePath != null && new File(releaseKeystorePath).exists()
+
+// TabiTalk: use ccache for the native code when the CI provides it (speeds up rebuilds)
+def useCcache = System.getenv("TABITALK_USE_CCACHE") == "1"
+
 ext {
     supportLibraryVersion = '1.0.0'
     grpcVersion = '1.11.0'
@@ -28,12 +41,19 @@ android {
     //compileSdkVersion 33  //33
     ndkVersion "28.0.12674087"
     defaultConfig {
-        applicationId "nie.translator.rtranslator"
+        applicationId "com.tabitalk.app"
         targetSdkVersion 36   //32
         compileSdk 36
-        versionName '3.0.0-beta2'
-        versionCode 27
+        // upstream RTranslator: versionName '3.0.0-beta2', versionCode 27
+        versionName tabiVersionName
+        versionCode ciRunNumber
+        // TabiTalk: the UI is Simplified Chinese only (the default values/ strings are Chinese)
+        resourceConfigurations += ['zh-rCN']
         minSdkVersion 28
+        // TabiTalk: ship only arm64-v8a (also for prebuilt libraries like ONNX Runtime)
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
         externalNativeBuild {
             cmake {
                 arguments '-DSPM_ENABLE_SHARED=OFF',  //sentencepiece flags
@@ -59,6 +79,9 @@ android {
                         //'-DCMAKE_C_FLAGS="-O3 -fPIC -march=armv8-a -mtune=generic -ffast-math -funroll-loops -fdata-sections -ffunction-sections"',
                         //'-DCMAKE_CXX_FLAGS="-O3 -fPIC -march=armv8-a -mtune=generic -ffast-math -funroll-loops -fdata-sections -ffunction-sections"',
                         '-DCMAKE_CXX_FLAGS="-Wno-enum-constexpr-conversion"'
+                if (useCcache) {
+                    arguments '-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache'
+                }
                 cppFlags '-std=c++17'
                 abiFilters 'arm64-v8a'
             }
@@ -68,6 +91,19 @@ android {
     buildFeatures {
         prefab true
         buildConfig true
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            tabitalkRelease {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv("TABITALK_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("TABITALK_KEY_ALIAS")
+                keyPassword System.getenv("TABITALK_KEY_PASSWORD")
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
     }
 
     buildTypes {
@@ -91,7 +127,7 @@ android {
             proguardFiles getDefaultProguardFile(
                     'proguard-android-optimize.txt'),
                     'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseKeystore ? signingConfigs.tabitalkRelease : signingConfigs.debug
         }
     }
     lintOptions {

@@ -1,0 +1,195 @@
+# 旅日通 TabiTalk — build a signed arm64-v8a release APK on every push to main and
+# publish it as the "latest" GitHub Release, so the phone can always download
+# https://github.com/<owner>/<repo>/releases/latest
+#
+# Signing (one persistent key, so each new APK installs over the old one and the
+# downloaded models are kept):
+#   * Preferred for this fork: ONE secret KEYSTORE_PASSWORD (a long password the owner
+#     makes up). ci/DeterministicKeystore.java derives the same key from it on every run.
+#   * Also supported (as in SPEC.md): KEYSTORE_BASE64 + KEYSTORE_PASSWORD + KEY_ALIAS +
+#     KEY_PASSWORD from an existing keystore.
+#   * No secret at all: the build and tests still run, but nothing is published and the
+#     run fails with Chinese instructions. Nothing secret is ever printed: this fork is
+#     public, so its logs are public too.
+name: Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: "28.0.12674087"     # pinned by upstream app/build.gradle
+  CMAKE_VERSION: "3.22.1"          # pinned by upstream app/build.gradle
+  BC_VERSION: "1.87"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android NDK, CMake and ccache
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache ninja-build > /dev/null
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}" "platforms;android-36" > /dev/null
+          echo "TABITALK_USE_CCACHE=1" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+
+      - name: Restore native build cache (ccache)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ env.NDK_VERSION }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ env.NDK_VERSION }}-
+
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          KS="$RUNNER_TEMP/tabitalk-release.p12"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+            echo "TABITALK_KEY_ALIAS=${KEY_ALIAS:-tabitalk}" >> "$GITHUB_ENV"
+            echo "TABITALK_KEY_PASSWORD_FROM=KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "mode=keystore" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEYSTORE_PASSWORD" ]; then
+            mkdir -p "$RUNNER_TEMP/bc"
+            for a in bcprov bcpkix bcutil; do
+              curl -sSfL -o "$RUNNER_TEMP/bc/$a.jar" \
+                "https://repo1.maven.org/maven2/org/bouncycastle/${a}-jdk18on/${BC_VERSION}/${a}-jdk18on-${BC_VERSION}.jar"
+            done
+            ( cd "$RUNNER_TEMP/bc" && sha256sum -c - <<'SUMS'
+          12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa  bcprov.jar
+          a44be2660d72ed88673372b8cc2d53a25a5aaf27122fb803ed93f07147536aa1  bcpkix.jar
+          af46dd381553fdc466cd0c18f8bf2144c7dbcb7337eee3e16cab15e96613ddf0  bcutil.jar
+          SUMS
+            )
+            TABITALK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" java \
+              -cp "$RUNNER_TEMP/bc/bcprov.jar:$RUNNER_TEMP/bc/bcpkix.jar:$RUNNER_TEMP/bc/bcutil.jar" \
+              ci/DeterministicKeystore.java "$KS" tabitalk
+            echo "TABITALK_KEY_ALIAS=tabitalk" >> "$GITHUB_ENV"
+            echo "TABITALK_KEY_PASSWORD_FROM=KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "mode=derived" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "TABITALK_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+
+      - name: Build, test and lint (./gradlew test lint assembleRelease)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          export TABITALK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          if [ "$TABITALK_KEY_PASSWORD_FROM" = "KEY_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            export TABITALK_KEY_PASSWORD="$KEY_PASSWORD"
+          else
+            export TABITALK_KEY_PASSWORD="$KEYSTORE_PASSWORD"
+          fi
+          ./gradlew --no-daemon --stacktrace test lint assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Explain build failure (annotations)
+        if: failure()
+        run: |
+          LOG="$RUNNER_TEMP/gradle.log"
+          [ -f "$LOG" ] || exit 0
+          # Turn the most useful error lines into annotations so they are visible without the log
+          grep -nE "error:|FAILED|What went wrong|Could not|Exception:|undefined reference|fatal error" "$LOG" \
+            | grep -v "^.*warning:" | head -60 > "$RUNNER_TEMP/errors.txt" || true
+          split -l 12 "$RUNNER_TEMP/errors.txt" "$RUNNER_TEMP/err_" || true
+          for f in "$RUNNER_TEMP"/err_*; do
+            [ -f "$f" ] || continue
+            msg=$(sed -e 's/%/%25/g' "$f" | awk '{printf "%s%%0A", $0}' | cut -c1-3500)
+            echo "::error title=Gradle build failed::$msg"
+          done
+          tail -n 40 "$LOG" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-3500 | sed 's/^/::error title=Gradle log tail::/'
+          echo
+
+      - name: Check the APK signature
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "SHA-256|Signer" || true
+          "$BT/aapt2" dump badging "$APK" | head -1
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Missing signing secret (Chinese instructions)
+        if: steps.signing.outputs.mode == 'none'
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## 还差一步：签名密码还没设置
+
+          代码已经编译通过，但为了保证以后每个新版本都能直接覆盖安装（不用重新下载模型），
+          需要先设置一个“签名密码”。设置好之前，不会发布 APK。
+
+          1. 手机浏览器打开本仓库的 **Settings → Secrets and variables → Actions**
+          2. 点 **New repository secret**
+          3. Name 填：`KEYSTORE_PASSWORD`
+          4. Secret 填：你自己编一个至少 16 位的密码（字母+数字），并记在备忘录里，以后别改
+          5. 点 **Add secret**，然后回到 Actions 页面，点 **Re-run all jobs**
+          EOF
+          echo "::error title=还没设置签名密码::请在 Settings → Secrets and variables → Actions 里添加 KEYSTORE_PASSWORD（至少 16 位），然后重新运行。详见本次运行的 Summary。"
+          exit 1
+
+      - name: Publish GitHub Release (latest)
+        if: steps.signing.outputs.mode != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VERSION="0.1.${GITHUB_RUN_NUMBER}"
+          OUT="TabiTalk-v${VERSION}.apk"
+          cp "$APK" "$OUT"
+          # Release notes: the newest entry of CHANGELOG.md (up to the second "## " heading)
+          awk 'BEGIN{n=0} /^## /{n++} n==1{print} n==2{exit}' CHANGELOG.md > notes.md || true
+          {
+            echo
+            echo "---"
+            echo "手机下载最新版：https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/TabiTalk-latest.apk"
+            echo "commit ${GITHUB_SHA::7}"
+          } >> notes.md
+          cp "$OUT" TabiTalk-latest.apk
+          gh release create "v${VERSION}" "$OUT" TabiTalk-latest.apk \
+            --title "旅日通 v${VERSION}" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA" \
+            --latest
+          echo "### 已发布 旅日通 v${VERSION}" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/latest" >> "$GITHUB_STEP_SUMMARY"

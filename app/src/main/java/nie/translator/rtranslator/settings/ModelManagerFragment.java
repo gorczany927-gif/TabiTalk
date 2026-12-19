@@ -255,7 +255,10 @@ public class ModelManagerFragment extends Fragment {
     public void restoreGuiPreferenceState(){
         // model selection initialization
         SharedPreferences sharedPreferences = global.getSharedPreferences("default", Context.MODE_PRIVATE);
-        int mode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+        // TabiTalk: on first run (no model chosen yet) pre-select HY-MT, the best model for zh<->ja
+        int mode = sharedPreferences.contains("selectedTranslationModel")
+                ? sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA)
+                : Translator.HY_MT;
         switch (mode) {
             case Translator.MOZILLA:
                 radioGroup.check(R.id.radioMozilla);

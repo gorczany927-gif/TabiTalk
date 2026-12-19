@@ -109,7 +109,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="32dp"
-            android:text="No languages found"
+            android:text="没有找到语言"
             android:textAlignment="center"
             android:textColor="?attr/colorTextLevel6"
             android:textSize="16sp"

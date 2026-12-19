@@ -609,9 +609,22 @@ public class Global extends Application implements DefaultLifecycleObserver {
         void onFailure(int[] reasons, long value);
     }
 
+    // TabiTalk: default language pair is Chinese (user) <-> Japanese (other person)
+    public static final String TABITALK_FIRST_LANGUAGE = "zh";
+    public static final String TABITALK_SECOND_LANGUAGE = "ja";
+
+    private static CustomLocale defaultSecondLanguage(ArrayList<CustomLocale> languages) {
+        CustomLocale japanese = new CustomLocale(TABITALK_SECOND_LANGUAGE);
+        int index = CustomLocale.search(languages, japanese);
+        if (index != -1) {
+            return languages.get(index);
+        }
+        return new CustomLocale("en");
+    }
+
     public CustomLocale getLanguage(final boolean recycleResult) {
         ArrayList<CustomLocale> languages = getLanguages(RTranslatorMode.CONVERSATION_MODE, true);
-        CustomLocale predefinedLanguage = CustomLocale.getDefault();
+        CustomLocale predefinedLanguage = new CustomLocale(TABITALK_FIRST_LANGUAGE);  // TabiTalk: Chinese by default
         CustomLocale language = null;
         if (recycleResult && Global.this.language != null) {
             language = Global.this.language;
@@ -689,7 +702,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if (index != -1) {
             language = languages.get(index);
         } else {
-            language = new CustomLocale("en");
+            language = defaultSecondLanguage(languages);  // TabiTalk: Japanese by default
         }
 
         Global.this.secondLanguage = language;
@@ -745,7 +758,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if (index != -1) {
             language = languages.get(index);
         } else {
-            language = new CustomLocale("en");
+            language = defaultSecondLanguage(languages);  // TabiTalk: Japanese by default
         }
 
         Global.this.secondTextLanguage = language;
