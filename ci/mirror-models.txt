@@ -1,0 +1,7 @@
+# name  sha256  source-url
+# Files listed here are copied, unchanged and checksum-verified, to the GitHub release "models-v1"
+# of this repository, so the app (and the developer) can download them from GitHub too.
+PP-OCRv5_mobile_det.onnx a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx
+PP-OCRv5_mobile_rec.onnx da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092 https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx
+PP-OCRv5_mobile_rec.yml - https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.yml
+PP-OCRv5_mobile_det.yml - https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.yml
