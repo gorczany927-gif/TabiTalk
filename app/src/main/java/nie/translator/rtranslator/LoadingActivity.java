@@ -219,7 +219,10 @@ public class LoadingActivity extends GeneralActivity {
     private void startVoiceTranslationActivity() {
         if(!START_IMAGE) {
             startingActivity = true;
-            Intent intent = new Intent(LoadingActivity.this, VoiceTranslationActivity.class);
+            // TabiTalk: normally open the home screen; a specific mode request (widget, Tasker) still opens the mode directly
+            Intent startIntent = getIntent();
+            boolean modeRequested = startIntent != null && startIntent.hasExtra("start_mode");
+            Intent intent = new Intent(LoadingActivity.this, modeRequested ? VoiceTranslationActivity.class : nie.translator.rtranslator.tabitalk.HomeActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
             // Eventually we forward the start_mode value to VoiceTranslationActivity

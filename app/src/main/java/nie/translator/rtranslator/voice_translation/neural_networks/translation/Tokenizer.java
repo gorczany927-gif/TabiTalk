@@ -152,12 +152,10 @@ public class Tokenizer {
                 tgtLangEnName = tgtLangInfo.enName;
                 tgtLangZhName = tgtLangInfo.zhName;
             }
-            String prompt;
-            if(srcLanguage.equals("zh")) {
-                prompt = "<｜hy_begin▁of▁sentence｜><｜hy_User｜>将以下文本翻译为"+tgtLangZhName+"，注意只需要输出翻译后的结果，不要额外解释：\n\n"+text+"<｜hy_Assistant｜>";
-            } else {
-                prompt = "<｜hy_begin▁of▁sentence｜><｜hy_User｜>Translate the following segment into "+tgtLangEnName+", without additional explanation.\n\n"+text+"<｜hy_Assistant｜>";
-            }
+            // TabiTalk: the user part of the prompt (HY-MT templates + travel terminology hints) is built by TravelGlossary
+            String prompt = "<｜hy_begin▁of▁sentence｜><｜hy_User｜>"
+                    + TravelGlossary.buildHyUserPrompt(text, srcLanguage, tgtLanguage, tgtLangZhName, tgtLangEnName)
+                    + "<｜hy_Assistant｜>";
             Encoding result = hfTokenizer.encode(new String[]{excludePrompt ? text : prompt}, false, false);
 
             //we convert inputIds and attention mask from long[] to int[]

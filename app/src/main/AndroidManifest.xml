@@ -91,6 +91,16 @@
             android:exported="true"
             android:launchMode="singleTask" />
         <activity android:name="nie.translator.rtranslator.GeneralActivity" />
+        <!-- TabiTalk screens -->
+        <activity
+            android:name="nie.translator.rtranslator.tabitalk.HomeActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:label="@string/app_name" />
+        <activity
+            android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
+            android:exported="false"
+            android:label="一键自检" />
         <activity android:name="nie.translator.rtranslator.tools.ImageActivity"
             android:exported="true"
             android:launchMode="singleTask" />

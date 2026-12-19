@@ -84,6 +84,8 @@ public class VoiceTranslationActivity extends GeneralActivity {
     private Global global;
     private CoordinatorLayout fragmentContainer;
     private int currentFragment = -1;
+    // TabiTalk: true when opened from the home screen, so Back returns there
+    private boolean openedFromHome = false;
     private boolean startingPairing = false;   //used to start Pairing Mode after bluetooth permissions are granted
     private boolean startingWalkieTalkie = false;   //used to start WalkieTalkie Mode after bluetooth permissions are granted
     private ArrayList<Callback> clientsCallbacks = new ArrayList<>();
@@ -150,8 +152,15 @@ public class VoiceTranslationActivity extends GeneralActivity {
         int fragment = DEFAULT_FRAGMENT;
         boolean startedByIntent = false;
         Intent intent = getIntent();
+        if(intent != null && intent.getBooleanExtra("from_home", false)) {
+            openedFromHome = true;
+        }
         if(intent != null && intent.hasExtra("start_mode")) {
-            if("walkieTalkie".equals(intent.getStringExtra("start_mode"))){
+            if("text".equals(intent.getStringExtra("start_mode"))){  // TabiTalk
+                fragment = TRANSLATION_FRAGMENT;
+                startedByIntent = true;
+                intent.removeExtra("start_mode");
+            } else if("walkieTalkie".equals(intent.getStringExtra("start_mode"))){
                 fragment = WALKIE_TALKIE_FRAGMENT;
                 startedByIntent = true;
                 /* We remove the extra from the activity intent.
@@ -580,9 +589,18 @@ public class VoiceTranslationActivity extends GeneralActivity {
                     showConfirmExitDialog(confirmExitListener);
                 }
             } else if (fragment instanceof WalkieTalkieFragment) {
-                setFragment(DEFAULT_FRAGMENT);
+                if (openedFromHome) {  // TabiTalk: back to the home screen
+                    stopWalkieTalkieService();
+                    finish();
+                } else {
+                    setFragment(DEFAULT_FRAGMENT);
+                }
             } else if (fragment instanceof PairingFragment) {
-                setFragment(DEFAULT_FRAGMENT);
+                if (openedFromHome) {  // TabiTalk: back to the home screen
+                    finish();
+                } else {
+                    setFragment(DEFAULT_FRAGMENT);
+                }
             }else{
                 super.onBackPressed();
             }

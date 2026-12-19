@@ -1,0 +1,155 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.voice_translation.neural_networks.translation;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * TabiTalk: travel terminology hints for HY-MT1.5.
+ *
+ * HY-MT1.5 supports "terminology intervention": the prompt can list how specific terms must be
+ * translated (template from the model card, https://huggingface.co/tencent/HY-MT1.5-1.8B):
+ *
+ * <pre>
+ * 参考下面的翻译：
+ * {source_term} 翻译成 {target_term}
+ *
+ * 将以下文本翻译为{target_language}，注意只需要输出翻译后的结果，不要额外解释：
+ * {source_text}
+ * </pre>
+ *
+ * Only the terms that actually appear in the text are added, so ordinary sentences keep the
+ * short prompt (and its speed). Pure Java: unit-tested on the JVM.
+ */
+public final class TravelGlossary {
+    /** Japanese term → Chinese rendering, for menus, shops, stations and receipts. */
+    static final String[][] JA_TO_ZH = {
+            {"お会計", "结账"},
+            {"お勘定", "结账"},
+            {"会計", "结账"},
+            {"税込", "含税"},
+            {"税抜", "不含税"},
+            {"お冷", "冰水"},
+            {"おしぼり", "湿毛巾"},
+            {"取り皿", "小碟子"},
+            {"お通し", "餐前小菜（收费）"},
+            {"食券", "餐券"},
+            {"定食", "套餐"},
+            {"単品", "单点"},
+            {"大盛り", "大份"},
+            {"並盛", "普通份"},
+            {"飲み放題", "无限畅饮"},
+            {"食べ放題", "自助餐（吃到饱）"},
+            {"おかわり自由", "免费续"},
+            {"店内", "堂食"},
+            {"お持ち帰り", "外带"},
+            {"テイクアウト", "外带"},
+            {"レジ袋", "购物袋"},
+            {"免税", "免税"},
+            {"改札", "检票口"},
+            {"乗り換え", "换乘"},
+            {"乗換", "换乘"},
+            {"各駅停車", "各站停车"},
+            {"指定席", "对号座"},
+            {"自由席", "自由席"},
+            {"精算機", "补票机"},
+            {"両替", "换零钱"},
+            {"交番", "派出所"},
+            {"お手洗い", "洗手间"},
+            {"薬局", "药店"},
+            {"チェックアウト", "退房"},
+            {"チェックイン", "入住"},
+    };
+
+    /** Chinese term → Japanese rendering, for what a Chinese traveller typically says. */
+    static final String[][] ZH_TO_JA = {
+            {"结账", "お会計"},
+            {"买单", "お会計"},
+            {"打包", "持ち帰り"},
+            {"外带", "持ち帰り"},
+            {"免税", "免税"},
+            {"退税", "免税手続き"},
+            {"换乘", "乗り換え"},
+            {"检票口", "改札"},
+            {"洗手间", "お手洗い"},
+            {"厕所", "お手洗い"},
+            {"派出所", "交番"},
+            {"药店", "薬局"},
+            {"湿毛巾", "おしぼり"},
+            {"退房", "チェックアウト"},
+            {"入住", "チェックイン"},
+    };
+
+    private TravelGlossary() {}
+
+    /** Returns the glossary entries whose source term appears in {@code text}, longest terms first, no duplicates. */
+    public static List<String[]> termsFor(String text, String srcLanguage, String tgtLanguage) {
+        List<String[]> result = new ArrayList<>();
+        if (text == null || srcLanguage == null || tgtLanguage == null) {
+            return result;
+        }
+        String[][] table;
+        if (srcLanguage.startsWith("ja") && tgtLanguage.startsWith("zh")) {
+            table = JA_TO_ZH;
+        } else if (srcLanguage.startsWith("zh") && tgtLanguage.startsWith("ja")) {
+            table = ZH_TO_JA;
+        } else {
+            return result;
+        }
+        for (String[] entry : table) {
+            if (!text.contains(entry[0])) {
+                continue;
+            }
+            boolean coveredByLonger = false;
+            for (String[] chosen : result) {
+                if (chosen[0].contains(entry[0])) {  // e.g. 会計 inside お会計
+                    coveredByLonger = true;
+                    break;
+                }
+            }
+            if (!coveredByLonger) {
+                result.add(entry);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Builds the user part of the HY-MT prompt (without the special tokens).
+     * When Chinese is one of the two languages the Chinese template of the model card is used
+     * (recommended for ZH⇄XX), otherwise the English one.
+     */
+    public static String buildHyUserPrompt(String text, String srcLanguage, String tgtLanguage, String tgtLangZhName, String tgtLangEnName) {
+        boolean chineseInvolved = (srcLanguage != null && srcLanguage.startsWith("zh")) || (tgtLanguage != null && tgtLanguage.startsWith("zh"));
+        if (!chineseInvolved) {
+            return "Translate the following segment into " + tgtLangEnName + ", without additional explanation.\n\n" + text;
+        }
+        List<String[]> terms = termsFor(text, srcLanguage, tgtLanguage);
+        if (terms.isEmpty()) {
+            return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;
+        }
+        StringBuilder sb = new StringBuilder("参考下面的翻译：\n");
+        for (String[] term : terms) {
+            sb.append(term[0]).append(" 翻译成 ").append(term[1]).append('\n');
+        }
+        sb.append('\n');
+        sb.append("将以下文本翻译为").append(tgtLangZhName).append("，注意只需要输出翻译后的结果，不要额外解释：\n");
+        sb.append(text);
+        return sb.toString();
+    }
+}

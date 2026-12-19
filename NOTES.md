@@ -86,6 +86,20 @@ of the CI build; the workflow caches it with ccache.
 - Packaged ABIs restricted to arm64-v8a.
 - Release signing from environment variables set by CI.
 
+## Changes made in round 2
+
+- `tabitalk/HomeActivity` (code-built UI, plain `android.app.Activity`): four big buttons + settings,
+  text translation, self-check. `LoadingActivity` now opens it instead of `VoiceTranslationActivity`
+  unless a `start_mode` extra is present (widget/Tasker keep working).
+- `VoiceTranslationActivity`: `start_mode=text` opens text translation; `from_home=true` makes Back
+  from WalkieTalkie stop its service and return to the home screen.
+- `tabitalk/SelfCheckActivity` + `SelfCheckReport`: device info, model presence, 5+5 timed
+  translations through `Global.getTranslator()` (WALKIE_TALKIE_MODE, beam 1), system TTS test with
+  start latency and offline flag, copyable report. ASR samples and OCR are SKIP for now.
+- `TravelGlossary` (pure Java, unit-tested): HY-MT prompt now uses the model card's Chinese template
+  whenever Chinese is source or target, and adds terminology-intervention lines only for glossary
+  terms present in the sentence (お会計→结账 …), so normal sentences keep the short prompt.
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:
