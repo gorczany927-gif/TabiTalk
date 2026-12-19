@@ -1,0 +1,108 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.net.Uri;
+import android.util.Log;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+import nie.translator.rtranslator.tabitalk.ocr.OcrEngine;
+import nie.translator.rtranslator.tabitalk.ocr.RgbImage;
+
+/** Owns the OCR engine (loaded on first use, about 25 MB of memory) and turns photos into input for it. */
+public final class OcrService {
+    private static final String TAG = "TabiTalkOcr";
+    private static OcrService instance;
+    private final Context app;
+    private OcrEngine engine;
+
+    private OcrService(Context context) {
+        app = context.getApplicationContext();
+    }
+
+    public static synchronized OcrService get(Context context) {
+        if (instance == null) instance = new OcrService(context);
+        return instance;
+    }
+
+    public boolean isInstalled() {
+        return ModelCatalog.isInstalled(app, ModelCatalog.OCR);
+    }
+
+    /** Blocking; call off the main thread. */
+    public synchronized OcrEngine engine() throws Exception {
+        if (engine == null) {
+            File dir = ModelCatalog.installDir(app, ModelCatalog.OCR);
+            long t0 = System.currentTimeMillis();
+            engine = new OcrEngine(new File(dir, "PP-OCRv5_mobile_det.onnx").getAbsolutePath(),
+                    new File(dir, "PP-OCRv5_mobile_rec.onnx").getAbsolutePath(),
+                    app.getAssets().open("ocr/ppocrv5_dict.txt"),
+                    JapaneseVoice.numThreads());
+            Log.i(TAG, "OCR loaded in " + (System.currentTimeMillis() - t0) + " ms");
+        }
+        return engine;
+    }
+
+    /** Frees the OCR memory (e.g. before loading something big). */
+    public synchronized void release() {
+        if (engine != null) {
+            engine.close();
+            engine = null;
+        }
+    }
+
+    /** Blocking OCR of a bitmap. */
+    public List<OcrEngine.Line> recognize(Bitmap bitmap, OcrEngine.Timing timing) throws Exception {
+        return engine().run(toRgb(bitmap), timing);
+    }
+
+    public static RgbImage toRgb(Bitmap bitmap) {
+        Bitmap b = bitmap.getConfig() == Bitmap.Config.ARGB_8888 ? bitmap : bitmap.copy(Bitmap.Config.ARGB_8888, false);
+        int[] px = new int[b.getWidth() * b.getHeight()];
+        b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        return new RgbImage(b.getWidth(), b.getHeight(), px);
+    }
+
+    /** Decodes a photo upright (EXIF rotation applied), scaled so the longest side is at most maxSide. */
+    public static Bitmap loadPhoto(Context context, Uri uri, int maxSide) throws IOException {
+        ImageDecoder.Source src = ImageDecoder.createSource(context.getContentResolver(), uri);
+        return decode(src, maxSide);
+    }
+
+    public static Bitmap loadAsset(Context context, String path, int maxSide) throws IOException {
+        return decode(ImageDecoder.createSource(context.getAssets(), path), maxSide);
+    }
+
+    private static Bitmap decode(ImageDecoder.Source src, int maxSide) throws IOException {
+        return ImageDecoder.decodeBitmap(src, (decoder, info, source) -> {
+            int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+            int longest = Math.max(w, h);
+            if (longest > maxSide) {
+                double s = (double) maxSide / longest;
+                decoder.setTargetSize(Math.max(1, (int) (w * s)), Math.max(1, (int) (h * s)));
+            }
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);  // we read pixels
+            decoder.setMutableRequired(false);
+        });
+    }
+}

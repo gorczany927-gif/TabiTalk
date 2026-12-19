@@ -43,7 +43,11 @@ public class HomeActivity extends Activity {
         JapaneseVoice.get(this).preload();  // so the first Japanese sentence in 对话 starts quickly
         if (voiceHint != null) {
             boolean installed = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
-            voiceHint.setText(installed ? "" : "提示：如果手机读不出日语（比如华为手机），点这里下载“日语朗读语音”。");
+            boolean ocr = ModelCatalog.isInstalled(this, ModelCatalog.OCR);
+            String hint = "";
+            if (!ocr) hint += "提示：拍照翻译需要先下载“拍照识字模型”（约 21 MB），点这里去下载。\n";
+            if (!installed) hint += "提示：如果手机读不出日语（比如华为手机），点这里下载“日语朗读语音”。";
+            voiceHint.setText(hint.trim());
         }
     }
 
@@ -72,7 +76,7 @@ public class HomeActivity extends Activity {
         // four big buttons in a 2 x 2 grid
         root.addView(row(ui,
                 ui.bigButton("对话", "我说中文 ⇄ 日本語", v -> openMode("walkieTalkie")),
-                ui.bigButton("拍照翻译", "菜单、招牌、说明", v -> comingSoon("拍照翻译"))));
+                ui.bigButton("拍照翻译", "菜单、招牌、说明", v -> startActivity(new Intent(this, PhotoTranslateActivity.class)))));
         root.addView(row(ui,
                 ui.bigButton("实时取景", "对着文字看翻译", v -> comingSoon("实时取景")),
                 ui.bigButton("收听", "日语广播、讲解变字幕", v -> comingSoon("收听"))));
@@ -82,10 +86,9 @@ public class HomeActivity extends Activity {
                 ui.mediumButton("文字翻译", v -> openMode("text")),
                 ui.mediumButton("一键自检", v -> startActivity(new Intent(this, SelfCheckActivity.class)))));
 
-        Button prep = ui.mediumButton("离线准备（下载模型）", v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pp.topMargin = ui.dp(12);
-        root.addView(prep, pp);
+        root.addView(row(ui,
+                ui.mediumButton("历史", v -> startActivity(new Intent(this, HistoryActivity.class))),
+                ui.mediumButton("离线准备", v -> startActivity(new Intent(this, OfflinePrepActivity.class)))));
 
         voiceHint = ui.text("", 18, true);
         voiceHint.setPadding(0, ui.dp(12), 0, 0);

@@ -1,0 +1,176 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ * Portions ported from RapidOCR4j-Android (https://github.com/hzkitty/RapidOCR4j-Android),
+ * Copyright its authors, and RapidOCR / PaddleOCR, all under the Apache License 2.0.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk.ocr;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Groups OCR lines into text blocks and puts them in reading order.
+ * Horizontal lines: lines of one paragraph (same left edge, similar size, small gap) form a block.
+ * Vertical Japanese (tategaki): columns are read right to left; neighbouring columns of one
+ * paragraph form a block. Lines that are only numbers or prices (¥980, 12:00) stay untranslated.
+ */
+public final class OcrLayout {
+    private OcrLayout() { }
+
+    public static final class Block {
+        public final List<OcrEngine.Line> lines = new ArrayList<>();
+        public final boolean vertical;
+        Block(OcrEngine.Line first) { lines.add(first); vertical = first.vertical; }
+
+        public String text() {
+            StringBuilder sb = new StringBuilder();
+            for (OcrEngine.Line l : lines) {
+                if (sb.length() > 0 && needsSpace(sb.charAt(sb.length() - 1), l.text.isEmpty() ? ' ' : l.text.charAt(0))) sb.append(' ');
+                sb.append(l.text);
+            }
+            return sb.toString();
+        }
+
+        /** Axis-aligned bounds of all lines. */
+        public Quad bounds() {
+            double l = Double.MAX_VALUE, t = Double.MAX_VALUE, r = -Double.MAX_VALUE, b = -Double.MAX_VALUE;
+            for (OcrEngine.Line line : lines) {
+                l = Math.min(l, line.box.minX()); t = Math.min(t, line.box.minY());
+                r = Math.max(r, line.box.maxX()); b = Math.max(b, line.box.maxY());
+            }
+            return Quad.rect(l, t, r, b);
+        }
+
+        public boolean needsTranslation() {
+            return OcrLayout.needsTranslation(text());
+        }
+
+        private static boolean needsSpace(char a, char b) {
+            return isLatinOrDigit(a) && isLatinOrDigit(b);
+        }
+    }
+
+    private static final Pattern NUMBERS_ONLY = Pattern.compile("^[\\s¥￥$€£\\d０-９.,，．・:：/／\\-－~～()（）%％+＋×xX*＊#＃]*(円|円\\)|yen)?$");
+
+    /** False for text that is only numbers, prices, times or symbols: those are shown unchanged. */
+    public static boolean needsTranslation(String text) {
+        if (text == null) return false;
+        String t = text.trim();
+        if (t.isEmpty()) return false;
+        if (NUMBERS_ONLY.matcher(t).matches()) return false;
+        for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) return true;
+        return false;
+    }
+
+    static boolean isLatinOrDigit(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    }
+
+    /** Lines in reading order, grouped into blocks. */
+    public static List<Block> group(List<OcrEngine.Line> input) {
+        List<OcrEngine.Line> horizontal = new ArrayList<>(), vertical = new ArrayList<>();
+        for (OcrEngine.Line l : input) (l.vertical ? vertical : horizontal).add(l);
+
+        List<Block> blocks = new ArrayList<>();
+        // horizontal: top to bottom, then left to right
+        horizontal.sort(Comparator.comparingDouble((OcrEngine.Line l) -> l.box.minY()).thenComparingDouble(l -> l.box.minX()));
+        List<Block> hBlocks = new ArrayList<>();
+        for (OcrEngine.Line line : horizontal) {
+            Block target = null;
+            if (needsTranslation(line.text)) {
+                for (Block b : hBlocks) {
+                    OcrEngine.Line last = b.lines.get(b.lines.size() - 1);
+                    if (continuesHorizontal(last, line)) { target = b; break; }
+                }
+            }
+            if (target == null) hBlocks.add(new Block(line)); else target.lines.add(line);
+        }
+        // vertical: right to left
+        vertical.sort(Comparator.comparingDouble((OcrEngine.Line l) -> -l.box.maxX()).thenComparingDouble(l -> l.box.minY()));
+        List<Block> vBlocks = new ArrayList<>();
+        for (OcrEngine.Line line : vertical) {
+            Block target = null;
+            for (Block b : vBlocks) {
+                OcrEngine.Line last = b.lines.get(b.lines.size() - 1);
+                if (continuesVertical(last, line)) { target = b; break; }
+            }
+            if (target == null) vBlocks.add(new Block(line)); else target.lines.add(line);
+        }
+        blocks.addAll(hBlocks);
+        blocks.addAll(vBlocks);
+        sortReadingOrder(blocks);
+        return blocks;
+    }
+
+    /** Next line of the same paragraph: just below, same left edge, similar letter size. */
+    static boolean continuesHorizontal(OcrEngine.Line a, OcrEngine.Line b) {
+        if (!needsTranslation(a.text)) return false;
+        double ha = a.box.height(), hb = b.box.height();
+        double h = Math.min(ha, hb);
+        if (hb > ha * 1.35 || hb < ha / 1.35) return false;
+        double gap = b.box.minY() - a.box.maxY();
+        if (gap < -0.3 * h || gap > 0.45 * h) return false;
+        return Math.abs(b.box.minX() - a.box.minX()) < 1.2 * h;
+    }
+
+    /** Next column of the same paragraph: just to the left, same top, similar width. */
+    static boolean continuesVertical(OcrEngine.Line a, OcrEngine.Line b) {
+        double wa = a.box.width(), wb = b.box.width();
+        double w = Math.min(wa, wb);
+        if (wb > wa * 1.35 || wb < wa / 1.35) return false;
+        double gap = a.box.minX() - b.box.maxX();
+        if (gap < -0.3 * w || gap > 0.6 * w) return false;
+        return Math.abs(b.box.minY() - a.box.minY()) < 1.2 * w;
+    }
+
+    /**
+     * Rows from top to bottom; within a row, horizontal blocks left to right and vertical blocks
+     * right to left. Rows are assigned first so the sort key is consistent (no comparator surprises).
+     */
+    static void sortReadingOrder(List<Block> blocks) {
+        final int n = blocks.size();
+        final Quad[] b = new Quad[n];
+        Integer[] byTop = new Integer[n];
+        for (int i = 0; i < n; i++) { b[i] = blocks.get(i).bounds(); byTop[i] = i; }
+        java.util.Arrays.sort(byTop, Comparator.comparingDouble(i -> b[i].minY()));
+        final int[] row = new int[n];
+        int current = -1;
+        double rowTop = 0, rowBottom = 0;
+        for (int k = 0; k < n; k++) {
+            Quad q = b[byTop[k]];
+            // a block starts a new row when it begins below the middle of the current row
+            if (current < 0 || q.minY() > rowTop + (rowBottom - rowTop) * 0.5) {
+                current++;
+                rowTop = q.minY();
+                rowBottom = q.maxY();
+            } else {
+                rowBottom = Math.max(rowBottom, q.maxY());
+            }
+            row[byTop[k]] = current;
+        }
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < n; i++) idx.add(i);
+        idx.sort(Comparator.<Integer>comparingInt(i -> row[i])
+                .thenComparingDouble(i -> blocks.get(i).vertical ? -b[i].maxX() : b[i].minX()));
+        List<Block> sorted = new ArrayList<>();
+        for (int i : idx) sorted.add(blocks.get(i));
+        blocks.clear();
+        blocks.addAll(sorted);
+    }
+}

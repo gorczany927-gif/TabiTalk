@@ -102,6 +102,14 @@
             android:exported="false"
             android:label="离线准备" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.PhotoTranslateActivity"
+            android:exported="false"
+            android:label="拍照翻译" />
+        <activity
+            android:name="nie.translator.rtranslator.tabitalk.HistoryActivity"
+            android:exported="false"
+            android:label="历史" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
             android:exported="false"
             android:label="一键自检" />

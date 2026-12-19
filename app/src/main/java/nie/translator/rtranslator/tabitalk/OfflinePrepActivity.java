@@ -36,7 +36,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.downloader.DownloadManager;
@@ -52,16 +54,18 @@ public class OfflinePrepActivity extends Activity {
 
     /** One download at a time, kept across screen rotations / reopening this screen. */
     private static volatile Job runningJob;
+    /** Models still waiting after “全部下载”. */
+    private static final java.util.ArrayDeque<ModelCatalog.Model> queue = new java.util.ArrayDeque<>();
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private TabiUi ui;
     private LinearLayout list;
     private TextView storageText;
-    private TextView voiceStatus;
-    private Button voiceButton;
+    private final Map<String, TextView> statusViews = new HashMap<>();
+    private final Map<String, Button> buttons = new HashMap<>();
     private final Runnable refresher = new Runnable() {
         @Override public void run() {
-            refreshVoiceRow();
+            refreshRows();
             main.postDelayed(this, 500);
         }
     };
@@ -77,7 +81,7 @@ public class OfflinePrepActivity extends Activity {
 
         Job(ModelCatalog.Model model) {
             this.model = model;
-            this.total = model.sizeBytes;
+            this.total = model.sizeBytes();
         }
     }
 
@@ -95,7 +99,7 @@ public class OfflinePrepActivity extends Activity {
         list = ui.column();
         root.addView(list);
 
-        Button all = ui.mediumButton("全部下载", v -> startDownload(ModelCatalog.JAPANESE_VOICE));
+        Button all = ui.mediumButton("全部下载", v -> downloadAll());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = ui.dp(16);
         root.addView(all, lp);
@@ -103,7 +107,9 @@ public class OfflinePrepActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         ip.topMargin = ui.dp(10);
         root.addView(importButton, ip);
-        TextView importHint = ui.text("网络下载太慢时：先用浏览器下载日语语音文件（" + fileName(ModelCatalog.JAPANESE_VOICE) + "），再点上面的按钮选这个文件。", 18, false);
+        StringBuilder names = new StringBuilder();
+        for (ModelCatalog.Model m : ModelCatalog.ALL) for (ModelCatalog.Part p : m.parts) names.append("\n• ").append(p.fileName).append("（").append(mb(p.sizeBytes)).append("）");
+        TextView importHint = ui.text("网络下载太慢时：先用浏览器下载下面的文件，再点上面的按钮选这个文件，会自动认出是哪个模型：" + names, 18, false);
         importHint.setPadding(0, ui.dp(8), 0, 0);
         root.addView(importHint);
 
@@ -126,11 +132,6 @@ public class OfflinePrepActivity extends Activity {
         main.removeCallbacks(refresher);
     }
 
-    private static String fileName(ModelCatalog.Model m) {
-        String url = m.urls[0];
-        return url.substring(url.lastIndexOf('/') + 1);
-    }
-
     private void buildList() {
         list.removeAllViews();
         Global global = (Global) getApplication();
@@ -138,16 +139,19 @@ public class OfflinePrepActivity extends Activity {
         addUpstreamRow("语音识别（Whisper）", dm.checkDownloadCompleted(global.getInitialDownloadInfo()));
         addUpstreamRow("翻译模型 HY-MT（约 1.8 GB）", dm.checkDownloadCompleted(global.getHyMtDownloadInfo()));
         addUpstreamRow("Tatoeba 例句库（可选）", dm.checkDownloadCompleted(global.getTatoebaDownloadInfo()));
-
-        LinearLayout row = ui.column();
-        row.setPadding(0, ui.dp(12), 0, 0);
-        row.addView(ui.text(ModelCatalog.JAPANESE_VOICE.displayName + "（约 " + mb(ModelCatalog.JAPANESE_VOICE.sizeBytes) + "）", 20, true));
-        voiceStatus = ui.text("", 18, false);
-        row.addView(voiceStatus);
-        voiceButton = ui.mediumButton("下载", v -> onVoiceButton());
-        row.addView(voiceButton);
-        list.addView(row);
-        refreshVoiceRow();
+        for (ModelCatalog.Model m : ModelCatalog.ALL) {
+            LinearLayout row = ui.column();
+            row.setPadding(0, ui.dp(12), 0, 0);
+            row.addView(ui.text(m.displayName + "（约 " + mb(m.sizeBytes()) + "）", 20, true));
+            TextView status = ui.text("", 18, false);
+            row.addView(status);
+            Button b = ui.mediumButton("下载", v -> onModelButton(m));
+            row.addView(b);
+            list.addView(row);
+            statusViews.put(m.id, status);
+            buttons.put(m.id, b);
+        }
+        refreshRows();
     }
 
     private void addUpstreamRow(String name, boolean installed) {
@@ -166,88 +170,134 @@ public class OfflinePrepActivity extends Activity {
         list.addView(row);
     }
 
-    private void refreshVoiceRow() {
-        if (voiceStatus == null) return;
+    private void refreshRows() {
         Job job = runningJob;
-        boolean installed = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
-        if (job != null && !job.finished && job.model == ModelCatalog.JAPANESE_VOICE) {
-            int pct = job.total > 0 ? (int) (job.done * 100 / job.total) : 0;
-            voiceStatus.setText(job.status + "  " + pct + "%（" + mb(job.done) + " / " + mb(job.total) + "）");
-            voiceButton.setText("暂停");
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            if (installed) {
-                voiceStatus.setText("✅ 已安装（日语朗读不需要联网）");
-                voiceButton.setText("删除");
+        boolean busy = job != null && !job.finished;
+        if (!busy) startNextQueued();
+        job = runningJob;
+        busy = job != null && !job.finished;
+        if (busy) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        for (ModelCatalog.Model m : ModelCatalog.ALL) {
+            TextView status = statusViews.get(m.id);
+            Button button = buttons.get(m.id);
+            if (status == null || button == null) continue;
+            boolean installed = ModelCatalog.isInstalled(this, m);
+            if (busy && job.model == m) {
+                int pct = job.total > 0 ? (int) (job.done * 100 / job.total) : 0;
+                status.setText(job.status + "  " + pct + "%（" + mb(job.done) + " / " + mb(job.total) + "）");
+                button.setText("暂停");
+            } else if (installed) {
+                status.setText("✅ 已安装，不需要联网。" + m.purpose);
+                button.setText("删除");
             } else {
-                long partial = ResumableDownloader.partFile(archiveFile(ModelCatalog.JAPANESE_VOICE)).length();
-                String err = job != null && job.error != null ? "❌ " + job.error + "\n" : "";
-                voiceStatus.setText(err + (partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "还没下载。你的手机没有日语语音包时，需要它来朗读日语。"));
-                voiceButton.setText(partial > 0 ? "继续" : "下载");
+                long partial = partialBytes(m);
+                String err = job != null && job.model == m && job.error != null ? "❌ " + job.error + "\n" : "";
+                boolean waiting;
+                synchronized (queue) { waiting = queue.contains(m); }
+                status.setText(err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "还没下载。" + m.purpose));
+                button.setText(partial > 0 ? "继续" : "下载");
             }
         }
         long used = ModelInstaller.folderSize(getFilesDir());
         storageText.setText("旅日通已用 " + mb(used) + "，手机剩余 " + mb(freeBytes()));
     }
 
-    private void onVoiceButton() {
+    private long partialBytes(ModelCatalog.Model m) {
+        long n = 0;
+        for (ModelCatalog.Part p : m.parts) {
+            File f = downloadFile(this, m, p);
+            n += f.isFile() ? f.length() : ResumableDownloader.partFile(f).length();
+        }
+        return n;
+    }
+
+    private void onModelButton(ModelCatalog.Model m) {
         Job job = runningJob;
-        if (job != null && !job.finished) {
+        if (job != null && !job.finished && job.model == m) {
             job.cancelled = true;
+            synchronized (queue) { queue.clear(); }
             Toast.makeText(this, "已暂停，下次点“继续”接着下载", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE)) {
-            ModelInstaller.deleteRecursively(ModelCatalog.installDir(this, ModelCatalog.JAPANESE_VOICE));
-            Toast.makeText(this, "已删除日语朗读语音", Toast.LENGTH_SHORT).show();
-            refreshVoiceRow();
+        if (ModelCatalog.isInstalled(this, m)) {
+            ModelInstaller.deleteRecursively(ModelCatalog.installDir(this, m));
+            Toast.makeText(this, "已删除" + m.displayName, Toast.LENGTH_SHORT).show();
+            refreshRows();
             return;
         }
-        startDownload(ModelCatalog.JAPANESE_VOICE);
+        enqueue(m);
+    }
+
+    private void downloadAll() {
+        boolean any = false;
+        for (ModelCatalog.Model m : ModelCatalog.ALL) {
+            if (!ModelCatalog.isInstalled(this, m)) { enqueue(m); any = true; }
+        }
+        if (!any) Toast.makeText(this, "旅日通自己的模型都下好了。上面打 ❌ 的请点它去下载", Toast.LENGTH_LONG).show();
+    }
+
+    private void enqueue(ModelCatalog.Model m) {
+        synchronized (queue) { if (!queue.contains(m)) queue.add(m); }
+        refreshRows();
+    }
+
+    private void startNextQueued() {
+        ModelCatalog.Model next;
+        synchronized (queue) {
+            next = queue.poll();
+            while (next != null && ModelCatalog.isInstalled(this, next)) next = queue.poll();
+        }
+        if (next != null) startDownload(next);
     }
 
     private long freeBytes() {
         return new StatFs(getFilesDir().getAbsolutePath()).getAvailableBytes();
     }
 
-    private File archiveFile(ModelCatalog.Model model) {
-        return new File(ModelCatalog.rootDir(this), model.id + ".download");
+    /** Where a part is downloaded to before it is installed. */
+    static File downloadFile(android.content.Context c, ModelCatalog.Model m, ModelCatalog.Part p) {
+        return new File(ModelCatalog.rootDir(c), m.id + "." + p.fileName + ".download");
     }
 
     private void startDownload(ModelCatalog.Model model) {
-        if (ModelCatalog.isInstalled(this, model)) {
-            Toast.makeText(this, "已经下载好了", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        if (ModelCatalog.isInstalled(this, model)) return;
         Job current = runningJob;
         if (current != null && !current.finished) return;
-        long needed = (long) (model.sizeBytes * 2.3) - ResumableDownloader.partFile(archiveFile(model)).length();
+        long needed = (long) (model.sizeBytes() * (model.isArchive() ? 2.3 : 1.1)) - partialBytes(model);
         if (freeBytes() < needed) {
+            synchronized (queue) { queue.clear(); }
             Toast.makeText(this, "手机空间不够：还需要约 " + mb(needed) + "，请先清理手机", Toast.LENGTH_LONG).show();
             return;
         }
         final Job job = new Job(model);
         runningJob = job;
-        final File archive = archiveFile(model);
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             try {
-                job.status = "正在下载…";
-                new ResumableDownloader().download(model.urls, archive, model.sizeBytes, model.sha256, new ResumableDownloader.Listener() {
-                    @Override public void onProgress(long downloadedBytes, long totalBytes) {
-                        job.done = downloadedBytes;
-                        job.total = totalBytes;
+                long before = 0;
+                for (ModelCatalog.Part part : model.parts) {
+                    final long base = before;
+                    File target = downloadFile(app, model, part);
+                    if (!target.isFile() || target.length() != part.sizeBytes) {
                         job.status = "正在下载…";
+                        new ResumableDownloader().download(part.urls, target, part.sizeBytes, part.sha256, new ResumableDownloader.Listener() {
+                            @Override public void onProgress(long downloadedBytes, long totalBytes) {
+                                job.done = base + downloadedBytes;
+                                job.status = "正在下载…";
+                            }
+                            @Override public void onRetry(int attempt, int maxAttempts, String reason) {
+                                job.status = "网络断了，自动重试（第 " + attempt + " 次）…";
+                            }
+                            @Override public boolean isCancelled() {
+                                return job.cancelled;
+                            }
+                        });
                     }
-                    @Override public void onRetry(int attempt, int maxAttempts, String reason) {
-                        job.status = "网络断了，自动重试（第 " + attempt + " 次）…";
-                    }
-                    @Override public boolean isCancelled() {
-                        return job.cancelled;
-                    }
-                });
-                install(app, job, archive);
+                    before += part.sizeBytes;
+                    job.done = before;
+                }
+                install(app, job);
             } catch (ResumableDownloader.CancelledException e) {
                 job.error = null;
             } catch (ResumableDownloader.VerificationException e) {
@@ -258,20 +308,35 @@ public class OfflinePrepActivity extends Activity {
                 job.finished = true;
             }
         }, "tabitalk-model-download").start();
-        refreshVoiceRow();
     }
 
-    /** Verifies (already done by the downloader) and installs the archive, then turns the voice on. */
-    private static void install(android.content.Context app, Job job, File archive) throws IOException {
-        job.status = "正在解压（约 1 分钟）…";
-        job.done = job.total;
-        ModelInstaller.installTarBz2(archive, job.model.archivePrefix, ModelCatalog.installDir(app, job.model), job.model.requiredFiles);
-        //noinspection ResultOfMethodCallIgnored
-        archive.delete();
-        afterInstall(app);
+    /** All parts are downloaded and verified: install them. */
+    private static void install(android.content.Context app, Job job) throws IOException {
+        ModelCatalog.Model m = job.model;
+        File dir = ModelCatalog.installDir(app, m);
+        if (m.isArchive()) {
+            job.status = "正在解压（约 1 分钟）…";
+            File archive = downloadFile(app, m, m.parts[0]);
+            ModelInstaller.installTarBz2(archive, m.archivePrefix, dir, m.requiredFiles);
+            //noinspection ResultOfMethodCallIgnored
+            archive.delete();
+        } else {
+            job.status = "正在安装…";
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("mkdirs " + dir);
+            for (ModelCatalog.Part p : m.parts) {
+                File src = downloadFile(app, m, p);
+                File dst = new File(dir, p.fileName);
+                //noinspection ResultOfMethodCallIgnored
+                dst.delete();
+                if (!src.renameTo(dst)) throw new IOException("rename " + src);
+            }
+            if (!ModelCatalog.isInstalled(app, m)) throw new IOException("incomplete install");
+        }
+        afterInstall(app, m);
     }
 
-    private static void afterInstall(android.content.Context app) {
+    private static void afterInstall(android.content.Context app, ModelCatalog.Model m) {
+        if (m != ModelCatalog.JAPANESE_VOICE) return;
         JapaneseVoice.get(app).preload();
         if (app instanceof Global) {
             // refresh the cached list of languages that can be read aloud
@@ -301,18 +366,30 @@ public class OfflinePrepActivity extends Activity {
             return;
         }
         final Uri uri = data.getData();
-        final ModelCatalog.Model model = ModelCatalog.JAPANESE_VOICE;
+        long size = -1;
+        try (android.database.Cursor c = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) size = c.getLong(0);
+        } catch (RuntimeException ignored) { }
+        final ModelCatalog.Model model = ModelCatalog.modelForSize(size);
+        if (model == null) {
+            Toast.makeText(this, "认不出这个文件：请选择下面列出的模型文件之一", Toast.LENGTH_LONG).show();
+            return;
+        }
+        ModelCatalog.Part found = null;
+        for (ModelCatalog.Part p : model.parts) if (p.sizeBytes == size) found = p;
+        final ModelCatalog.Part part = found;
         final Job job = new Job(model);
+        job.total = part.sizeBytes;
         runningJob = job;
-        final File archive = archiveFile(model);
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
-            File part = ResumableDownloader.partFile(archive);
+            File target = downloadFile(app, model, part);
+            File tmp = ResumableDownloader.partFile(target);
             try {
                 job.status = "正在复制文件…";
-                File parent = part.getParentFile();
+                File parent = tmp.getParentFile();
                 if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IOException("mkdirs");
-                try (InputStream in = app.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(part)) {
+                try (InputStream in = app.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(tmp)) {
                     if (in == null) throw new IOException("cannot open");
                     byte[] buf = new byte[256 * 1024];
                     int n;
@@ -325,17 +402,28 @@ public class OfflinePrepActivity extends Activity {
                     }
                 }
                 job.status = "正在校验…";
-                if (part.length() != model.sizeBytes || !ResumableDownloader.sha256(part).equalsIgnoreCase(model.sha256)) {
+                if (tmp.length() != part.sizeBytes || !ResumableDownloader.sha256(tmp).equalsIgnoreCase(part.sha256)) {
                     //noinspection ResultOfMethodCallIgnored
-                    part.delete();
-                    job.error = "这个文件不对：请选择 " + fileName(model) + "（" + mb(model.sizeBytes) + "）";
+                    tmp.delete();
+                    job.error = "这个文件不对：请选择 " + part.fileName + "（" + mb(part.sizeBytes) + "）";
                     return;
                 }
-                if (!part.renameTo(archive)) throw new IOException("rename");
-                install(app, job, archive);
+                //noinspection ResultOfMethodCallIgnored
+                target.delete();
+                if (!tmp.renameTo(target)) throw new IOException("rename");
+                boolean all = true;
+                for (ModelCatalog.Part p : model.parts) {
+                    File f = downloadFile(app, model, p);
+                    if (!f.isFile() || f.length() != p.sizeBytes) all = false;
+                }
+                if (all) {
+                    install(app, job);
+                } else {
+                    job.error = "已导入 " + part.fileName + "。这个模型还差其他文件，请继续导入或点“继续”下载";
+                }
             } catch (ResumableDownloader.CancelledException e) {
                 //noinspection ResultOfMethodCallIgnored
-                part.delete();
+                tmp.delete();
             } catch (IOException e) {
                 job.error = "导入失败：" + e.getMessage();
             } finally {

@@ -1,0 +1,344 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.speech.tts.TextToSpeech;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import nie.translator.rtranslator.Global;
+import nie.translator.rtranslator.tabitalk.ocr.OcrEngine;
+import nie.translator.rtranslator.tabitalk.ocr.OcrLayout;
+import nie.translator.rtranslator.tools.CustomLocale;
+import nie.translator.rtranslator.tools.TTS;
+
+/**
+ * 拍照翻译: take a photo or pick one → OCR (PP-OCRv5) → group into blocks → translate ja→zh
+ * (one batch, shared cache) → Chinese labels over the original text. Pinch to zoom; tap a label
+ * for the original, the translation and buttons to read either aloud.
+ */
+public class PhotoTranslateActivity extends Activity {
+    private static final String TAG = "TabiTalkPhoto";
+    private static final int REQUEST_CAMERA = 51, REQUEST_GALLERY = 52;
+    public static final String EXTRA_IMAGE_FILE = "image_file";  // a JPEG to open (from 实时取景's 定格)
+    static final int MAX_SIDE = 2400;
+
+    /** Shared with 实时取景 so a sign seen there is not translated twice. */
+    static TranslationBatch sharedBatch;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private TabiUi ui;
+    private PhotoOverlayView overlay;
+    private TextView status;
+    private Button toggle;
+    private File cameraFile;
+    private volatile int runId;
+    @Nullable private TTS tts;
+
+    static synchronized TranslationBatch batch(Global global) {
+        if (sharedBatch == null) sharedBatch = new TranslationBatch(new AppTranslator(global), OcrLayout::needsTranslation);
+        return sharedBatch;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ui = new TabiUi(this);
+        LinearLayout root = ui.column();
+        root.setBackgroundColor(ui.background);
+        root.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.addView(barButton("拍照", v -> takePhoto()));
+        bar.addView(barButton("相册", v -> pickPhoto()));
+        toggle = barButton("看原文", v -> toggleLabels());
+        bar.addView(toggle);
+        bar.addView(barButton("复制全部", v -> copyAll()));
+        root.addView(bar);
+
+        status = ui.text("拍一张菜单、招牌或告示，我会把日文翻成中文贴在原文上。", 18, false);
+        status.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+        root.addView(status);
+
+        overlay = new PhotoOverlayView(this);
+        overlay.setBackgroundColor(ui.card);
+        overlay.setOnLabelTap(this::showLabel);
+        root.addView(overlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
+
+        if (!OcrService.get(this).isInstalled()) {
+            showMissingModel();
+        } else {
+            String file = getIntent().getStringExtra(EXTRA_IMAGE_FILE);
+            if (file != null) processFile(new File(file));
+        }
+    }
+
+    private Button barButton(String title, View.OnClickListener l) {
+        Button b = ui.smallButton(title);
+        b.setOnClickListener(l);
+        b.setMinHeight(ui.dp(56));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(ui.dp(3), 0, ui.dp(3), 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void showMissingModel() {
+        status.setText("还没有下载拍照识字模型（约 21 MB）。请点下面的按钮去“离线准备”下载，下好后回来就能用。");
+        Button go = ui.mediumButton("去离线准备下载", v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        ((LinearLayout) status.getParent()).addView(go, 2);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (OcrService.get(this).isInstalled() && overlay.getPhoto() == null && status.getText().toString().startsWith("还没有下载")) {
+            recreate();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        runId++;
+        if (tts != null) tts.shutdown();
+    }
+
+    // ---------- getting a photo ----------
+
+    private void takePhoto() {
+        if (!OcrService.get(this).isInstalled()) { showMissingModelToast(); return; }
+        try {
+            File dir = new File(getCacheDir(), "temporary_images");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("mkdirs");
+            cameraFile = new File(dir, "photo.jpg");
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", cameraFile);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i, REQUEST_CAMERA);
+        } catch (Exception e) {
+            Log.e(TAG, "camera", e);
+            Toast.makeText(this, "打不开相机：可以先用手机相机拍照，再点“相册”选这张照片", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void pickPhoto() {
+        if (!OcrService.get(this).isInstalled()) { showMissingModelToast(); return; }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        try {
+            startActivityForResult(Intent.createChooser(i, "选一张照片"), REQUEST_GALLERY);
+        } catch (Exception e) {
+            Toast.makeText(this, "打不开相册", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showMissingModelToast() {
+        Toast.makeText(this, "请先到“离线准备”下载拍照识字模型", Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK) return;
+        if (requestCode == REQUEST_CAMERA && cameraFile != null) {
+            processUri(Uri.fromFile(cameraFile));
+        } else if (requestCode == REQUEST_GALLERY && data != null && data.getData() != null) {
+            processUri(data.getData());
+        }
+    }
+
+    private void processFile(File f) {
+        processUri(Uri.fromFile(f));
+    }
+
+    // ---------- OCR + translation ----------
+
+    private void processUri(final Uri uri) {
+        final int myRun = ++runId;
+        status.setText("正在读取照片…");
+        overlay.setLabels(new ArrayList<>());
+        final Global global = (Global) getApplication();
+        new Thread(() -> {
+            try {
+                Bitmap bmp = OcrService.loadPhoto(this, uri, MAX_SIDE);
+                main.post(() -> { if (myRun == runId) overlay.setPhoto(bmp); });
+                setStatus(myRun, "正在识别文字…");
+                long t0 = System.currentTimeMillis();
+                OcrEngine.Timing timing = new OcrEngine.Timing();
+                List<OcrEngine.Line> lines = OcrService.get(this).recognize(bmp, timing);
+                List<OcrLayout.Block> blocks = OcrLayout.group(lines);
+                if (myRun != runId) return;
+                if (blocks.isEmpty()) {
+                    setStatus(myRun, "没有找到文字。请靠近一点、拍正、拍清楚再试一次。");
+                    return;
+                }
+                final List<PhotoOverlayView.Label> labels = new ArrayList<>();
+                List<String> texts = new ArrayList<>();
+                for (OcrLayout.Block b : blocks) {
+                    labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
+                    texts.add(b.text());
+                }
+                main.post(() -> { if (myRun == runId) overlay.setLabels(labels); });
+                final int total = labels.size();
+                final int[] done = {0};
+                setStatus(myRun, "找到 " + total + " 段文字，正在翻译…");
+                batch(global).translateAll(texts, "jpn", "zho", new TranslationBatch.Listener() {
+                    @Override public void onResult(int index, String original, String translation, boolean fromCache) {
+                        labels.get(index).translation = translation == null ? "（没译出来）" : translation;
+                        done[0]++;
+                        overlay.postInvalidate();
+                        setStatus(myRun, "正在翻译… " + done[0] + "/" + total);
+                    }
+                    @Override public boolean isCancelled() { return myRun != runId; }
+                });
+                long ms = System.currentTimeMillis() - t0;
+                setStatus(myRun, "完成：" + total + " 段文字，用时 " + String.format(java.util.Locale.US, "%.1f", ms / 1000.0)
+                        + " 秒。点译文看原文和朗读，两指放大。");
+                History.add(this, "拍照翻译", joinOriginals(labels), joinTranslations(labels));
+            } catch (InterruptedException e) {
+                // a newer photo replaced this one
+            } catch (OutOfMemoryError e) {
+                OcrService.get(this).release();
+                setStatus(myRun, "手机内存不够了：请关掉一些其他应用再试。");
+            } catch (Exception e) {
+                Log.e(TAG, "photo translate", e);
+                setStatus(myRun, "出错了：" + e.getClass().getSimpleName() + "。请换一张照片再试；一直出错就跑一次“一键自检”发给开发者。");
+            }
+        }, "tabitalk-photo").start();
+    }
+
+    private void setStatus(int myRun, String text) {
+        main.post(() -> { if (myRun == runId) status.setText(text); });
+    }
+
+    static String joinOriginals(List<PhotoOverlayView.Label> labels) {
+        StringBuilder sb = new StringBuilder();
+        for (PhotoOverlayView.Label l : labels) sb.append(l.original).append('\n');
+        return sb.toString().trim();
+    }
+
+    static String joinTranslations(List<PhotoOverlayView.Label> labels) {
+        StringBuilder sb = new StringBuilder();
+        for (PhotoOverlayView.Label l : labels) sb.append(l.translation == null ? "" : l.translation).append('\n');
+        return sb.toString().trim();
+    }
+
+    // ---------- buttons ----------
+
+    private void toggleLabels() {
+        boolean show = !overlay.isShowingLabels();
+        overlay.setShowLabels(show);
+        toggle.setText(show ? "看原文" : "看译文");
+    }
+
+    private void copyAll() {
+        List<PhotoOverlayView.Label> labels = overlay.getLabels();
+        if (labels.isEmpty()) {
+            Toast.makeText(this, "还没有翻译结果", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (PhotoOverlayView.Label l : labels) {
+            sb.append(l.original).append('\n').append(l.translation == null ? "" : l.translation).append("\n\n");
+        }
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("旅日通", sb.toString().trim()));
+        Toast.makeText(this, "已复制全部原文和译文", Toast.LENGTH_SHORT).show();
+    }
+
+    private void showLabel(PhotoOverlayView.Label l) {
+        LinearLayout box = ui.column();
+        box.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(8));
+        TextView zh = new TextView(this);
+        zh.setText(l.translation == null ? "正在翻译…" : l.translation);
+        zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        zh.setTextColor(ui.foreground);
+        zh.setTextIsSelectable(true);
+        TextView ja = new TextView(this);
+        ja.setText(l.original);
+        ja.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        ja.setTextColor(ui.secondary);
+        ja.setTextIsSelectable(true);
+        ja.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        box.addView(zh);
+        box.addView(ja);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        Button sayJa = ui.smallButton("🔊 读日语");
+        sayJa.setOnClickListener(v -> speak(l.original, "jpn"));
+        Button sayZh = ui.smallButton("🔊 读中文");
+        sayZh.setOnClickListener(v -> { if (l.translation != null) speak(l.translation, "zho"); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
+        row.addView(sayJa, lp);
+        row.addView(sayZh, new LinearLayout.LayoutParams(lp));
+        box.addView(row);
+        new AlertDialog.Builder(this).setView(box).setPositiveButton("关闭", null).show();
+    }
+
+    private void speak(final String text, final String lang) {
+        if (tts == null) {
+            Toast.makeText(this, "正在准备朗读…", Toast.LENGTH_SHORT).show();
+            tts = new TTS(this, new TTS.InitListener() {
+                @Override public void onInit() { main.post(() -> speakNow(text, lang)); }
+                @Override public void onError(int reason) {
+                    main.post(() -> Toast.makeText(PhotoTranslateActivity.this, "朗读不可用：请到“离线准备”下载日语朗读语音", Toast.LENGTH_LONG).show());
+                }
+            });
+        } else {
+            speakNow(text, lang);
+        }
+    }
+
+    private void speakNow(String text, String lang) {
+        if (tts == null) return;
+        int r = tts.setLanguage(new CustomLocale(this, lang), this);
+        if (r < TextToSpeech.LANG_AVAILABLE) {
+            Toast.makeText(this, "jpn".equals(lang) ? "手机读不了日语：请到“离线准备”下载日语朗读语音" : "手机读不了中文", Toast.LENGTH_LONG).show();
+            return;
+        }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "photo");
+    }
+}

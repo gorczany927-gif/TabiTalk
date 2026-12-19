@@ -27,23 +27,46 @@ import java.io.File;
  */
 public final class ModelCatalog {
 
-    public static final class Model {
-        public final String id;            // folder name under files/tabitalk/
-        public final String displayName;   // shown to the user
-        public final String[] urls;        // tried in order
-        public final long sizeBytes;       // size of the download
-        public final String sha256;        // of the download
-        public final String archivePrefix; // top folder inside the archive, stripped on extraction
-        public final String[] requiredFiles;
+    /** One downloadable file, pinned by size and SHA-256. URLs are tried in order. */
+    public static final class Part {
+        public final String fileName;   // name of the downloaded file (and of the installed file for plain parts)
+        public final String[] urls;
+        public final long sizeBytes;
+        public final String sha256;
 
-        Model(String id, String displayName, String[] urls, long sizeBytes, String sha256, String archivePrefix, String[] requiredFiles) {
-            this.id = id;
-            this.displayName = displayName;
+        Part(String fileName, long sizeBytes, String sha256, String... urls) {
+            this.fileName = fileName;
             this.urls = urls;
             this.sizeBytes = sizeBytes;
             this.sha256 = sha256;
+        }
+    }
+
+    public static final class Model {
+        public final String id;            // folder name under files/tabitalk/
+        public final String displayName;   // shown to the user
+        public final String purpose;       // one line: what it is for
+        public final Part[] parts;         // what to download
+        public final String archivePrefix; // non-null: parts[0] is a .tar.bz2, this top folder is stripped on extraction
+        public final String[] requiredFiles;
+
+        Model(String id, String displayName, String purpose, Part[] parts, String archivePrefix, String[] requiredFiles) {
+            this.id = id;
+            this.displayName = displayName;
+            this.purpose = purpose;
+            this.parts = parts;
             this.archivePrefix = archivePrefix;
             this.requiredFiles = requiredFiles;
+        }
+
+        public boolean isArchive() {
+            return archivePrefix != null;
+        }
+
+        public long sizeBytes() {
+            long n = 0;
+            for (Part p : parts) n += p.sizeBytes;
+            return n;
         }
     }
 
@@ -54,11 +77,11 @@ public final class ModelCatalog {
     public static final Model JAPANESE_VOICE = new Model(
             "tts-ja-supertonic3",
             "日语朗读语音（离线）",
-            new String[]{
-                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
-            },
-            128_774_318L,
-            "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+            "手机没有日语语音包时（比如华为手机），用它朗读日语。",
+            new Part[]{new Part("sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+                    128_774_318L,
+                    "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2")},
             "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/",
             new String[]{
                     "duration_predictor.int8.onnx",
@@ -70,7 +93,40 @@ public final class ModelCatalog {
                     "voice.bin",
             });
 
-    public static final Model[] ALL = {JAPANESE_VOICE};
+    /** Mirror of the official files, made by .github/workflows/mirror-models.yml (checksums identical). */
+    static final String GITHUB_MIRROR = "https://github.com/gorczany927-gif/TabiTalk/releases/download/models-v1/";
+
+    /**
+     * PaddleOCR PP-OCRv5 mobile text detection + recognition, official ONNX export (Apache-2.0).
+     * One model reads Simplified/Traditional Chinese, Japanese (incl. vertical) and English.
+     * The character dictionary (ppocrv5_dict.txt) is bundled in the app's assets.
+     */
+    public static final Model OCR = new Model(
+            "ocr-ppocrv5-mobile",
+            "拍照识字模型（PP-OCRv5）",
+            "拍照翻译和实时取景用它认出图片里的日文。",
+            new Part[]{
+                    new Part("PP-OCRv5_mobile_det.onnx", 4_826_518L,
+                            "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+                            GITHUB_MIRROR + "PP-OCRv5_mobile_det.onnx",
+                            "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx",
+                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx"),
+                    new Part("PP-OCRv5_mobile_rec.onnx", 16_534_782L,
+                            "da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092",
+                            GITHUB_MIRROR + "PP-OCRv5_mobile_rec.onnx",
+                            "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx",
+                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx"),
+            },
+            null,
+            new String[]{"PP-OCRv5_mobile_det.onnx", "PP-OCRv5_mobile_rec.onnx"});
+
+    public static final Model[] ALL = {OCR, JAPANESE_VOICE};
+
+    /** Finds the part that a file of this size could be (for “import from phone storage”). */
+    public static Model modelForSize(long size) {
+        for (Model m : ALL) for (Part p : m.parts) if (p.sizeBytes == size) return m;
+        return null;
+    }
 
     private ModelCatalog() {}
 

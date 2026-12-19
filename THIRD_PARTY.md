@@ -31,6 +31,8 @@ not checked for this file it says "see project"; check before redistributing.
 | [Kotlin standard library](https://kotlinlang.org/) 1.9.24 | Needed by sherpa-onnx's Kotlin API | Apache-2.0 |
 | [Gson](https://github.com/google/gson), AndroidX (Room, WorkManager, Preference, …), Material Components | App framework | Apache-2.0 |
 | [RadioGroupPlus](https://github.com/worker8/RadioGroupPlus) 1.0.1 | UI widget | see project |
+| [RapidOCR4j-Android](https://github.com/hzkitty/RapidOCR4j-Android) (Java port of [RapidOCR](https://github.com/RapidAI/RapidOCR)) | PP-OCR pre/post-processing (DB box detection post-process, crop/rotate of text lines, CTC decoding) was ported from it into `tabitalk/ocr/`, with its OpenCV calls replaced by pure Java | Apache-2.0 |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) `ppocr/utils/dict/ppocrv5_dict.txt` (bundled as `assets/ocr/ppocrv5_dict.txt`) | Character list of the PP-OCRv5 recogniser | Apache-2.0 |
 
 ## AI models (downloaded by the app on first use, not bundled in the APK)
 
@@ -49,4 +51,4 @@ RTranslator's author.
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) multilingual TTS, int8, packaged by sherpa-onnx (`sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, from github.com/k2-fsa/sherpa-onnx releases "tts-models") | Offline Japanese voice when the phone has none | Model weights: OpenRAIL-M (use-based restrictions); Supertone sample code: MIT |
 | NLLB-200 distilled 600M (code still present upstream, not used by default) | — | CC BY-NC 4.0 |
 
-Planned in later rounds (will be added here when used): PaddleOCR PP-OCRv5 mobile (Apache-2.0).
+| [PaddleOCR PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) detection + recognition, official ONNX export (`PaddlePaddle/PP-OCRv5_mobile_det_onnx`, `PaddlePaddle/PP-OCRv5_mobile_rec_onnx`); downloaded from an identical, checksum-verified copy in this repository's release `models-v1`, or from Hugging Face / hf-mirror.com | Photo translation: reading Japanese (incl. vertical), Chinese and English text | Apache-2.0 |

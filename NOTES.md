@@ -132,6 +132,41 @@ of the CI build; the workflow caches it with ccache.
 - **Self-check** now also does voice round trips: synthesize a Japanese sentence (system voice or
   offline voice) and a Chinese one (system voice) → Whisper → similarity to the text → translation.
 
+## Changes made in round 3.1 / 4
+
+- **Japanese voice latency** (v0.1.10 self-check: 3.6 s to first sound): `SpeechChunker` splits text
+  at sentence ends (and at a comma once a piece is long; the first piece sooner), `JapaneseVoice`
+  generates piece by piece and plays them through one streaming `AudioTrack` on a player thread, so
+  speech starts after the first piece. 4 ONNX threads on 8-core phones; the voice is preloaded when
+  the home screen opens. Self-check reports "日语语音生成速度" (ms of audio vs ms of generation).
+- **OCR** (`tabitalk/ocr/`, pure Java, runs in JVM tests): PP-OCRv5 mobile det + rec, official ONNX
+  export, through the app's ONNX Runtime. Pre/post-processing ported from RapidOCR4j-Android
+  (Apache-2.0) with OpenCV replaced: connected components instead of `findContours`, rotating
+  calipers for `minAreaRect`, exact rectangle offset instead of Clipper for `unclip`, bilinear
+  quad sampling instead of `warpPerspective`. Det: longest side ≤ 1280, BGR, ImageNet mean/std.
+  Rec: height 48, batches of 6 sorted by aspect ratio, CTC greedy decode with
+  `assets/ocr/ppocrv5_dict.txt` (= the model's `character_dict`, 18383 chars; output 18385 = blank +
+  chars + space). Tall boxes (h > 1.5 w) are rotated 90° counter-clockwise (numpy rot90, as PaddleOCR)
+  — tested: clockwise reverses the text.
+  On an x86 CPU with 4 threads the sample menu takes ~0.15 s det + ~0.3 s rec; every line correct.
+- **Model mirror**: `.github/workflows/mirror-models.yml` copies the files listed in
+  `ci/mirror-models.txt` from Hugging Face to this repo's pre-release `models-v1` (sha256 checked),
+  because Hugging Face is hard to reach from mainland China and from the developer sandbox.
+  `ModelCatalog.OCR` tries GitHub, then Hugging Face, then hf-mirror.com.
+- **Layout** `OcrLayout`: horizontal lines of one paragraph merge into a block (same left edge, similar
+  height, gap < 0.45 h); vertical columns merge right-to-left; rows are assigned first, then blocks are
+  ordered left→right (horizontal) / right→left (vertical). Numbers/prices/times are never translated.
+- **Translation batch** `TranslationBatch`: dedupes identical texts, LRU cache (500) shared with the live
+  camera, results reported one by one so labels appear progressively. HY-MT is called once per block
+  through the existing queued translator (`AppTranslator`).
+- **Photo translate** `PhotoTranslateActivity` + `PhotoOverlayView`: camera (ACTION_IMAGE_CAPTURE via
+  FileProvider, no CAMERA permission needed) or gallery; `ImageDecoder` applies EXIF rotation; labels
+  are semi-opaque paper with auto-fit text; pinch/drag/double-tap; tap → original + translation + read
+  aloud; copy all; saved to history.
+- **History** `History` (files/tabitalk/history.json, newest 200) + `HistoryActivity` (search, copy, delete).
+- **Offline prep** now lists every TabiTalk model (`ModelCatalog.ALL`), supports multi-file models,
+  "全部下载" queues them, and import recognises a file by its size and checks its SHA-256.
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:
@@ -166,9 +201,7 @@ Local build: `./gradlew assembleRelease` works without any of this (falls back t
 
 ## Not done yet (next rounds, in priority order)
 
-1. Home screen with four big buttons; Conversation restyle on top of WalkieTalkie (big
-   「我说中文」 / upside-down 「日本語で話す」, quick phrases); travel terminology hint for HY-MT
-   (`Tokenizer.java` prompt, e.g. お会計 → 结账, using HY-MT's terminology-intervention template).
-2. Self-check screen (一键自检).
-3. Photo translate (PP-OCRv5 ONNX), live camera, listen mode, phrase book, history,
-   offline-prep screen with mirrors, sherpa-onnx TTS fallback.
+1. Live camera (CameraX, 1–2 fps, frame-difference gate, thermal pause, freeze → photo mode).
+2. Conversation restyle (big 「我说中文」 / upside-down 「日本語で話す」, quick phrases) on top of WalkieTalkie.
+3. Listen mode (VAD-segmented subtitles, foreground service), phrase book.
+4. Automatic low-RAM Whisper mode; auto-retry in the upstream (PRDownloader) model downloads.

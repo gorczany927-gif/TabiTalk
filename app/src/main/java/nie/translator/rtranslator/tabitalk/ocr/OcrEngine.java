@@ -1,0 +1,229 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ * Portions ported from RapidOCR4j-Android (https://github.com/hzkitty/RapidOCR4j-Android),
+ * Copyright its authors, and RapidOCR / PaddleOCR, all under the Apache License 2.0.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package nie.translator.rtranslator.tabitalk.ocr;
+
+import java.io.BufferedReader;
+import java.io.Closeable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.FloatBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtSession;
+
+/**
+ * PP-OCRv5 mobile text detection + recognition on ONNX Runtime (the runtime the app already ships).
+ * Pipeline as in PaddleOCR / RapidOCR: resize → detect (DB) → crop each box → rotate tall crops
+ * (vertical Japanese) → recognise in batches → CTC decode. No Android classes, so JVM tests run it.
+ */
+public final class OcrEngine implements Closeable {
+    public int maxSideLen = 1280;          // detection input limit (longest side)
+    public float minConfidence = 0.5f;     // drop lines the recogniser is unsure about
+    public final DbPostProcess post = new DbPostProcess();
+    static final int REC_H = 48, REC_MIN_W = 320, REC_MAX_W = 3200, REC_BATCH = 6;
+
+    private final OrtEnvironment env;
+    private final OrtSession det;
+    private final OrtSession rec;
+    private final CtcDecoder decoder;
+
+    public static final class Line {
+        public final Quad box;
+        public final String text;
+        public final float confidence;
+        public final boolean vertical;
+        public Line(Quad box, String text, float confidence, boolean vertical) {
+            this.box = box; this.text = text; this.confidence = confidence; this.vertical = vertical;
+        }
+        @Override public String toString() { return (vertical ? "[V] " : "") + text + " (" + Math.round(confidence * 100) + "%) " + box; }
+    }
+
+    public static final class Timing {
+        public long detMs, recMs;
+    }
+
+    public OcrEngine(String detModelPath, String recModelPath, InputStream dictionary, int threads) throws OrtException, IOException {
+        env = OrtEnvironment.getEnvironment();
+        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
+        o.setIntraOpNumThreads(threads);
+        o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        det = env.createSession(detModelPath, o);
+        rec = env.createSession(recModelPath, o);
+        decoder = new CtcDecoder(readLines(dictionary));
+    }
+
+    static List<String> readLines(InputStream in) throws IOException {
+        List<String> out = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            String l;
+            while ((l = r.readLine()) != null) out.add(l);
+        }
+        return out;
+    }
+
+    public List<Line> run(RgbImage img, Timing timing) throws OrtException {
+        long t0 = System.currentTimeMillis();
+        List<Quad> boxes = detect(img);
+        long t1 = System.currentTimeMillis();
+        List<Line> lines = recognize(img, boxes);
+        long t2 = System.currentTimeMillis();
+        if (timing != null) { timing.detMs = t1 - t0; timing.recMs = t2 - t1; }
+        return lines;
+    }
+
+    // ---------- detection ----------
+
+    public List<Quad> detect(RgbImage img) throws OrtException {
+        double ratio = 1.0;
+        int maxSide = Math.max(img.width, img.height);
+        if (maxSide > maxSideLen) ratio = (double) maxSideLen / maxSide;
+        int rw = Math.max(32, (int) Math.round(img.width * ratio / 32) * 32);
+        int rh = Math.max(32, (int) Math.round(img.height * ratio / 32) * 32);
+        RgbImage small = img.resize(rw, rh);
+        float[] input = new float[3 * rw * rh];
+        // Paddle decodes images as BGR and normalises channel 0..2 with these means/stds.
+        float[] mean = {0.485f, 0.456f, 0.406f}, std = {0.229f, 0.224f, 0.225f};
+        int plane = rw * rh;
+        for (int i = 0; i < plane; i++) {
+            int p = small.argb[i];
+            float b = (p & 0xff) / 255f, g = ((p >> 8) & 0xff) / 255f, r = ((p >> 16) & 0xff) / 255f;
+            input[i] = (b - mean[0]) / std[0];
+            input[plane + i] = (g - mean[1]) / std[1];
+            input[2 * plane + i] = (r - mean[2]) / std[2];
+        }
+        float[] prob;
+        int ow, oh;
+        try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{1, 3, rh, rw});
+             OrtSession.Result res = det.run(Collections.singletonMap(det.getInputNames().iterator().next(), t))) {
+            OnnxTensor out = (OnnxTensor) res.get(0);
+            long[] shape = out.getInfo().getShape();
+            oh = (int) shape[2];
+            ow = (int) shape[3];
+            FloatBuffer fb = out.getFloatBuffer();
+            prob = new float[fb.remaining()];
+            fb.get(prob);
+        }
+        return post.boxes(prob, ow, oh, (double) img.width / ow, (double) img.height / oh, img.width, img.height);
+    }
+
+    // ---------- recognition ----------
+
+    /** Crops a box upright; tall boxes are turned so vertical text reads left to right. */
+    static RgbImage crop(RgbImage img, Quad q) {
+        int w = Math.max(1, (int) Math.round(q.width()));
+        int h = Math.max(1, (int) Math.round(q.height()));
+        int[] px = new int[w * h];
+        for (int v = 0; v < h; v++) {
+            for (int u = 0; u < w; u++) {
+                double fu = (u + 0.5) / w, fv = (v + 0.5) / h;
+                // bilinear interpolation between the four corners
+                double sx = (1 - fv) * ((1 - fu) * q.x[0] + fu * q.x[1]) + fv * ((1 - fu) * q.x[3] + fu * q.x[2]);
+                double sy = (1 - fv) * ((1 - fu) * q.y[0] + fu * q.y[1]) + fv * ((1 - fu) * q.y[3] + fu * q.y[2]);
+                int r = Math.round(img.sample(sx, sy, 0)), g = Math.round(img.sample(sx, sy, 1)), b = Math.round(img.sample(sx, sy, 2));
+                px[v * w + u] = 0xff000000 | (r << 16) | (g << 8) | b;
+            }
+        }
+        RgbImage out = new RgbImage(w, h, px);
+        return q.isVertical() ? rotateCcw(out) : out;
+    }
+
+    /** Rotates 90° counter-clockwise (numpy rot90, as PaddleOCR does): the top of a column ends up on the left. */
+    static RgbImage rotateCcw(RgbImage s) {
+        int[] px = new int[s.width * s.height];
+        int nw = s.height, nh = s.width;
+        for (int y = 0; y < s.height; y++) {
+            for (int x = 0; x < s.width; x++) {
+                int nx = y, ny = s.width - 1 - x;
+                px[ny * nw + nx] = s.argb[y * s.width + x];
+            }
+        }
+        return new RgbImage(nw, nh, px);
+    }
+
+    public List<Line> recognize(RgbImage img, List<Quad> boxes) throws OrtException {
+        int n = boxes.size();
+        RgbImage[] crops = new RgbImage[n];
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) { crops[i] = crop(img, boxes.get(i)); order[i] = i; }
+        java.util.Arrays.sort(order, (a, b) -> Double.compare(ratio(crops[a]), ratio(crops[b])));
+        CtcDecoder.Result[] results = new CtcDecoder.Result[n];
+        for (int start = 0; start < n; start += REC_BATCH) {
+            int end = Math.min(n, start + REC_BATCH);
+            double maxRatio = 0;
+            for (int k = start; k < end; k++) maxRatio = Math.max(maxRatio, ratio(crops[order[k]]));
+            int recW = (int) Math.min(REC_MAX_W, Math.max(REC_MIN_W, Math.ceil(REC_H * maxRatio)));
+            int bs = end - start;
+            float[] input = new float[bs * 3 * REC_H * recW];
+            for (int k = start; k < end; k++) fillRecInput(crops[order[k]], input, (k - start) * 3 * REC_H * recW, recW);
+            try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{bs, 3, REC_H, recW});
+                 OrtSession.Result res = rec.run(Collections.singletonMap(rec.getInputNames().iterator().next(), t))) {
+                OnnxTensor out = (OnnxTensor) res.get(0);
+                long[] shape = out.getInfo().getShape();
+                int steps = (int) shape[1], classes = (int) shape[2];
+                FloatBuffer fb = out.getFloatBuffer();
+                float[] logits = new float[fb.remaining()];
+                fb.get(logits);
+                for (int k = start; k < end; k++) {
+                    results[order[k]] = decoder.decode(logits, (k - start) * steps * classes, steps, classes);
+                }
+            }
+        }
+        List<Line> lines = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            CtcDecoder.Result r = results[i];
+            if (r == null || r.text.isEmpty() || r.confidence < minConfidence) continue;
+            lines.add(new Line(boxes.get(i), r.text, r.confidence, boxes.get(i).isVertical()));
+        }
+        return lines;
+    }
+
+    private static double ratio(RgbImage c) {
+        return (double) c.width / Math.max(1, c.height);
+    }
+
+    /** Resizes to height 48 keeping the aspect ratio, normalises to [-1,1] in BGR order, pads with 0. */
+    private static void fillRecInput(RgbImage c, float[] dst, int off, int recW) {
+        int w = (int) Math.min(recW, Math.ceil(REC_H * ratio(c)));
+        w = Math.max(1, w);
+        RgbImage r = c.resize(w, REC_H);
+        int plane = REC_H * recW;
+        for (int y = 0; y < REC_H; y++) {
+            for (int x = 0; x < w; x++) {
+                int p = r.argb[y * w + x];
+                int i = y * recW + x;
+                dst[off + i] = ((p & 0xff) / 255f - 0.5f) / 0.5f;
+                dst[off + plane + i] = (((p >> 8) & 0xff) / 255f - 0.5f) / 0.5f;
+                dst[off + 2 * plane + i] = (((p >> 16) & 0xff) / 255f - 0.5f) / 0.5f;
+            }
+        }
+    }
+
+    @Override
+    public void close() {
+        try { det.close(); } catch (Exception ignored) { }
+        try { rec.close(); } catch (Exception ignored) { }
+    }
+}
