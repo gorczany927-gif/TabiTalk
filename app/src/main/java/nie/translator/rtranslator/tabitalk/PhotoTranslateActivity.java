@@ -73,9 +73,47 @@ public class PhotoTranslateActivity extends Activity {
     private volatile int runId;
     @Nullable private TTS tts;
 
-    static synchronized TranslationBatch batch(Global global) {
-        if (sharedBatch == null) sharedBatch = new TranslationBatch(new AppTranslator(global), OcrLayout::needsTranslation);
+    static synchronized TranslationBatch batch(Global global) throws java.io.IOException {
+        if (sharedBatch == null) sharedBatch = new TranslationBatch(OcrService.get(global).menuEngine(global), OcrLayout::needsTranslation);
         return sharedBatch;
+    }
+
+    /** Below this recognition confidence a line is too blurry: it is only looked up in the menu dictionary. */
+    static final float UNSURE_CONFIDENCE = 0.72f;
+    static final String TOO_BLURRY = "看不清";
+
+    /**
+     * Translates every block into its label: the dictionary and the model for clear text, the dictionary only
+     * (with one misread character allowed) for blurry text, which otherwise gets “看不清” instead of a guess.
+     * Calls {@code onEach} after every label. Returns how many blocks were too blurry to translate.
+     */
+    static int translateBlocks(Global global, List<OcrLayout.Block> blocks, final List<PhotoOverlayView.Label> labels,
+                               final Runnable onEach, final java.util.function.BooleanSupplier cancelled) throws Exception {
+        MenuEngine engine = OcrService.get(global).menuEngine(global);
+        List<String> texts = new ArrayList<>();
+        final List<Integer> index = new ArrayList<>();
+        int blurry = 0;
+        for (int i = 0; i < blocks.size(); i++) {
+            OcrLayout.Block b = blocks.get(i);
+            String t = b.text();
+            if (b.needsTranslation() && b.minConfidence() < UNSURE_CONFIDENCE) {
+                String hit = engine.dictionaryOnly(t);
+                if (hit == null) blurry++;
+                labels.get(i).translation = hit != null ? hit : TOO_BLURRY;
+                onEach.run();
+                continue;
+            }
+            texts.add(t);
+            index.add(i);
+        }
+        batch(global).translateAll(texts, "jpn", "zho", new TranslationBatch.Listener() {
+            @Override public void onResult(int k, String original, String translation, boolean fromCache) {
+                labels.get(index.get(k)).translation = translation == null ? "（没译出来）" : translation;
+                onEach.run();
+            }
+            @Override public boolean isCancelled() { return cancelled.getAsBoolean(); }
+        });
+        return blurry;
     }
 
     @Override
@@ -224,7 +262,7 @@ public class PhotoTranslateActivity extends Activity {
                 setStatus(myRun, "正在识别文字…");
                 long t0 = System.currentTimeMillis();
                 OcrEngine.Timing timing = new OcrEngine.Timing();
-                List<OcrEngine.Line> lines = OcrService.get(this).recognize(bmp, timing);
+                List<OcrEngine.Line> lines = OcrService.get(this).recognizePhoto(bmp, timing);
                 List<OcrLayout.Block> blocks = OcrLayout.group(lines);
                 if (myRun != runId) return;
                 if (blocks.isEmpty()) {
@@ -232,27 +270,21 @@ public class PhotoTranslateActivity extends Activity {
                     return;
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
-                List<String> texts = new ArrayList<>();
-                for (OcrLayout.Block b : blocks) {
-                    labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
-                    texts.add(b.text());
-                }
+                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
                 main.post(() -> { if (myRun == runId) overlay.setLabels(labels); });
                 final int total = labels.size();
                 final int[] done = {0};
                 setStatus(myRun, "找到 " + total + " 段文字，正在翻译…");
-                batch(global).translateAll(texts, "jpn", "zho", new TranslationBatch.Listener() {
-                    @Override public void onResult(int index, String original, String translation, boolean fromCache) {
-                        labels.get(index).translation = translation == null ? "（没译出来）" : translation;
-                        done[0]++;
-                        overlay.postInvalidate();
-                        setStatus(myRun, "正在翻译… " + done[0] + "/" + total);
-                    }
-                    @Override public boolean isCancelled() { return myRun != runId; }
-                });
+                int blurry = translateBlocks(global, blocks, labels, () -> {
+                    synchronized (done) { done[0]++; }
+                    overlay.postInvalidate();
+                    setStatus(myRun, "正在翻译… " + done[0] + "/" + total);
+                }, () -> myRun != runId);
+                if (myRun != runId) return;
                 long ms = System.currentTimeMillis() - t0;
                 setStatus(myRun, "完成：" + total + " 段文字，用时 " + String.format(java.util.Locale.US, "%.1f", ms / 1000.0)
-                        + " 秒。点译文看原文和朗读，两指放大。");
+                        + " 秒。点译文看原文和朗读，两指放大。"
+                        + (blurry > 0 ? "\n有 " + blurry + " 段太模糊，标了“看不清”：请走近一点或用相机放大，对好焦、拿稳再拍。" : ""));
                 History.add(this, "拍照翻译", joinOriginals(labels), joinTranslations(labels));
             } catch (InterruptedException e) {
                 // a newer photo replaced this one

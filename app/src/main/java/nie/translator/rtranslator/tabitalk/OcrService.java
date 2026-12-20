@@ -76,6 +76,36 @@ public final class OcrService {
         return engine().run(toRgb(bitmap), timing);
     }
 
+    /**
+     * Photo mode: finds text at up to {@link #PHOTO_DETECT_SIDE} pixels instead of 1280, so small or far-away
+     * text is not shrunk away before it is found (about 3× more small menu lines found, ~1 s more).
+     */
+    public synchronized List<OcrEngine.Line> recognizePhoto(Bitmap bitmap, OcrEngine.Timing timing) throws Exception {
+        OcrEngine e = engine();
+        int old = e.maxSideLen;
+        e.maxSideLen = PHOTO_DETECT_SIDE;
+        try {
+            return e.run(toRgb(bitmap), timing);
+        } finally {
+            e.maxSideLen = old;
+        }
+    }
+
+    static final int PHOTO_DETECT_SIDE = 2400;
+
+    private MenuEngine menuEngine;
+
+    /** Menu dictionary + translator for the photo and live screens (loads the dictionary once). */
+    public synchronized MenuEngine menuEngine(nie.translator.rtranslator.Global global) throws java.io.IOException {
+        if (menuEngine == null) {
+            MenuDictionary dict;
+            try (java.io.InputStream in = app.getAssets().open("menu/ja_zh.tsv")) { dict = new MenuDictionary(in); }
+            nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.extraJaZh = dict::entriesIn;
+            menuEngine = new MenuEngine(dict, new AppTranslator(global));
+        }
+        return menuEngine;
+    }
+
     public synchronized List<OcrEngine.Line> recognize(RgbImage image, OcrEngine.Timing timing) throws Exception {
         return engine().run(image, timing);
     }

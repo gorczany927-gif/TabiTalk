@@ -215,6 +215,21 @@ of the CI build; the workflow caches it with ccache.
   Eval: read 161/162, own block 154/161.
 - Self-check adds 密集菜单, 竖排木牌菜单 and 嘈杂环境识别 (NoiseMixer, 8 dB pass/fail and 3 dB + echo as info).
 
+## v1.0.4 — menu dictionary, blur handling, OCR model comparison (2026-12-20)
+- User's v1.0.2 phone report: menu translations wrong (鯖→鲑鱼, とんかつ→炸鸡, はまち→哈马奇…), blurry screen photo
+  produced confident garbage, $ read as S, prices invented. Self-check had passed because it only checked for output.
+- `assets/menu/ja_zh.tsv` (373 entries) + `MenuDictionary` (split price/amount/English, suffix/prefix composition,
+  one-edit correction for ≥4 chars when unique) + `MenuEngine` (dictionary first, else HY-MT with dictionary hints via
+  `TravelGlossary.extraJaZh`, reject answers with new digits or > 2·len+4 chars, keep simplified of "繁 /简").
+- Blocks with min line confidence < 0.72 get dictionary-only lookup, else "看不清" (garbage reads measured at 56–68%).
+- Photo mode detects at 2400 px (`OcrService.recognizePhoto`); live camera stays at 1280.
+- OCR model comparison on 27 blurred/small images (ci/testset sweep, desktop CPU): mobile det1280 96/279 (0.45 s/img);
+  mobile det2400 104/279 (1.2 s); server det + mobile rec 106/279 (3.7 s); server det + server rec 107/279 (13.7 s);
+  mobile det + server rec 96/279 (8.5 s). Server models: 88 MB + 85 MB, and per PaddleOCR's own table server rec is
+  worse on Japanese (0.737 vs 0.758) though better on handwriting. Blur ≥ ~2 px defeats every model. Decision: keep
+  mobile models; server files stay mirrored in models-v1 but are not used.
+- Self-check now checks expected answers (sentences and both hard menus).
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:

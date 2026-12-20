@@ -5,5 +5,5 @@ PP-OCRv5_mobile_det.onnx a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f
 PP-OCRv5_mobile_rec.onnx da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092 https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx
 PP-OCRv5_mobile_rec.yml - https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.yml
 PP-OCRv5_mobile_det.yml - https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.yml
-PP-OCRv5_server_det.onnx - https://huggingface.co/PaddlePaddle/PP-OCRv5_server_det_onnx/resolve/main/inference.onnx
-PP-OCRv5_server_rec.onnx - https://huggingface.co/PaddlePaddle/PP-OCRv5_server_rec_onnx/resolve/main/inference.onnx
+PP-OCRv5_server_det.onnx 10803475a591f7dc623e24670fb5752ec94d39a1f8cf069aac1b6f0ce19cfc85 https://huggingface.co/PaddlePaddle/PP-OCRv5_server_det_onnx/resolve/main/inference.onnx
+PP-OCRv5_server_rec.onnx d9dc333c9c7b042c6dffb8e33d72b6f65c9c1d463d0a3c2f78174fea55e94752 https://huggingface.co/PaddlePaddle/PP-OCRv5_server_rec_onnx/resolve/main/inference.onnx

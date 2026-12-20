@@ -264,24 +264,19 @@ public class LiveCameraActivity extends ComponentActivity {
         List<OcrLayout.Block> blocks = OcrLayout.group(lines);
         if (myGen != generation) return;
         final List<PhotoOverlayView.Label> labels = new ArrayList<>();
-        List<String> texts = new ArrayList<>();
-        for (OcrLayout.Block b : blocks) {
-            labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
-            texts.add(b.text());
-        }
+        for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
         final int w = frame.width, h = frame.height;
         main.post(() -> {
             overlay.setLabels(labels, w, h);
             status.setText(labels.isEmpty() ? "没看到文字：靠近一点，对准日文。" : "正在翻译 " + labels.size() + " 段…");
         });
         if (labels.isEmpty()) return;
-        PhotoTranslateActivity.batch((Global) getApplication()).translateAll(texts, "jpn", "zho", new TranslationBatch.Listener() {
-            @Override public void onResult(int index, String original, String translation, boolean fromCache) {
-                labels.get(index).translation = translation == null ? "…" : translation;
-                overlay.postInvalidate();
-            }
-            @Override public boolean isCancelled() { return myGen != generation; }
-        });
+        final int blurry = PhotoTranslateActivity.translateBlocks((Global) getApplication(), blocks, labels,
+                overlay::postInvalidate, () -> myGen != generation);
+        if (blurry > 0) {
+            main.post(() -> { if (myGen == generation) status.setText("有 " + blurry + " 段看不清：靠近一点、拿稳，或点“定格”。"); });
+            return;
+        }
         main.post(() -> { if (myGen == generation) status.setText("拿稳不动就会更新；点“定格”可以放大细看。"); });
     }
 

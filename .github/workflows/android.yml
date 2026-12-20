@@ -64,7 +64,7 @@ jobs:
           curl -sSfL --retry 4 -o "$W/ort.jar" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/${ORT_VERSION}/onnxruntime-${ORT_VERSION}.jar"
           javac -encoding UTF-8 -cp "$W/ort.jar" -d "$W/cls" app/src/main/java/nie/translator/rtranslator/tabitalk/ocr/*.java ci/OcrEval.java
           set +e
-          java -Dstdout.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" OcrEval "$W/m/det.onnx" "$W/m/rec.onnx" \
+          java -Ddet.maxSide=2400 -Dstdout.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" OcrEval "$W/m/det.onnx" "$W/m/rec.onnx" \
             app/src/main/assets/ocr/ppocrv5_dict.txt ci/testset/imgs "$W/out" 0.95 0.95 | tee "$W/eval.log"
           rc=${PIPESTATUS[0]}
           set -e

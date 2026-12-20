@@ -57,7 +57,9 @@ public class OcrEval {
         List<Path> images = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.{jpg,png}")) { for (Path p : ds) images.add(p); }
         Collections.sort(images);
+        int appMaxSide = Integer.getInteger("app.maxSide", 2400);   // PhotoTranslateActivity.MAX_SIDE
         try (OcrEngine e = new OcrEngine(det, rec, new FileInputStream(dict), 4)) {
+            e.maxSideLen = Integer.getInteger("det.maxSide", e.maxSideLen);
             for (Path img : images) {
                 String base = img.getFileName().toString().replaceAll("\\.(jpg|png)$", "");
                 List<String[]> truth = new ArrayList<>();
@@ -66,6 +68,16 @@ public class OcrEval {
                     if (p.length == 2) truth.add(p);
                 }
                 BufferedImage bi = ImageIO.read(img.toFile());
+                int side = Math.max(bi.getWidth(), bi.getHeight());
+                if (side > appMaxSide) {   // the app loads photos at most this big
+                    double r = (double) appMaxSide / side;
+                    int w = (int) Math.round(bi.getWidth() * r), h = (int) Math.round(bi.getHeight() * r);
+                    BufferedImage sm = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g2 = sm.createGraphics();
+                    g2.drawImage(bi.getScaledInstance(w, h, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
+                    g2.dispose();
+                    bi = sm;
+                }
                 int[] px = bi.getRGB(0, 0, bi.getWidth(), bi.getHeight(), null, 0, bi.getWidth());
                 long t0 = System.currentTimeMillis();
                 List<OcrEngine.Line> lines = e.run(new RgbImage(bi.getWidth(), bi.getHeight(), px), null);

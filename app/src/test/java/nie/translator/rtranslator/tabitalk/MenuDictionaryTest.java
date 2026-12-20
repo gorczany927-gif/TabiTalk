@@ -1,0 +1,118 @@
+package nie.translator.rtranslator.tabitalk;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+public class MenuDictionaryTest {
+    static MenuDictionary dict;
+
+    @BeforeClass
+    public static void load() throws Exception {
+        Path p = Paths.get("src/main/assets/menu/ja_zh.tsv");
+        if (!Files.exists(p)) p = Paths.get("app/src/main/assets/menu/ja_zh.tsv");
+        try (InputStream in = new FileInputStream(p.toFile())) { dict = new MenuDictionary(in); }
+    }
+
+    static MenuDictionary dictOrLoad() throws Exception {
+        if (dict == null) load();
+        return dict;
+    }
+
+    private static String zh(String line) {
+        MenuDictionary.Hit h = dict.lookup(line, true);
+        return h == null ? null : h.chinese;
+    }
+
+    @Test
+    public void dictionaryIsBig() {
+        assertTrue(dict.size() > 300);
+    }
+
+    /** The words the v1.0.2 self-check got wrong on the phone. */
+    @Test
+    public void wordsTheModelGotWrong() {
+        assertEquals("味噌炖青花鱼套餐", zh("鯖の味噌煮定食"));
+        assertEquals("炸猪排套餐", zh("とんかつ定食"));
+        assertEquals("烤鸡肉串", zh("焼き鳥"));
+        assertEquals("鰤鱼（幼鱼）", zh("はまち"));
+        assertEquals("醋拌章鱼", zh("たこ酢"));
+        assertEquals("醋腌青花鱼", zh("しめ鯖"));
+        assertEquals("鱿鱼刺身", zh("いか刺し"));
+        assertEquals("日式高汤煎蛋卷", zh("だし巻き玉子"));
+        assertEquals("营业时间", zh("営業時間"));
+        assertEquals("日本清酒", zh("日本酒"));
+    }
+
+    /** Yakiniku cuts the model turned into names (中川, 茨拉米, 星野). */
+    @Test
+    public void yakinikuCuts() {
+        assertEquals("牛肋条肉", zh("中落ちカルビ"));
+        assertEquals("牛脸颊肉", zh("ツラミ"));
+        assertEquals("牛横膈膜肉", zh("ハラミ"));
+        assertEquals("上等牛肚", zh("上ミノ"));
+        assertEquals("上等牛五花", zh("上カルビ"));
+        assertEquals("带骨牛五花", zh("骨付きカルビ"));
+        assertEquals("内脏拼盘", zh("ホルモン盛り合わせ"));
+    }
+
+    @Test
+    public void pricesAndAmountsStayAsTheyAre() {
+        assertEquals("酱油拉面 ¥850", zh("醤油ラーメン ￥850"));
+        assertEquals("酱油拉面 850円", zh("醤油ラーメン　850円"));
+        assertEquals("饺子（6个）", zh("餃子 (6個)"));
+        assertEquals("烤鸡肉串（2串）", zh("焼き鳥（2本）"));
+    }
+
+    @Test
+    public void bilingualLinesDropTheEnglishAndFixTheDollar() {
+        assertEquals("毛豆 $3", zh("枝豆 Edamame S3"));
+        assertEquals("泡菜拼盘 $7", zh("キムチ盛り合わせ Assorted KimchiS7"));
+        assertEquals("牛脸颊肉 $10", zh("ツラミ Cheek $10"));
+    }
+
+    @Test
+    public void combinations() {
+        assertEquals("日式炸鸡套餐", zh("唐揚げ定食"));
+        assertEquals("牛舌盖饭", zh("牛タン丼"));
+        assertEquals("特级牛五花", zh("特上カルビ"));
+    }
+
+    @Test
+    public void oneMisreadCharacterIsFixed() {
+        MenuDictionary.Hit h = dict.lookup("ボテトフライ", true);
+        assertEquals("炸薯条", h.chinese);
+        assertTrue(h.corrected);
+        assertEquals("ポテトフライ", h.japanese);
+        assertNull(dict.lookup("ボテトフライ", false));
+        assertNull(zh("塩ラー"));                 // too short to guess
+        assertNull(zh("お客様へのお願い"));        // not a menu word
+    }
+
+    @Test
+    public void splitKeepsWordsOnly() {
+        MenuDictionary.Parts p = MenuDictionary.split("● 生ビール (中) ¥600");
+        assertEquals("生ビール(中)", p.core);
+        assertEquals(" ¥600", p.extra);
+        assertFalse(MenuDictionary.split("Assorted Kimchi").core.isEmpty());   // English only: left for the model
+    }
+
+    @Test
+    public void hintsForTheModel() {
+        java.util.List<String[]> e = dict.entriesIn("和牛上カルビとタン塩のセット");
+        assertEquals("上カルビ", e.get(0)[0]);
+        boolean hasTanShio = false;
+        for (String[] x : e) if (x[0].equals("タン塩")) hasTanShio = true;
+        assertTrue(hasTanShio);
+    }
+}

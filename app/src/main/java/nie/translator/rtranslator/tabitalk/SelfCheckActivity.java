@@ -75,6 +75,16 @@ public class SelfCheckActivity extends Activity {
             "我对花生过敏。",
             "可以刷卡吗？",
     };
+    /** A correct translation contains one of these words (| separates choices), in the order of the sentences above. */
+    static final String[] JA_EXPECT = {"车站", "结账|买单", "多少钱", "厕所|洗手间|卫生间", "机场"};
+    static final String[] ZH_EXPECT = {"駅", "会計|勘定", "いくら", "ピーナッツ|落花生", "カード"};
+
+    /** True if {@code out} contains one of the choices in {@code expect}. */
+    static boolean matches(String out, String expect) {
+        if (out == null) return false;
+        for (String w : expect.split("\\|")) if (!w.isEmpty() && out.contains(w)) return true;
+        return false;
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView logView;
@@ -217,14 +227,19 @@ public class SelfCheckActivity extends Activity {
         CustomLocale ja = new CustomLocale(this, "jpn");
         CustomLocale zh = new CustomLocale(this, "zho");
         for (int i = 0; i < JA_SENTENCES.length; i++) {
-            translateOne(translator, JA_SENTENCES[i], ja, zh, "日→中 " + (i + 1));
+            translateOne(translator, JA_SENTENCES[i], ja, zh, "日→中 " + (i + 1), JA_EXPECT[i]);
         }
         for (int i = 0; i < ZH_SENTENCES.length; i++) {
-            translateOne(translator, ZH_SENTENCES[i], zh, ja, "中→日 " + (i + 1));
+            translateOne(translator, ZH_SENTENCES[i], zh, ja, "中→日 " + (i + 1), ZH_EXPECT[i]);
         }
     }
 
     private void translateOne(Translator translator, String text, CustomLocale from, CustomLocale to, String step) {
+        translateOne(translator, text, from, to, step, null);
+    }
+
+    /** @param expect words a right answer contains (see {@link #matches}); null only checks that there is an answer */
+    private void translateOne(Translator translator, String text, CustomLocale from, CustomLocale to, String step, @Nullable String expect) {
         progress("正在翻译：" + text);
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> result = new AtomicReference<>(null);
@@ -258,8 +273,9 @@ public class SelfCheckActivity extends Activity {
         String out = result.get();
         if (out != null && !out.trim().isEmpty()) {
             String detail = text + " → " + out.trim();
-            if (text.contains("お会計") && !out.contains("结账")) detail += "（“お会計”没有译成“结账”）";
-            report.add(step, SelfCheckReport.Status.PASS, ms, detail);
+            boolean right = expect == null || matches(out, expect);
+            if (!right) detail += "（应该有“" + expect.replace("|", "”或“") + "”）";
+            report.add(step, right ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, ms, detail);
         } else {
             report.add(step, SelfCheckReport.Status.FAIL, ms, text + " → " + (error.get() != null ? error.get() : "没有译文"));
         }
@@ -453,98 +469,73 @@ public class SelfCheckActivity extends Activity {
         }
         ocrSample("selfcheck/menu.png", "拍照识字：菜单", new String[]{"醤油ラーメン", "味噌ラーメン", "生ビール", "お会計"}, false);
         ocrSample("selfcheck/sign.png", "拍照识字：竖排招牌", new String[]{"営業時間", "本日休業"}, true);
-        denseSample("selfcheck/dense_menu.jpg", "密集菜单（两栏、行距很紧）", new String[]{
-                "唐揚げ定食", "生姜焼き定食", "鯖の味噌煮定食", "とんかつ定食", "刺身定食", "かけうどん", "きつねうどん",
-                "天ぷらそば", "ざるそば", "枝豆", "冷奴", "だし巻き玉子", "焼き鳥", "ポテトフライ", "生ビール",
-                "ウーロン茶", "日本酒", "ハイボール"});
-        denseSample("selfcheck/wood_boards.jpg", "竖排木牌菜单（一列一道菜）", new String[]{
-                "まぐろ", "はまち", "たこ酢", "しめ鯖", "いか刺し", "穴子天", "茶碗蒸し", "赤だし", "冷奴", "枝豆", "焼き茄子", "だし巻き"});
+        denseSample("selfcheck/dense_menu.jpg", "密集菜单（两栏、行距很紧）", new String[][]{
+                {"唐揚げ定食", "炸鸡"}, {"生姜焼き定食", "姜汁烧|生姜烧"}, {"鯖の味噌煮定食", "青花鱼|鲭鱼"}, {"とんかつ定食", "猪排"},
+                {"刺身定食", "生鱼片|刺身"}, {"かけうどん", "乌冬"}, {"きつねうどん", "油豆腐|豆皮"}, {"天ぷらそば", "天妇罗"},
+                {"ざるそば", "荞麦"}, {"枝豆", "毛豆"}, {"冷奴", "豆腐"}, {"だし巻き玉子", "蛋卷|煎蛋"}, {"焼き鳥", "鸡肉串|烤鸡串"},
+                {"ポテトフライ", "薯条"}, {"生ビール", "啤酒"}, {"ウーロン茶", "乌龙"}, {"日本酒", "清酒"}, {"ハイボール", "威士忌|嗨棒"}});
+        denseSample("selfcheck/wood_boards.jpg", "竖排木牌菜单（一列一道菜）", new String[][]{
+                {"まぐろ", "金枪鱼|鲔鱼"}, {"はまち", "鰤|油甘"}, {"たこ酢", "章鱼"}, {"しめ鯖", "青花鱼|鲭鱼"}, {"いか刺し", "鱿鱼|乌贼"},
+                {"穴子天", "鳗"}, {"茶碗蒸し", "蒸蛋"}, {"赤だし", "味噌汤"}, {"冷奴", "豆腐"}, {"枝豆", "毛豆"}, {"焼き茄子", "茄子"},
+                {"だし巻き", "蛋"}});
     }
 
     /**
-     * A hard menu: every dish must be read, and must come out as its own block (merged dishes are what made
-     * real menus translate badly). Translates them too, as the photo screen would.
+     * A hard menu: every dish must be read, come out as its own block (merged dishes are what made real menus
+     * translate badly), and be translated right: each item has the words a right translation contains.
      */
-    private void denseSample(String asset, String step, String[] items) {
+    private void denseSample(String asset, String step, String[][] items) {
         progress("正在测试" + step + "…");
         try {
             android.graphics.Bitmap bmp = OcrService.loadAsset(this, asset, PhotoTranslateActivity.MAX_SIDE);
             long t0 = System.currentTimeMillis();
             java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block> blocks =
-                    nie.translator.rtranslator.tabitalk.ocr.OcrLayout.group(OcrService.get(this).recognize(bmp, null));
+                    nie.translator.rtranslator.tabitalk.ocr.OcrLayout.group(OcrService.get(this).recognizePhoto(bmp, null));
             long ocrMs = System.currentTimeMillis() - t0;
+            java.util.List<PhotoOverlayView.Label> labels = new java.util.ArrayList<>();
+            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
             int read = 0, own = 0;
             StringBuilder missed = new StringBuilder();
-            for (String item : items) {
-                boolean r = false, o = false;
-                for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) {
-                    String t = b.text().replace(" ", "");
+            int[] blockOf = new int[items.length];
+            for (int i = 0; i < items.length; i++) {
+                String item = items[i][0];
+                blockOf[i] = -1;
+                for (int j = 0; j < blocks.size(); j++) {
+                    String t = blocks.get(j).text().replace(" ", "");
                     if (t.contains(item)) {
-                        r = true;
-                        if (t.length() <= item.length() + 3) o = true;
+                        if (blockOf[i] < 0) blockOf[i] = j;
+                        if (t.length() <= item.length() + 3) { blockOf[i] = j; own++; break; }
                     }
                 }
-                if (r) read++; else missed.append(item).append(' ');
-                if (o) own++;
+                if (blockOf[i] >= 0) read++; else missed.append(item).append(' ');
             }
             boolean ok = read >= items.length * 0.85 && own >= read * 0.9;
             report.add("拍照识字：" + step, ok ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, ocrMs,
                     "认出 " + read + "/" + items.length + "，单独成段 " + own + "/" + read
                             + (missed.length() > 0 ? "，没认出：" + missed.toString().trim() : ""));
-            java.util.List<String> texts = new java.util.ArrayList<>();
-            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) texts.add(b.text());
-            final StringBuilder out = new StringBuilder();
-            final int[] failed = {0};
+            MenuEngine engine = OcrService.get(this).menuEngine((Global) getApplication());
+            int calls0 = engine.modelCalls(), hits0 = engine.dictionaryHits();
             long t1 = System.currentTimeMillis();
-            PhotoTranslateActivity.batch((Global) getApplication()).translateAll(texts, "jpn", "zho", (index, original, translation, fromCache) -> {
-                if (translation == null) failed[0]++;
-                out.append(original).append("→").append(translation).append("；");
-            });
+            int blurry = PhotoTranslateActivity.translateBlocks((Global) getApplication(), blocks, labels, () -> { }, () -> false);
             long trMs = System.currentTimeMillis() - t1;
-            report.add("拍照识字：" + step + " 翻译", failed[0] == 0 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, trMs,
-                    "共 " + texts.size() + " 段，总用时 " + (ocrMs + trMs) + " ms：" + out);
+            int right = 0;
+            StringBuilder wrong = new StringBuilder(), all = new StringBuilder();
+            for (int i = 0; i < items.length; i++) {
+                if (blockOf[i] < 0) continue;
+                String tr = labels.get(blockOf[i]).translation;
+                all.append(items[i][0]).append("→").append(tr).append("；");
+                if (matches(tr, items[i][1])) right++; else wrong.append(items[i][0]).append("→").append(tr).append("；");
+            }
+            boolean trOk = right >= read * 0.9;
+            report.add("拍照识字：" + step + " 翻译", trOk ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, trMs,
+                    "译对 " + right + "/" + read + "，共 " + blocks.size() + " 段（查菜单词典 " + (engine.dictionaryHits() - hits0)
+                            + " 段，模型翻译 " + (engine.modelCalls() - calls0) + " 段" + (blurry > 0 ? "，看不清 " + blurry + " 段" : "")
+                            + "），总用时 " + (ocrMs + trMs) + " ms"
+                            + (wrong.length() > 0 ? "。译错：" + wrong : "。") + " 全部：" + all);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Throwable t) {
             report.add("拍照识字：" + step, SelfCheckReport.Status.FAIL, -1, t.getClass().getSimpleName() + ": " + t.getMessage());
-        }
-    }
-
-    private void ocrSample(String asset, String step, String[] expected, boolean verticalOrder) {
-        try {
-            android.graphics.Bitmap bmp = OcrService.loadAsset(this, asset, PhotoTranslateActivity.MAX_SIDE);
-            nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Timing timing = new nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Timing();
-            long t0 = System.currentTimeMillis();
-            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Line> lines = OcrService.get(this).recognize(bmp, timing);
-            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block> blocks = nie.translator.rtranslator.tabitalk.ocr.OcrLayout.group(lines);
-            long ocrMs = System.currentTimeMillis() - t0;
-            StringBuilder all = new StringBuilder();
-            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) all.append(b.text()).append(" / ");
-            int found = 0;
-            for (String e : expected) if (all.indexOf(e) >= 0) found++;
-            boolean orderOk = true;
-            if (verticalOrder) orderOk = all.indexOf(expected[0]) >= 0 && all.indexOf(expected[0]) < all.indexOf(expected[1]);
-            boolean ok = found == expected.length && orderOk;
-            report.add(step + " 识字", ok ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, ocrMs,
-                    "认出 " + found + "/" + expected.length + (verticalOrder ? (orderOk ? "，从右往左读对了" : "，竖排顺序不对") : "")
-                            + "（检测 " + timing.detMs + " ms，识别 " + timing.recMs + " ms）：" + all);
-            // translate everything like the photo screen does
-            java.util.List<String> texts = new java.util.ArrayList<>();
-            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) texts.add(b.text());
-            final StringBuilder out = new StringBuilder();
-            final int[] failed = {0};
-            long t1 = System.currentTimeMillis();
-            PhotoTranslateActivity.batch((Global) getApplication()).translateAll(texts, "jpn", "zho", (index, original, translation, fromCache) -> {
-                if (translation == null) failed[0]++;
-                out.append(original).append("→").append(translation).append("；");
-            });
-            long trMs = System.currentTimeMillis() - t1;
-            report.add(step + " 翻译", failed[0] == 0 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, trMs,
-                    "共 " + texts.size() + " 段，总用时 " + (ocrMs + trMs) + " ms：" + out);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (Throwable t) {
-            report.add(step, SelfCheckReport.Status.FAIL, -1, t.getClass().getSimpleName() + ": " + t.getMessage());
         }
     }
 

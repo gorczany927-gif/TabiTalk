@@ -127,6 +127,9 @@ public final class TravelGlossary {
             {"入住", "チェックイン"},
     };
 
+    /** Extra Japanese → Chinese hints (the photo screen's menu dictionary), set when it is loaded. */
+    public static volatile java.util.function.Function<String, List<String[]>> extraJaZh;
+
     private TravelGlossary() {}
 
     /** Language codes may be ISO 639-1 ("zh", "ja") or ISO 639-3 ("zho", "jpn", "zho-TWN"). */
@@ -157,13 +160,18 @@ public final class TravelGlossary {
         } else {
             return result;
         }
-        for (String[] entry : table) {
+        List<String[]> candidates = new ArrayList<>(java.util.Arrays.asList(table));
+        java.util.function.Function<String, List<String[]>> extra = extraJaZh;
+        if (extra != null && table == JA_TO_ZH) candidates.addAll(0, extra.apply(text));
+        candidates.sort((a, b) -> b[0].length() - a[0].length());
+        for (String[] entry : candidates) {
+            if (result.size() >= 6) break;
             if (!text.contains(entry[0])) {
                 continue;
             }
             boolean coveredByLonger = false;
             for (String[] chosen : result) {
-                if (chosen[0].contains(entry[0])) {  // e.g. 会計 inside お会計
+                if (chosen[0].contains(entry[0]) || chosen[0].equals(entry[0])) {  // e.g. 会計 inside お会計
                     coveredByLonger = true;
                     break;
                 }

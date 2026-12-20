@@ -57,6 +57,13 @@ public final class OcrLayout {
             return Quad.rect(l, t, r, b);
         }
 
+        /** The lowest recognition confidence of its lines: low means the photo was too blurry to be sure. */
+        public float minConfidence() {
+            float c = 1f;
+            for (OcrEngine.Line l : lines) c = Math.min(c, l.confidence);
+            return c;
+        }
+
         public boolean needsTranslation() {
             return OcrLayout.needsTranslation(text());
         }
