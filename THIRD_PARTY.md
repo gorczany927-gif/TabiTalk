@@ -19,7 +19,8 @@ not checked for this file it says "see project"; check before redistributing.
 | [fastText](https://github.com/facebookresearch/fastText) (niedev fork, git submodule) | Language identification | MIT |
 | [Protocol Buffers](https://github.com/protocolbuffers/protobuf) (lite, git submodule + protobuf-javalite) | Dictionary data | BSD-3-Clause |
 | [Lingua](https://github.com/pemistahl/lingua) 1.2.2 | Language identification | Apache-2.0 |
-| [android-vad (Silero)](https://github.com/gkonovalov/android-vad) 2.0.10 | Voice activity detection | MIT |
+| [android-vad (Silero)](https://github.com/gkonovalov/android-vad) 2.0.10 | Voice activity detection (also used by 收听 and the new 对话 screen) | MIT |
+| [AndroidX CameraX](https://developer.android.com/jetpack/androidx/releases/camera) 1.4.2 (camera-core, camera2, lifecycle, view) | 实时取景 camera preview and frame analysis | Apache-2.0 |
 | [PRDownloader](https://github.com/amitshekhariitbhu/PRDownloader) 1.0.2 | Resumable model downloads | Apache-2.0 |
 | [DJL HuggingFace tokenizers](https://github.com/deepjavalibrary/djl) 0.33.0 | HY-MT / Madlad tokeniser | Apache-2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org/) (bcprov 1.83 in app; 1.87 in CI only) | Crypto in app; deterministic signing key in CI | Bouncy Castle Licence (MIT-style) |

@@ -21,7 +21,8 @@ apply plugin: 'com.android.application'
 // TabiTalk: versionCode comes from the GitHub Actions run number so every CI build
 // can be installed over the previous one. Local builds use 1.
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-def tabiVersionName = "0.1.${ciRunNumber}"
+// v1.0.0 is CI run 21; later runs are 1.0.1, 1.0.2, ... (earlier ones were 0.1.<run>)
+def tabiVersionName = ciRunNumber >= 21 ? "1.0.${ciRunNumber - 21}" : "0.1.${ciRunNumber}"
 
 // TabiTalk: release signing from environment variables (set by the CI workflow from
 // repository secrets). When they are missing (local builds) the debug key is used.
