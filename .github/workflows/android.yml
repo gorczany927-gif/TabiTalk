@@ -16,6 +16,7 @@ name: Android APK
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ 'ci/mirror-models.txt', '.github/workflows/mirror-models.yml' ]
   workflow_dispatch:
 
 permissions:
