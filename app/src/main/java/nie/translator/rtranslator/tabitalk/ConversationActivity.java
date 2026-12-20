@@ -126,7 +126,8 @@ public class ConversationActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        JapaneseAsr.get(this).preload();
+        SherpaAsr.japanese(this).preload();
+        SherpaAsr.chinese(this).preload();
         ui = new TabiUi(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ui.applyWindow(this);

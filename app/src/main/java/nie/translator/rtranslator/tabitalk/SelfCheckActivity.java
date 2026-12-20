@@ -214,6 +214,9 @@ public class SelfCheckActivity extends Activity {
         boolean jaAsr = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_ASR);
         report.add("日语语音识别（高精度）", jaAsr ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
                 jaAsr ? "已安装，听日语用 ReazonSpeech" : "没有安装：听日语暂时用 Whisper；建议到首页 → 离线准备 下载，错字能少一半");
+        boolean zhAsr = ModelCatalog.isInstalled(this, ModelCatalog.CHINESE_ASR);
+        report.add("中文语音识别（高精度）", zhAsr ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
+                zhAsr ? "已安装，听中文用 SenseVoice" : "没有安装：听中文暂时用 Whisper；建议到首页 → 离线准备 下载，错字少很多");
         progress("正在测试翻译…");
     }
 
@@ -439,11 +442,12 @@ public class SelfCheckActivity extends Activity {
             }
         };
         long t0 = System.currentTimeMillis();
-        boolean reazon = JapaneseVoice.isJapanese(from) && JapaneseAsr.get(this).isInstalled();
-        if (reazon) {
-            String t = JapaneseAsr.get(this).recognize(audio);
-            if (t != null) heard.set(t); else error.set("日语高精度识别出错");
-            step = step + "【ReazonSpeech】";
+        String fromCode = from.getLocale() != null ? from.getLocale().getLanguage() : null;
+        SherpaAsr better = SherpaAsr.forLanguage(this, fromCode);
+        if (better != null && better.isInstalled()) {
+            String t = better.recognize(audio);
+            if (t != null) heard.set(t); else error.set(better.engineName() + " 识别出错");
+            step = step + "【" + better.engineName() + "】";
         } else {
             recognizer.addCallback(listener);
             try {

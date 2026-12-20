@@ -156,7 +156,30 @@ public final class ModelCatalog {
             new String[]{"encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx",
                     "joiner-epoch-99-avg-1.int8.onnx", "tokens.txt"});
 
-    public static final Model[] ALL = {OCR, JAPANESE_ASR, JAPANESE_VOICE};
+    /**
+     * SenseVoice Small (FunAudioLLM / Alibaba, FunASR Model Open Source License), int8, packaged by sherpa-onnx
+     * as sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17. Used for Chinese speech.
+     */
+    public static final Model CHINESE_ASR = new Model(
+            "asr-zh-sensevoice",
+            "中文语音识别（高精度）",
+            "听你说中文更准：错字比原来的语音识别少很多，嘈杂的地方也更好。",
+            new Part[]{
+                    new Part("model.int8.onnx", 239_233_841L,
+                            "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+                            GITHUB_MIRROR + "sensevoice-model.int8.onnx",
+                            "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/resolve/main/model.int8.onnx",
+                            "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/resolve/main/model.int8.onnx"),
+                    new Part("tokens.txt", 315_894L,
+                            "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+                            GITHUB_MIRROR + "sensevoice-tokens.txt",
+                            "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/resolve/main/tokens.txt",
+                            "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/resolve/main/tokens.txt"),
+            },
+            null,
+            new String[]{"model.int8.onnx", "tokens.txt"});
+
+    public static final Model[] ALL = {OCR, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
 
     /** Finds the part that a file of this size could be (for “import from phone storage”). */
     public static Model modelForSize(long size) {
