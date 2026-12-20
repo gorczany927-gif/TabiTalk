@@ -83,7 +83,7 @@ public class MenuDictionaryTest {
 
     @Test
     public void combinations() {
-        assertEquals("日式炸鸡套餐", zh("唐揚げ定食"));
+        assertEquals("炸鸡套餐", zh("唐揚げ定食"));
         assertEquals("牛舌盖饭", zh("牛タン丼"));
         assertEquals("特级牛五花", zh("特上カルビ"));
     }

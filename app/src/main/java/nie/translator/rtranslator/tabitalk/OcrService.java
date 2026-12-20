@@ -61,7 +61,7 @@ public final class OcrService {
             File plus = ModelCatalog.installDir(app, ModelCatalog.OCR_PLUS);
             if (ModelCatalog.isInstalled(plus, ModelCatalog.OCR_PLUS)) {
                 try {
-                    engine.setSecondRecognizer(new File(plus, "PP-OCRv6_small_rec.onnx").getAbsolutePath(),
+                    engine.setSecondRecognizer(new File(plus, "PP-OCRv6_medium_rec.onnx").getAbsolutePath(),
                             app.getAssets().open("ocr/ppocrv6_small_dict.txt"), JapaneseVoice.numThreads());
                 } catch (Throwable t) {
                     Log.e(TAG, "second recogniser not loaded", t);

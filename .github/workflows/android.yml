@@ -62,8 +62,8 @@ jobs:
           curl -sSfL --retry 4 -o "$W/m/rec.onnx" "$M/PP-OCRv5_mobile_rec.onnx"
           echo "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d  $W/m/det.onnx" | sha256sum -c -
           echo "da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092  $W/m/rec.onnx" | sha256sum -c -
-          curl -sSfL --retry 4 -o "$W/m/rec2.onnx" "$M/PP-OCRv6_small_rec.onnx"
-          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $W/m/rec2.onnx" | sha256sum -c -
+          curl -sSfL --retry 4 -o "$W/m/rec2.onnx" "$M/PP-OCRv6_medium_rec.onnx"
+          echo "9c09abf0957f7968c7586464b7397b84ad2387a0497a351af40e9acc71b673ba  $W/m/rec2.onnx" | sha256sum -c -
           curl -sSfL --retry 4 -o "$W/ort.jar" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/${ORT_VERSION}/onnxruntime-${ORT_VERSION}.jar"
           javac -encoding UTF-8 -cp "$W/ort.jar" -d "$W/cls" app/src/main/java/nie/translator/rtranslator/tabitalk/ocr/*.java ci/OcrEval.java
           set +e

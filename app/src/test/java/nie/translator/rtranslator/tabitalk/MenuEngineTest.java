@@ -10,10 +10,10 @@ public class MenuEngineTest {
     @Test
     public void dictionaryFirstModelOnlyForUnknownWords() throws Exception {
         final StringBuilder asked = new StringBuilder();
-        MenuEngine e = new MenuEngine(MenuDictionaryTest.dictOrLoad(), (t, f, to) -> { asked.append(t).append('|'); return "牛舌三拼。"; });
+        MenuEngine e = new MenuEngine(MenuDictionaryTest.dictOrLoad(), (t, f, to) -> { asked.append(t).append('|'); return "店主随心拼。"; });
         assertEquals("味噌炖青花鱼套餐 ¥980", e.translate("鯖の味噌煮定食 ¥980", "jpn", "zho"));
-        assertEquals("牛舌三拼 $12", e.translate("タン三種盛り Tongue Trio S12", "jpn", "zho"));
-        assertEquals("タン三種盛り|", asked.toString());
+        assertEquals("店主随心拼 $12", e.translate("マスターの気まぐれ盛 Chef Special S12", "jpn", "zho"));
+        assertEquals("マスターの気まぐれ盛|", asked.toString());
         assertEquals(1, e.modelCalls());
         assertEquals(1, e.dictionaryHits());
     }

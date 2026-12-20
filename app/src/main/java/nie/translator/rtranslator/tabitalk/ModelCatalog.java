@@ -180,24 +180,25 @@ public final class ModelCatalog {
             new String[]{"model.int8.onnx", "tokens.txt"});
 
     /**
-     * PaddleOCR PP-OCRv6 small recognition, official ONNX export (Apache-2.0). Re-reads lines the PP-OCRv5
-     * recogniser is unsure about: on 27 blurred/small test photos 104 -> 113 lines read, no loss on the
-     * sharp test set (v6 alone drops dakuten more often, so it is only a second opinion).
+     * PaddleOCR PP-OCRv6 medium recognition, official ONNX export (Apache-2.0). Re-reads lines the PP-OCRv5
+     * recogniser is unsure about and keeps the more confident reading: on 27 blurred/small test photos
+     * 104 -> 126 lines read (PP-OCRv6 small: 113), no loss on the sharp test set. Used only as a second
+     * opinion because on its own it drops dakuten more often and is slower.
      */
     public static final Model OCR_PLUS = new Model(
-            "ocr-ppocrv6-small-rec",
+            "ocr-ppocrv6-medium-rec",
             "拍照识字增强（模糊照片）",
             "照片模糊、字很小时多认出一些字。",
             new Part[]{
-                    new Part("PP-OCRv6_small_rec.onnx", 21_159_378L,
-                            "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
-                            GITHUB_MIRROR + "PP-OCRv6_small_rec.onnx",
-                            "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/main/inference.onnx",
-                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/main/inference.onnx",
-                            "https://www.modelscope.cn/models/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/master/inference.onnx"),
+                    new Part("PP-OCRv6_medium_rec.onnx", 76_554_979L,
+                            "9c09abf0957f7968c7586464b7397b84ad2387a0497a351af40e9acc71b673ba",
+                            GITHUB_MIRROR + "PP-OCRv6_medium_rec.onnx",
+                            "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx/resolve/main/inference.onnx",
+                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv6_medium_rec_onnx/resolve/main/inference.onnx",
+                            "https://www.modelscope.cn/models/PaddlePaddle/PP-OCRv6_medium_rec_onnx/resolve/master/inference.onnx"),
             },
             null,
-            new String[]{"PP-OCRv6_small_rec.onnx"});
+            new String[]{"PP-OCRv6_medium_rec.onnx"});
 
     public static final Model[] ALL = {OCR, OCR_PLUS, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
 
