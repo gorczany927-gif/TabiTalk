@@ -33,6 +33,7 @@ not checked for this file it says "see project"; check before redistributing.
 | [Gson](https://github.com/google/gson), AndroidX (Room, WorkManager, Preference, …), Material Components | App framework | Apache-2.0 |
 | [RadioGroupPlus](https://github.com/worker8/RadioGroupPlus) 1.0.1 | UI widget | see project |
 | [RapidOCR4j-Android](https://github.com/hzkitty/RapidOCR4j-Android) (Java port of [RapidOCR](https://github.com/RapidAI/RapidOCR)) | PP-OCR pre/post-processing (DB box detection post-process, crop/rotate of text lines, CTC decoding) was ported from it into `tabitalk/ocr/`, with its OpenCV calls replaced by pure Java | Apache-2.0 |
+| [Lucide](https://lucide.dev/) icons (34 SVGs converted to `res/drawable/tt_*.xml`) | Icons in the Apple-style UI | ISC |
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) `ppocr/utils/dict/ppocrv5_dict.txt` (bundled as `assets/ocr/ppocrv5_dict.txt`) | Character list of the PP-OCRv5 recogniser | Apache-2.0 |
 
 ## AI models (downloaded by the app on first use, not bundled in the APK)

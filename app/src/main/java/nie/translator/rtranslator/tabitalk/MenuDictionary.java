@@ -61,8 +61,14 @@ public final class MenuDictionary {
         Hit(String chinese, String japanese, boolean corrected) { this.chinese = chinese; this.japanese = japanese; this.corrected = corrected; }
     }
 
+    /** Translation when the word stands alone. */
     private final Map<String, String> words = new HashMap<>();
+    /** For 做法 (m): template with {} for the food before it. */
+    private final Map<String, String> templates = new HashMap<>();
+    /** Modifiers (p) like 炙り, 季節の: their Chinese goes where they stand. */
+    private final Map<String, String> modifiers = new HashMap<>();
     private final List<String> keys = new ArrayList<>();
+    private int maxKeyLength = 1;
 
     public MenuDictionary(InputStream tsv) throws IOException {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(tsv, StandardCharsets.UTF_8))) {
@@ -71,9 +77,20 @@ public final class MenuDictionary {
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 int tab = line.indexOf('\t');
                 if (tab <= 0) continue;
-                String ja = normalize(line.substring(0, tab)), zh = line.substring(tab + 1).trim();
+                String[] cols = line.split("\t");
+                String ja = normalize(cols[0]), zh = cols.length > 1 ? cols[1].trim() : "";
                 if (ja.isEmpty() || zh.isEmpty()) continue;
-                if (words.put(ja, zh) == null) keys.add(ja);
+                String kind = cols.length > 2 ? cols[2].trim() : "";
+                String alone = cols.length > 3 && !cols[3].trim().isEmpty() ? cols[3].trim() : zh.replace("{}", "");
+                if ("m".equals(kind) && zh.contains("{}")) {
+                    templates.put(ja, zh);
+                } else if ("p".equals(kind)) {
+                    modifiers.put(ja, zh);
+                } else {
+                    alone = zh;
+                }
+                if (words.put(ja, alone) == null) keys.add(ja);
+                maxKeyLength = Math.max(maxKeyLength, ja.length());
             }
         }
     }
@@ -112,7 +129,7 @@ public final class MenuDictionary {
     private static final Pattern PRICE = Pattern.compile(
             "(?:[¥$€£]\\s*\\d[\\d,]*(?:\\.\\d+)?|\\d[\\d,]*(?:\\.\\d+)?\\s*(?:円|yen)(?:\\s*[(（]?税込[)）]?)?|S\\s?\\d{1,3}(?:\\.\\d{2})?(?![\\d,]))\\s*$");
     private static final Pattern AMOUNT = Pattern.compile("[(（]?\\s*(\\d+)\\s*(個|本|枚|貫|人前|皿|杯|g|グラム|ml|切れ|ピース|P)\\s*[)）]?");
-    private static final Pattern LATIN_WORDS = Pattern.compile("(?:\\b[A-Za-z][A-Za-z'&./-]*\\b[\\s,]*)+");
+    private static final Pattern LATIN_WORDS = Pattern.compile("(?:\\b[A-Za-z][A-Za-z'&./-]{2,}\\b[\\s,]*)+");
     private static final Pattern LEADING_MARK = Pattern.compile("^[\\s●○■□◆◇★☆※・\\-－—*＊#＃>＞]+|^\\d{1,2}[.．、)）]\\s*");
 
     static boolean hasJapanese(String s) {
@@ -162,40 +179,122 @@ public final class MenuDictionary {
 
     // ---------- lookup ----------
 
-    private static final String[][] SUFFIXES = {
-            {"盛り合わせ", "拼盘"}, {"盛合せ", "拼盘"}, {"盛り", "拼盘"}, {"定食", "套餐"}, {"セット", "套餐"}, {"御膳", "套餐"},
-            {"丼", "盖饭"}, {"ラーメン", "拉面"}, {"うどん", "乌冬面"}, {"そば", "荞麦面"}, {"サラダ", "沙拉"},
-            {"焼き", "（烤）"}, {"焼", "（烤）"}, {"揚げ", "（炸）"}, {"フライ", "（炸）"}, {"天", "天妇罗"}, {"刺し", "刺身"},
-            {"寿司", "寿司"}, {"巻", "卷"}, {"汁", "汤"}, {"鍋", "锅"}, {"アイス", "冰淇淋"}, {"ジュース", "汁"}, {"茶", "茶"}};
-    private static final String[][] PREFIXES = {{"特上", "特级"}, {"上", "上等"}, {"大盛り", "大份"}, {"厚切り", "厚切"}, {"国産", "日本产"}, {"和牛", "和牛"}};
 
     /** Exact or composed answer for a core (see {@link #split}); null if unknown. */
     public String exact(String core) {
         if (core.isEmpty()) return null;
         String w = words.get(core);
         if (w != null) return w;
-        for (String[] s : SUFFIXES) {
-            if (core.length() > s[0].length() && core.endsWith(s[0])) {
-                String stem = core.substring(0, core.length() - s[0].length());
-                if (stem.endsWith("の")) stem = stem.substring(0, stem.length() - 1);
-                String z = words.get(stem);
-                if (z != null) return z + s[1];
+        return compose(core);
+    }
+
+    private static final String PARTICLES = "のと&";
+
+    /** 竹轮（鱼糕卷） → 竹轮: explanations in brackets only make sense when a word stands alone. */
+    static String plain(String zh) {
+        String t = zh.replaceAll("（[^）]*）", "").trim();
+        return t.isEmpty() ? zh : t;
+    }
+
+    /**
+     * Builds a translation from dictionary words when every character of the line is a known word,
+     * a cooking method or a particle: 金目鯛の煮付け → 金目鯛 + の + 煮付け → 红烧金目鲷,
+     * 季節の野菜天ぷら → 季节 + 蔬菜 + 天ぷら → 季节蔬菜天妇罗. Fewest pieces win, and one-character
+     * pieces cost extra, so 焼き鳥 is read as one word, not 焼き + 鳥. Null if any part is unknown.
+     */
+    String compose(String core) {
+        int n = core.length();
+        double[] cost = new double[n + 1];
+        int[] from = new int[n + 1];
+        java.util.Arrays.fill(cost, Double.MAX_VALUE);
+        cost[0] = 0;
+        for (int i = 0; i < n; i++) {
+            if (cost[i] == Double.MAX_VALUE) continue;
+            if (PARTICLES.indexOf(core.charAt(i)) >= 0 && i > 0 && cost[i] + 0.2 < cost[i + 1]) {
+                cost[i + 1] = cost[i] + 0.2;
+                from[i + 1] = -(i + 1);   // particle
+            }
+            for (int len = Math.min(maxKeyLength, n - i); len >= 1; len--) {
+                String piece = core.substring(i, i + len);
+                if (!words.containsKey(piece)) continue;
+                double c = cost[i] + 1 + (len == 1 ? 0.6 : 0);
+                if (c < cost[i + len]) {
+                    cost[i + len] = c;
+                    from[i + len] = i;
+                }
             }
         }
-        for (String[] p : PREFIXES) {
-            if (core.length() > p[0].length() && core.startsWith(p[0])) {
-                String z = exact(core.substring(p[0].length()));
-                if (z != null) return p[1] + z;
+        if (cost[n] == Double.MAX_VALUE) return null;
+        List<String> pieces = new ArrayList<>();
+        for (int j = n; j > 0; ) {
+            int f = from[j];
+            if (f < 0) { j = -f - 1; continue; }   // skip particle
+            pieces.add(0, core.substring(f, j));
+            j = f;
+        }
+        if (pieces.size() < 2) return null;
+        StringBuilder cur = new StringBuilder();
+        for (int k = 0; k < pieces.size(); k++) {
+            String piece = pieces.get(k);
+            boolean last = k == pieces.size() - 1;
+            String t = templates.get(piece);
+            if (t != null && cur.length() > 0) {
+                String made = t.replace("{}", cur);
+                cur.setLength(0);
+                cur.append(made);
+            } else if (modifiers.containsKey(piece) && !last) {
+                cur.append(modifiers.get(piece));   // at the end it stands for itself: 黒ごまアイス → 黑芝麻冰淇淋
+            } else {
+                cur.append(plain(words.get(piece)));
             }
         }
-        return null;
+        return cur.toString();
     }
 
     /**
      * Looks a whole menu line up. With {@code allowFix}, a line of 4+ characters may differ from a dictionary
      * word by one character (OCR misreads), and only when exactly one word is that close.
      */
+    private static final Pattern BRACKETED = Pattern.compile("^(.+?)\\s*[(（]([^)）]{1,8})[)）]\\s*$");
+    private static final Pattern CLOCK = Pattern.compile("^(\\d{1,2})(?:時|:00)$|^(\\d{1,2}):(\\d{2})$|^(\\d{1,2})時(\\d{1,2})分$");
+
     public Hit lookup(String line, boolean allowFix) {
+        String t = Normalizer.normalize(line, Normalizer.Form.NFKC).trim();
+        // "生ビール（中）", "皮（塩）": the word and its note, each from the dictionary
+        Matcher b = BRACKETED.matcher(t);
+        if (b.matches() && hasJapanese(b.group(2))) {
+            Hit main = lookupOne(b.group(1), allowFix), note = lookupOne(b.group(2), false);
+            if (main != null && note != null) return new Hit(main.chinese + "（" + note.chinese + "）", main.japanese, main.corrected);
+        }
+        // "ラストオーダー 22時", "定休日 毎週水曜日": parts separated by spaces, each from the dictionary
+        String[] parts = t.split("[\\s\u3000]+");
+        if (parts.length >= 2 && parts.length <= 4) {
+            StringBuilder zh = new StringBuilder();
+            for (String part : parts) {
+                String z = clock(part);
+                if (z == null) {
+                    Hit h = lookupOne(part, false);
+                    if (h == null) { zh = null; break; }
+                    z = h.chinese;
+                }
+                if (zh.length() > 0) zh.append(' ');
+                zh.append(z);
+            }
+            if (zh != null) return new Hit(zh.toString(), normalize(t), false);
+        }
+        return lookupOne(line, allowFix);
+    }
+
+    /** 22時 → 22点, 15:00 → 15:00 (kept), 11時30分 → 11点30分; null if not a time. */
+    static String clock(String s) {
+        Matcher m = CLOCK.matcher(s);
+        if (!m.matches()) return null;
+        if (m.group(1) != null) return s.endsWith("時") ? m.group(1) + "点" : s;
+        if (m.group(2) != null) return s;
+        return m.group(4) + "点" + m.group(5) + "分";
+    }
+
+    private Hit lookupOne(String line, boolean allowFix) {
         Parts p = split(line);
         if (p.core.isEmpty()) return null;
         String z = exact(p.core);
@@ -203,7 +302,8 @@ public final class MenuDictionary {
         if (!allowFix || p.core.length() < 4) return null;
         String best = null;
         for (String k : keys) {
-            if (k.length() < 4 || Math.abs(k.length() - p.core.length()) > 1 || distance(k, p.core) > 1) continue;
+            // same length only: a misread character, never a dropped one (辛味噌ラーメン is not 味噌ラーメン)
+            if (k.length() < 4 || k.length() != p.core.length() || distance(k, p.core) > 1) continue;
             if (best != null && !words.get(best).equals(words.get(k))) return null;   // two different words fit
             best = k;
         }

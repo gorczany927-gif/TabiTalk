@@ -97,15 +97,15 @@ public class SelfCheckActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         TabiUi ui = new TabiUi(this);
-        LinearLayout root = ui.column();
-        root.setPadding(ui.dp(20), ui.dp(28), ui.dp(20), ui.dp(20));
-        root.addView(ui.text("一键自检", 30, true));
-        root.addView(ui.text("不用联网。会检查手机、模型、翻译速度和朗读。大约需要 1～3 分钟，请保持在这个页面。", 18, false));
+        LinearLayout root = ui.screen(this, "一键自检", true);
+        TextView intro = ui.text("不用联网。会检查手机、模型、识字、翻译、语音识别和朗读，大约需要 1～3 分钟，请保持在这个页面。", 18, false);
+        intro.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        root.addView(intro);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setPadding(0, ui.dp(16), 0, ui.dp(8));
-        startButton = ui.mediumButton("开始自检", v -> start());
+        buttons.setPadding(0, ui.dp(16), 0, ui.dp(12));
+        startButton = ui.filledButton("开始自检", v -> start());
         copyButton = ui.mediumButton("复制报告", v -> copyReport());
         copyButton.setEnabled(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -116,14 +116,12 @@ public class SelfCheckActivity extends Activity {
         buttons.addView(copyButton, rp);
         root.addView(buttons);
 
+        LinearLayout box = ui.group();
         logView = ui.text("点“开始自检”。", 18, true);
         logView.setTextIsSelectable(true);
-        root.addView(logView);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(ui.background);
-        scroll.addView(root);
-        setContentView(scroll);
+        logView.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
+        box.addView(logView);
+        root.addView(box);
     }
 
     private void start() {
@@ -241,6 +239,13 @@ public class SelfCheckActivity extends Activity {
     /** @param expect words a right answer contains (see {@link #matches}); null only checks that there is an answer */
     private void translateOne(Translator translator, String text, CustomLocale from, CustomLocale to, String step, @Nullable String expect) {
         progress("正在翻译：" + text);
+        String fixed = AppTranslator.fixedTranslation(this, text, from.getCode(), to.getCode());
+        if (fixed != null) {   // the app uses the fixed translation for this sentence, as 对话 and 收听 do
+            boolean right = expect == null || matches(fixed, expect);
+            report.add(step, right ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, 0,
+                    text + " → " + fixed + "（常用句固定译文）" + (right ? "" : "（应该有“" + expect.replace("|", "”或“") + "”）"));
+            return;
+        }
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> result = new AtomicReference<>(null);
         final AtomicReference<String> error = new AtomicReference<>(null);

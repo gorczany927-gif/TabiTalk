@@ -92,24 +92,30 @@ public class ConversationActivity extends Activity {
         void add(String text, boolean big) {
             TextView t = new TextView(ConversationActivity.this);
             t.setText(text);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 30 : 20);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 28 : 19);
             t.setTextColor(big ? ui.foreground : ui.secondary);
-            if (big) t.setTypeface(Typeface.DEFAULT_BOLD);
-            t.setPadding(0, ui.dp(big ? 4 : 10), 0, ui.dp(2));
+            if (big) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            t.setLineSpacing(0, 1.1f);
             t.setTextIsSelectable(true);
             if (big) {
-                // translation: with a speaker button to read it again
-                LinearLayout row = new LinearLayout(ConversationActivity.this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-                Button speaker = ui.smallButton("🔊");
-                speaker.setContentDescription("jpn".equals(lang) ? "もう一度読む" : "再读一遍");
+                // translation: a message bubble with a speaker button to read it again
+                LinearLayout bubble = new LinearLayout(ConversationActivity.this);
+                bubble.setOrientation(LinearLayout.HORIZONTAL);
+                bubble.setGravity(Gravity.CENTER_VERTICAL);
+                bubble.setBackground(ui.rounded(ui.card, 18));
+                bubble.setPadding(ui.dp(16), ui.dp(12), ui.dp(8), ui.dp(12));
+                bubble.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
                 final String spoken = text.startsWith("对方说：") ? text.substring(4) : text;
-                speaker.setOnClickListener(v -> say(spoken, lang));
-                row.addView(speaker);
-                log.addView(row);
+                View speaker = ui.circleButton(nie.translator.rtranslator.R.drawable.tt_volume_2, ui.accent, 44,
+                        "jpn".equals(lang) ? "もう一度読む" : "再读一遍", v -> say(spoken, lang));
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
+                sp.setMarginStart(ui.dp(8));
+                bubble.addView(speaker, sp);
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                bp.setMargins(0, ui.dp(4), 0, ui.dp(6));
+                log.addView(bubble, bp);
             } else {
+                t.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), 0);
                 log.addView(t);
             }
             while (log.getChildCount() > 30) log.removeViewAt(0);
@@ -122,6 +128,7 @@ public class ConversationActivity extends Activity {
         super.onCreate(savedInstanceState);
         ui = new TabiUi(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        ui.applyWindow(this);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
 
@@ -134,8 +141,8 @@ public class ConversationActivity extends Activity {
         LinearLayout middle = new LinearLayout(this);
         middle.setOrientation(LinearLayout.HORIZONTAL);
         middle.setGravity(Gravity.CENTER_VERTICAL);
-        middle.setBackgroundColor(ui.card);
-        middle.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
+        middle.setBackground(ui.rounded(ui.card, 14));
+        middle.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6));
         status = new TextView(this);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         status.setTextColor(ui.foreground);
@@ -158,7 +165,9 @@ public class ConversationActivity extends Activity {
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         cl.setMarginStart(ui.dp(6));
         middle.addView(classic, cl);
-        root.addView(middle);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        mlp.setMargins(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(2));
+        root.addView(middle, mlp);
 
         // bottom half for the Chinese speaker (me)
         LinearLayout bottom = half("zho", "我说中文", null, null);
@@ -192,16 +201,15 @@ public class ConversationActivity extends Activity {
         }
         box.addView(quickRow);
 
-        Button mic = new Button(this);
-        mic.setText(micLabel);
-        mic.setAllCaps(false);
-        mic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        mic.setTypeface(Typeface.DEFAULT_BOLD);
-        mic.setTextColor(ui.onAccent);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ui.accent);
-        bg.setCornerRadius(ui.dp(40));
-        mic.setBackground(bg);
+        Button mic = ui.filledButton(micLabel, null);
+        mic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        mic.setBackground(ui.pressable("zho".equals(lang) ? ui.accent : ui.green, 30));
+        android.graphics.drawable.Drawable micIcon = getDrawable(nie.translator.rtranslator.R.drawable.tt_mic).mutate();
+        micIcon.setTint(ui.onAccent);
+        micIcon.setBounds(0, 0, ui.dp(30), ui.dp(30));
+        mic.setCompoundDrawablesRelative(micIcon, null, null, null);
+        mic.setCompoundDrawablePadding(ui.dp(10));
+        mic.setPadding(ui.dp(24), 0, ui.dp(24), 0);
         mic.setMinHeight(ui.dp(84));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         mp.topMargin = ui.dp(6);

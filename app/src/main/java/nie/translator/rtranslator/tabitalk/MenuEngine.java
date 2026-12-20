@@ -42,7 +42,7 @@ public final class MenuEngine implements TranslationBatch.Engine {
 
     @Override
     public String translate(String text, String from, String to) throws InterruptedException {
-        MenuDictionary.Hit hit = dict.lookup(text, true);
+        MenuDictionary.Hit hit = dict.lookup(text, false);   // clear text: exact words only, no character fixing
         if (hit != null) {
             synchronized (this) { dictionaryHits++; }
             return hit.chinese;

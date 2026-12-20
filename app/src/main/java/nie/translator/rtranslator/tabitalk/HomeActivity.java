@@ -19,35 +19,35 @@ package nie.translator.rtranslator.tabitalk;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
+import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
 
 /**
- * TabiTalk home screen: four big buttons (对话, 拍照翻译, 实时取景, 收听) and a settings gear.
- * Built in code (no XML) to keep it small and easy to restyle.
+ * TabiTalk home screen in the Apple style: a large title, four feature tiles (对话, 拍照翻译, 实时取景, 收听)
+ * and grouped lists for the tools and for getting ready. Built in code (no XML).
  */
 public class HomeActivity extends Activity {
-    private TextView voiceHint;
+    private TextView prepValue;
+    private TextView hint;
 
     @Override
     protected void onResume() {
         super.onResume();
         JapaneseVoice.get(this).preload();  // so the first Japanese sentence in 对话 starts quickly
-        if (voiceHint != null) {
-            boolean installed = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
-            boolean ocr = ModelCatalog.isInstalled(this, ModelCatalog.OCR);
-            String hint = "";
-            if (!ocr) hint += "提示：拍照翻译需要先下载“拍照识字模型”（约 21 MB），点这里去下载。\n";
-            if (!installed) hint += "提示：如果手机读不出日语（比如华为手机），点这里下载“日语朗读语音”。";
-            voiceHint.setText(hint.trim());
+        boolean voice = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
+        boolean ocr = ModelCatalog.isInstalled(this, ModelCatalog.OCR);
+        if (prepValue != null) prepValue.setText(voice && ocr ? "已就绪" : "需下载");
+        if (hint != null) {
+            String h = "";
+            if (!ocr) h += "拍照翻译需要先下载“拍照识字模型”。";
+            if (!voice) h += (h.isEmpty() ? "" : "\n") + "手机读不出日语时（比如华为手机），请下载“日语朗读语音”。";
+            hint.setText(h.isEmpty() ? "第一次使用请连 Wi-Fi 下载模型。出问题时点“一键自检”，再点“复制报告”发给开发者。" : h + "\n点上面的“离线准备”去下载。");
         }
     }
 
@@ -55,69 +55,65 @@ public class HomeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         TabiUi ui = new TabiUi(this);
+        LinearLayout root = ui.screen(this, "旅日通", false);
+        TextView sub = ui.text("离线中日翻译 · 不用联网", 18, false);
+        sub.setPadding(ui.dp(4), 0, 0, ui.dp(8));
+        root.addView(sub);
 
-        LinearLayout root = ui.column();
-        root.setPadding(ui.dp(20), ui.dp(28), ui.dp(20), ui.dp(20));
+        root.addView(tiles(ui,
+                ui.featureTile(R.drawable.tt_messages_square, ui.accent, "对话", "我说中文 ⇄ 日本語",
+                        v -> startActivity(new Intent(this, ConversationActivity.class))),
+                ui.featureTile(R.drawable.tt_camera, ui.orange, "拍照翻译", "菜单、招牌、说明",
+                        v -> startActivity(new Intent(this, PhotoTranslateActivity.class)))));
+        root.addView(tiles(ui,
+                ui.featureTile(R.drawable.tt_scan_text, ui.green, "实时取景", "对着文字看翻译",
+                        v -> startActivity(new Intent(this, LiveCameraActivity.class))),
+                ui.featureTile(R.drawable.tt_ear, ui.pink, "收听", "广播、讲解变字幕",
+                        v -> startActivity(new Intent(this, ListenActivity.class)))));
 
-        // header: title + settings gear
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout titles = ui.column();
-        titles.addView(ui.text("旅日通", 34, true));
-        titles.addView(ui.text("离线中日翻译 · 不用联网", 18, false));
-        header.addView(titles, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button gear = ui.smallButton("⚙ 设置");
-        gear.setContentDescription("设置");
-        gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        header.addView(gear);
-        root.addView(header);
+        root.addView(ui.sectionHeader("工具"));
+        LinearLayout tools = ui.group();
+        ui.addRow(tools, R.drawable.tt_keyboard, ui.gray, "文字翻译", "打字或粘贴", null, v -> openMode("text"));
+        ui.addRow(tools, R.drawable.tt_book_open, ui.teal, "常用语", "61 句，给日本人看", null,
+                v -> startActivity(new Intent(this, PhraseBookActivity.class)));
+        ui.addRow(tools, R.drawable.tt_clock, ui.purple, "历史", "最近 200 条", null,
+                v -> startActivity(new Intent(this, HistoryActivity.class)));
+        root.addView(tools);
 
-        // four big buttons in a 2 x 2 grid
-        root.addView(row(ui,
-                ui.bigButton("对话", "我说中文 ⇄ 日本語", v -> startActivity(new Intent(this, ConversationActivity.class))),
-                ui.bigButton("拍照翻译", "菜单、招牌、说明", v -> startActivity(new Intent(this, PhotoTranslateActivity.class)))));
-        root.addView(row(ui,
-                ui.bigButton("实时取景", "对着文字看翻译", v -> startActivity(new Intent(this, LiveCameraActivity.class))),
-                ui.bigButton("收听", "日语广播、讲解变字幕", v -> startActivity(new Intent(this, ListenActivity.class)))));
+        root.addView(ui.sectionHeader("准备"));
+        LinearLayout prep = ui.group();
+        View prepRow = ui.addRow(prep, R.drawable.tt_download, ui.accent, "离线准备", "下载模型", "", 
+                v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        prepValue = findValue(prepRow);
+        ui.addRow(prep, R.drawable.tt_activity, ui.green, "一键自检", "出问题时用", null,
+                v -> startActivity(new Intent(this, SelfCheckActivity.class)));
+        ui.addRow(prep, R.drawable.tt_settings, ui.gray, "设置", null, null,
+                v -> startActivity(new Intent(this, SettingsActivity.class)));
+        root.addView(prep);
 
-        // smaller tools
-        root.addView(row(ui,
-                ui.mediumButton("文字翻译", v -> openMode("text")),
-                ui.mediumButton("一键自检", v -> startActivity(new Intent(this, SelfCheckActivity.class)))));
-
-        root.addView(row(ui,
-                ui.mediumButton("常用语", v -> startActivity(new Intent(this, PhraseBookActivity.class))),
-                ui.mediumButton("历史", v -> startActivity(new Intent(this, HistoryActivity.class)))));
-        Button prep = ui.mediumButton("离线准备（下载模型）", v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pp.topMargin = ui.dp(12);
-        root.addView(prep, pp);
-
-        voiceHint = ui.text("", 18, true);
-        voiceHint.setPadding(0, ui.dp(12), 0, 0);
-        voiceHint.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
-        root.addView(voiceHint);
-
-        TextView hint = ui.text("第一次使用请连 Wi-Fi 下载模型。出问题时点“一键自检”，再点“复制报告”发给开发者。", 18, false);
-        hint.setPadding(0, ui.dp(16), 0, 0);
+        hint = ui.text("", 18, false);
+        hint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        hint.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), 0);
+        hint.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
         root.addView(hint);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(ui.background);
-        scroll.addView(root);
-        setContentView(scroll);
     }
 
-    private LinearLayout row(TabiUi ui, View left, View right) {
+    /** The value label of a row made by {@link TabiUi#addRow} (the text view right before the chevron). */
+    private static TextView findValue(View row) {
+        if (!(row instanceof ViewGroup)) return null;
+        ViewGroup g = (ViewGroup) row;
+        for (int i = g.getChildCount() - 1; i >= 0; i--) if (g.getChildAt(i) instanceof TextView) return (TextView) g.getChildAt(i);
+        return null;
+    }
+
+    private LinearLayout tiles(TabiUi ui, View left, View right) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, ui.dp(12), 0, 0);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        row.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMarginEnd(ui.dp(6));
         row.addView(left, lp);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         rp.setMarginStart(ui.dp(6));
         row.addView(right, rp);
         return row;
@@ -128,9 +124,5 @@ public class HomeActivity extends Activity {
         intent.putExtra("start_mode", mode);
         intent.putExtra("from_home", true);
         startActivity(intent);
-    }
-
-    private void comingSoon(String name) {
-        Toast.makeText(this, name + "：正在开发，下一版推出", Toast.LENGTH_LONG).show();
     }
 }

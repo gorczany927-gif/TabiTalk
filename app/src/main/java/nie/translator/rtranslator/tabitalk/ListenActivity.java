@@ -67,9 +67,12 @@ public class ListenActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ui = new TabiUi(this);
+        ui.applyWindow(this);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
-        root.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+        root.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(12));
+        root.addView(ui.backBar(this));
+        root.addView(ui.largeTitle("收听"));
 
         status = ui.text("点“开始收听”，把手机对着说日语的人或广播。", 18, false);
         root.addView(status);
@@ -84,7 +87,7 @@ public class ListenActivity extends Activity {
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        startStop = ui.mediumButton("开始收听", v -> toggle());
+        startStop = ui.filledButton("开始收听", v -> toggle());
         speakToggle = ui.mediumButton("朗读中文：关", v -> toggleSpeak());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(ui.dp(4), ui.dp(6), ui.dp(4), 0);
@@ -147,6 +150,7 @@ public class ListenActivity extends Activity {
         if (s.version == shownVersion) return;
         shownVersion = s.version;
         startStop.setText(s.running ? "停止" : "开始收听");
+        startStop.setBackground(ui.pressable(s.running ? ui.red : ui.accent, 14));
         speakToggle.setText(s.speakChinese ? "朗读中文：开" : "朗读中文：关");
         if (s.running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -156,18 +160,23 @@ public class ListenActivity extends Activity {
         synchronized (s.lines) { copy = new ArrayList<>(s.lines); }
         while (lineViews.size() < copy.size()) {
             LinearLayout box = ui.column();
-            box.setPadding(0, ui.dp(6), 0, ui.dp(10));
+            box.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(12));
+            box.setBackground(ui.rounded(ui.card, 16));
             TextView time = ui.text("", 18, false);
+            time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             TextView zh = new TextView(this);
             zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
             zh.setTextColor(ui.foreground);
+            zh.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
             zh.setTextIsSelectable(true);
             TextView ja = ui.text("", 20, false);
             ja.setTextIsSelectable(true);
             box.addView(time);
             box.addView(zh);
             box.addView(ja);
-            subtitles.addView(box);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = ui.dp(8);
+            subtitles.addView(box, blp);
             lineViews.add(new TextView[]{time, zh, ja});
         }
         while (lineViews.size() > copy.size()) {
@@ -201,8 +210,10 @@ public class ListenActivity extends Activity {
             invalidate();
         }
         @Override protected void onDraw(Canvas c) {
-            c.drawRect(0, 0, getWidth(), getHeight(), back);
-            c.drawRect(0, 0, getWidth() * Math.max(0, Math.min(1, value)), getHeight(), fill);
+            float r = getHeight() / 2f;
+            c.drawRoundRect(0, 0, getWidth(), getHeight(), r, r, back);
+            float w = getWidth() * Math.max(0, Math.min(1, value));
+            if (w > 0) c.drawRoundRect(0, 0, Math.max(w, 2 * r), getHeight(), r, r, fill);
         }
     }
 }

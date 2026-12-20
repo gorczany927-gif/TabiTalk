@@ -34,9 +34,48 @@ final class AppTranslator implements TranslationBatch.Engine {
         this.global = global;
     }
 
+    private static PhraseTable jaToZh, zhToJa;
+    private static MenuDictionary menu;
+
+    /** Sentence tables and the menu dictionary, loaded once; the dictionary also gives the model its hints. */
+    static synchronized void loadTables(android.content.Context c) {
+        if (jaToZh != null) return;
+        try (java.io.InputStream in = c.getAssets().open("menu/phrases_ja_zh.tsv")) {
+            jaToZh = new PhraseTable(in);
+        } catch (java.io.IOException e) {
+            jaToZh = new PhraseTable();
+        }
+        zhToJa = new PhraseTable();
+        for (PhraseBook.Group g : PhraseBook.GROUPS) for (PhraseBook.Phrase p : g.phrases) zhToJa.add(p.chinese, p.japanese);
+        try (java.io.InputStream in = c.getAssets().open("menu/ja_zh.tsv")) {
+            menu = new MenuDictionary(in);
+            nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.extraJaZh = menu::entriesIn;
+        } catch (java.io.IOException ignored) { }
+    }
+
+    /** A fixed translation for a common sentence (shop staff, announcements, phrase book), or null. */
+    static String fixedTranslation(android.content.Context c, String text, String from, String to) {
+        loadTables(c);
+        boolean ja = isJa(from), zh = from.startsWith("zh");
+        if (ja && to.startsWith("zh")) {
+            String s = jaToZh.lookup(text);
+            if (s != null) return s;
+            MenuDictionary.Hit h = menu != null ? menu.lookup(text, false) : null;   // a single word or a menu line
+            return h != null && text.trim().length() <= 20 ? h.chinese : null;
+        }
+        if (zh && isJa(to)) return zhToJa.lookup(text);
+        return null;
+    }
+
+    private static boolean isJa(String code) {
+        return code.startsWith("ja") || code.startsWith("jpn");
+    }
+
     @Override
     @Nullable
     public String translate(String text, String from, String to) throws InterruptedException {
+        String fixed = fixedTranslation(global, text, from, to);
+        if (fixed != null) return fixed;
         Translator translator = global.getTranslator();
         global.ensureEngineStarted();
         for (int i = 0; translator == null && i < 60 && global.getTranslatorError() == null; i++) {  // loading: wait a little

@@ -23,6 +23,7 @@ import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
@@ -41,34 +42,44 @@ public class PhraseBookActivity extends Activity {
     private TabiUi ui;
     private LinearLayout list;
     private int group = 0;
+    private LinearLayout chips;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ui = new TabiUi(this);
+        ui.applyWindow(this);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
-        root.setPadding(ui.dp(12), ui.dp(16), ui.dp(12), ui.dp(8));
-        root.addView(ui.text("常用语", 30, true));
-        root.addView(ui.text("点一句，给日本人看大字，同时读出日语。", 18, false));
+        root.addView(ui.backBar(this));
+        LinearLayout head = ui.column();
+        head.setPadding(ui.dp(20), 0, ui.dp(16), 0);
+        head.addView(ui.largeTitle("常用语"));
+        head.addView(ui.text("点一句，给日本人看大字，同时读出日语。", 18, false));
+        root.addView(head);
 
-        LinearLayout chips = new LinearLayout(this);
+        chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
         for (int i = 0; i < PhraseBook.GROUPS.length; i++) {
             final int gi = i;
             Button b = ui.smallButton(PhraseBook.GROUPS[i].name);
             b.setOnClickListener(v -> { group = gi; showGroup(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, ui.dp(8), ui.dp(8), ui.dp(8));
+            lp.setMarginEnd(ui.dp(8));
             chips.addView(b, lp);
         }
         HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
         hs.addView(chips);
         root.addView(hs);
 
-        list = ui.column();
+        list = ui.group();
+        LinearLayout pad = ui.column();
+        pad.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(24));
+        pad.addView(list);
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
+        scroll.addView(pad);
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         showGroup();
@@ -76,14 +87,26 @@ public class PhraseBookActivity extends Activity {
 
     private void showGroup() {
         list.removeAllViews();
+        for (int i = 0; i < chips.getChildCount(); i++) {   // selected group: filled chip
+            Button b = (Button) chips.getChildAt(i);
+            boolean on = i == group;
+            b.setBackground(ui.pressable(on ? ui.accent : ui.fill, 20));
+            b.setTextColor(on ? ui.onAccent : ui.foreground);
+        }
         PhraseBook.Group g = PhraseBook.GROUPS[group];
-        list.addView(ui.text(g.name, 22, true));
         for (PhraseBook.Phrase p : g.phrases) {
+            if (list.getChildCount() > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(ui.separator);
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1) / 2));
+                sp.setMarginStart(ui.dp(16));
+                list.addView(line, sp);
+            }
             LinearLayout card = ui.column();
-            card.setBackgroundColor(ui.card);
-            card.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-            card.addView(ui.text(p.chinese, 24, true));
-            card.addView(ui.text(p.japanese, 20, false));
+            card.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 0));
+            card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            card.addView(ui.text(p.chinese, 22, true));
+            card.addView(ui.text(p.japanese, 19, false));
             card.setClickable(true);
             card.setOnClickListener(v -> {
                 Intent i = new Intent(this, PhraseShowActivity.class);
@@ -92,9 +115,7 @@ public class PhraseBookActivity extends Activity {
                 i.putExtra("kana", p.kana);
                 startActivity(i);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = ui.dp(8);
-            list.addView(card, lp);
+            list.addView(card);
         }
     }
 
@@ -109,6 +130,7 @@ public class PhraseBookActivity extends Activity {
             super.onCreate(savedInstanceState);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             TabiUi ui = new TabiUi(this);
+            ui.applyWindow(this);
             ja = getIntent().getStringExtra("ja");
             LinearLayout root = ui.column();
             root.setGravity(Gravity.CENTER);
@@ -128,7 +150,7 @@ public class PhraseBookActivity extends Activity {
             TextView zh = ui.text("中文：" + getIntent().getStringExtra("zh"), 22, false);
             zh.setGravity(Gravity.CENTER);
             root.addView(zh);
-            Button again = ui.mediumButton("🔊 再读一遍", v -> speak());
+            Button again = ui.filledButton("再读一遍", v -> speak());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.topMargin = ui.dp(32);
             root.addView(again, lp);

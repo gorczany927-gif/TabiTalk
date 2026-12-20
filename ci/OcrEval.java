@@ -60,6 +60,9 @@ public class OcrEval {
         int appMaxSide = Integer.getInteger("app.maxSide", 2400);   // PhotoTranslateActivity.MAX_SIDE
         try (OcrEngine e = new OcrEngine(det, rec, new FileInputStream(dict), 4)) {
             e.maxSideLen = Integer.getInteger("det.maxSide", e.maxSideLen);
+            if (System.getProperty("det.thresh") != null) e.post.thresh = Float.parseFloat(System.getProperty("det.thresh"));
+            if (System.getProperty("det.box") != null) e.post.boxThresh = Float.parseFloat(System.getProperty("det.box"));
+            if (System.getProperty("det.unclip") != null) e.post.unclipRatio = Float.parseFloat(System.getProperty("det.unclip"));
             for (Path img : images) {
                 String base = img.getFileName().toString().replaceAll("\\.(jpg|png)$", "");
                 List<String[]> truth = new ArrayList<>();

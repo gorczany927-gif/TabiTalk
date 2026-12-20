@@ -26,6 +26,7 @@ import android.os.StatFs;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.view.View;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -89,48 +90,44 @@ public class OfflinePrepActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ui = new TabiUi(this);
-        LinearLayout root = ui.column();
-        root.setPadding(ui.dp(20), ui.dp(28), ui.dp(20), ui.dp(20));
-        root.addView(ui.text("离线准备", 30, true));
-        root.addView(ui.text("出国前连 Wi-Fi 把下面的模型都下好，到了日本不用联网也能用。", 18, false));
+        LinearLayout root = ui.screen(this, "离线准备", true);
+        TextView intro = ui.text("出国前连 Wi-Fi 把下面的模型都下好，到了日本不用联网也能用。", 18, false);
+        intro.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(4));
+        root.addView(intro);
         storageText = ui.text("", 18, false);
-        storageText.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        storageText.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), 0);
         root.addView(storageText);
-        list = ui.column();
+
+        root.addView(ui.sectionHeader("模型"));
+        list = ui.group();
         root.addView(list);
 
-        final Button source = ui.mediumButton("下载来源：" + ModelCatalog.preferredSource(this), null);
-        source.setOnClickListener(v -> {
+        Button all = ui.filledButton("全部下载", v -> downloadAll());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ui.dp(16);
+        root.addView(all, lp);
+
+        root.addView(ui.sectionHeader("下载来源"));
+        LinearLayout sourceGroup = ui.group();
+        final View sourceRow = ui.addRow(sourceGroup, nie.translator.rtranslator.R.drawable.tt_refresh_cw, ui.indigo,
+                "下载来源", "点一下换一个", ModelCatalog.preferredSource(this), null);
+        sourceRow.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 0));
+        sourceRow.setOnClickListener(v -> {
             String cur = ModelCatalog.preferredSource(this);
             int i = java.util.Arrays.asList(ModelCatalog.SOURCES).indexOf(cur);
             String next = ModelCatalog.SOURCES[(i + 1) % ModelCatalog.SOURCES.length];
             ModelCatalog.setPreferredSource(this, next);
-            source.setText("下载来源：" + next);
+            android.view.ViewGroup g = (android.view.ViewGroup) sourceRow;
+            for (int k = g.getChildCount() - 1; k >= 0; k--) if (g.getChildAt(k) instanceof TextView) { ((TextView) g.getChildAt(k)).setText(next); break; }
         });
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        sp.topMargin = ui.dp(16);
-        root.addView(source, sp);
-        TextView sourceHint = ui.text("点上面的按钮切换。下得慢或下不动就换一个；选中的来源下不了时会自动试其他来源。语音识别和 HY-MT 翻译模型只有 GitHub 一个来源。", 18, false);
-        root.addView(sourceHint);
-
-        Button all = ui.mediumButton("全部下载", v -> downloadAll());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = ui.dp(16);
-        root.addView(all, lp);
-        Button importButton = ui.mediumButton("从手机存储导入", v -> pickArchive());
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ip.topMargin = ui.dp(10);
-        root.addView(importButton, ip);
+        ui.addRow(sourceGroup, nie.translator.rtranslator.R.drawable.tt_download, ui.teal, "从手机存储导入", "用浏览器下好的模型文件", null, v -> pickArchive());
+        root.addView(sourceGroup);
         StringBuilder names = new StringBuilder();
         for (ModelCatalog.Model m : ModelCatalog.ALL) for (ModelCatalog.Part p : m.parts) names.append("\n• ").append(p.fileName).append("（").append(mb(p.sizeBytes)).append("）");
-        TextView importHint = ui.text("网络下载太慢时：先用浏览器下载下面的文件，再点上面的按钮选这个文件，会自动认出是哪个模型：" + names, 18, false);
-        importHint.setPadding(0, ui.dp(8), 0, 0);
+        TextView importHint = ui.text("下得慢或下不动就换个来源；选中的来源下不了会自动试别的。语音识别和 HY-MT 翻译模型只有 GitHub 一个来源。\n网络太慢时，可以先用浏览器下载下面的文件，再点“从手机存储导入”，会自动认出是哪个模型：" + names, 18, false);
+        importHint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        importHint.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(importHint);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(ui.background);
-        scroll.addView(root);
-        setContentView(scroll);
         buildList();
     }
 
@@ -154,14 +151,12 @@ public class OfflinePrepActivity extends Activity {
         addUpstreamRow("翻译模型 HY-MT（约 1.8 GB）", dm.checkDownloadCompleted(global.getHyMtDownloadInfo()));
         addUpstreamRow("Tatoeba 例句库（可选）", dm.checkDownloadCompleted(global.getTatoebaDownloadInfo()));
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
-            LinearLayout row = ui.column();
-            row.setPadding(0, ui.dp(12), 0, 0);
-            row.addView(ui.text(m.displayName + "（约 " + mb(m.sizeBytes()) + "）", 20, true));
-            TextView status = ui.text("", 18, false);
-            row.addView(status);
-            Button b = ui.mediumButton("下载", v -> onModelButton(m));
-            row.addView(b);
-            list.addView(row);
+            View row = ui.addRow(list, nie.translator.rtranslator.R.drawable.tt_download, ui.accent,
+                    m.displayName + "（约 " + mb(m.sizeBytes()) + "）", " ", null, null);
+            TextView status = subtitleOf(row);
+            Button b = ui.smallButton("下载");
+            b.setOnClickListener(v -> onModelButton(m));
+            ((LinearLayout) row).addView(b);
             statusViews.put(m.id, status);
             buttons.put(m.id, b);
         }
@@ -169,19 +164,24 @@ public class OfflinePrepActivity extends Activity {
     }
 
     private void addUpstreamRow(String name, boolean installed) {
-        LinearLayout row = ui.column();
-        row.setPadding(0, ui.dp(12), 0, 0);
-        row.addView(ui.text(name, 20, true));
-        TextView status = ui.text(installed ? "✅ 已下载" : "❌ 还没下载：点这里去“管理模型”下载", 18, false);
-        if (!installed) {
-            status.setOnClickListener(v -> {
-                Intent intent = new Intent(this, SettingsActivity.class);
-                intent.putExtra("startWithModelManager", true);
-                startActivity(intent);
-            });
+        View.OnClickListener open = installed ? null : v -> {
+            Intent intent = new Intent(this, SettingsActivity.class);
+            intent.putExtra("startWithModelManager", true);
+            startActivity(intent);
+        };
+        ui.addRow(list, installed ? nie.translator.rtranslator.R.drawable.tt_check : nie.translator.rtranslator.R.drawable.tt_download,
+                installed ? ui.green : ui.orange, name, installed ? "已下载" : "还没下载：点这里去“管理模型”下载", null, open);
+    }
+
+    /** The grey second line of a row made by {@link TabiUi#addRow}. */
+    private static TextView subtitleOf(View row) {
+        android.view.ViewGroup g = (android.view.ViewGroup) row;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c instanceof LinearLayout && ((LinearLayout) c).getChildCount() > 1 && ((LinearLayout) c).getChildAt(1) instanceof TextView)
+                return (TextView) ((LinearLayout) c).getChildAt(1);
         }
-        row.addView(status);
-        list.addView(row);
+        return null;
     }
 
     private void refreshRows() {

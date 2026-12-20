@@ -120,11 +120,18 @@ public class PhotoTranslateActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ui = new TabiUi(this);
+        ui.applyWindow(this);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
-        root.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        root.setPadding(0, 0, 0, ui.dp(8));
+        LinearLayout head = ui.rowLayout();
+        head.addView(ui.backBar(this));
+        TextView title = ui.text("拍照翻译", 20, true);
+        head.addView(title);
+        root.addView(head);
 
         LinearLayout bar = new LinearLayout(this);
+        bar.setPadding(ui.dp(9), ui.dp(4), ui.dp(9), 0);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.addView(barButton("拍照", v -> takePhoto()));
         bar.addView(barButton("相册", v -> pickPhoto()));
@@ -134,13 +141,16 @@ public class PhotoTranslateActivity extends Activity {
         root.addView(bar);
 
         status = ui.text("拍一张菜单、招牌或告示，我会把日文翻成中文贴在原文上。", 18, false);
-        status.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+        status.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
         root.addView(status);
 
         overlay = new PhotoOverlayView(this);
-        overlay.setBackgroundColor(ui.card);
+        overlay.setBackground(ui.rounded(ui.card, 16));
+        overlay.setClipToOutline(true);
         overlay.setOnLabelTap(this::showLabel);
-        root.addView(overlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        op.setMargins(ui.dp(12), 0, ui.dp(12), 0);
+        root.addView(overlay, op);
         setContentView(root);
         ((Global) getApplication()).ensureEngineStarted();
 
@@ -153,7 +163,8 @@ public class PhotoTranslateActivity extends Activity {
     }
 
     private Button barButton(String title, View.OnClickListener l) {
-        Button b = ui.smallButton(title);
+        Button b = ui.mediumButton(title, null);
+        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
         b.setOnClickListener(l);
         b.setMinHeight(ui.dp(56));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);

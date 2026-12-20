@@ -110,7 +110,7 @@ public class LiveCameraActivity extends ComponentActivity {
         root.addView(overlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout top = ui.column();
-        top.setBackgroundColor(Color.argb(170, 0, 0, 0));
+        top.setBackgroundColor(Color.argb(150, 0, 0, 0));
         top.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
@@ -145,6 +145,8 @@ public class LiveCameraActivity extends ComponentActivity {
     private Button barButton(LinearLayout bar, String title, View.OnClickListener l) {
         Button b = ui.smallButton(title);
         b.setOnClickListener(l);
+        b.setTextColor(Color.WHITE);
+        b.setBackground(ui.pressable(Color.argb(90, 255, 255, 255), 30));   // translucent capsule, like the iOS camera
         b.setMinHeight(ui.dp(60));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);

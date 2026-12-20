@@ -24,6 +24,7 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -45,31 +46,39 @@ public class HistoryActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ui = new TabiUi(this);
-        LinearLayout root = ui.column();
-        root.setPadding(ui.dp(16), ui.dp(24), ui.dp(16), ui.dp(16));
-        root.addView(ui.text("历史", 30, true));
-        root.addView(ui.text("最近 200 条翻译，只存在这部手机里。点一条可以复制或删除。", 18, false));
+        LinearLayout root = ui.screen(this, "历史", true);
+        TextView intro = ui.text("最近 200 条翻译，只存在这部手机里。点一条可以复制或删除。", 18, false);
+        intro.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(10));
+        root.addView(intro);
         search = new EditText(this);
         search.setHint("搜索（中文或日文）");
-        search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         search.setTextColor(ui.foreground);
         search.setHintTextColor(ui.secondary);
+        search.setBackground(ui.rounded(ui.fill, 12));
+        search.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        search.setSingleLine(true);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { refresh(); }
             @Override public void afterTextChanged(Editable s) { }
         });
         root.addView(search);
-        list = ui.column();
-        root.addView(list);
-        root.addView(ui.mediumButton("清空全部历史", v -> new AlertDialog.Builder(this)
+        list = ui.group();
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ui.dp(14);
+        root.addView(list, lp);
+        LinearLayout danger = ui.group();
+        View clear = ui.addRow(danger, 0, 0, "清空全部历史", null, null, null);
+        clear.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 0));
+        ((TextView) ((LinearLayout) ((LinearLayout) clear).getChildAt(0)).getChildAt(0)).setTextColor(ui.red);
+        clear.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setMessage("确定清空全部历史吗？清空后不能恢复。")
                 .setPositiveButton("清空", (d, w) -> { History.clear(this); refresh(); })
-                .setNegativeButton("取消", null).show()));
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(ui.background);
-        scroll.addView(root);
-        setContentView(scroll);
+                .setNegativeButton("取消", null).show());
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dp.topMargin = ui.dp(24);
+        root.addView(danger, dp);
         refresh();
     }
 
@@ -77,15 +86,26 @@ public class HistoryActivity extends Activity {
         list.removeAllViews();
         List<History.Item> items = History.search(this, search.getText().toString());
         if (items.isEmpty()) {
-            list.addView(ui.text("没有记录。", 18, false));
+            TextView none = ui.text("没有记录。", 18, false);
+            none.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
+            list.addView(none);
             return;
         }
         SimpleDateFormat fmt = new SimpleDateFormat("M月d日 HH:mm", Locale.CHINA);
         for (History.Item item : items) {
+            if (list.getChildCount() > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(ui.separator);
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1) / 2));
+                sp.setMarginStart(ui.dp(16));
+                list.addView(line, sp);
+            }
             LinearLayout card = ui.column();
-            card.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-            card.setBackgroundColor(ui.card);
-            card.addView(ui.text(fmt.format(new Date(item.time)) + " · " + item.mode, 18, false));
+            card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            card.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 0));
+            TextView when = ui.text(fmt.format(new Date(item.time)) + " · " + item.mode, 18, false);
+            when.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            card.addView(when);
             TextView t = ui.text(item.translation, 22, true);
             card.addView(t);
             card.addView(ui.text(item.original, 18, false));
@@ -98,9 +118,7 @@ public class HistoryActivity extends Activity {
                     })
                     .setNegativeButton("删除", (d, w) -> { History.delete(this, item); refresh(); })
                     .setNeutralButton("关闭", null).show());
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = ui.dp(10);
-            list.addView(card, lp);
+            list.addView(card);
         }
     }
 }
