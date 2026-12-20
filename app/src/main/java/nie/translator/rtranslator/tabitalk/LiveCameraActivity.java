@@ -128,6 +128,7 @@ public class LiveCameraActivity extends ComponentActivity {
         barButton(bar, "暂停", v -> togglePause((Button) v));
         root.addView(bar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         setContentView(root);
+        ((Global) getApplication()).ensureEngineStarted();
 
         if (!OcrService.get(this).isInstalled()) {
             status.setText("还没有下载拍照识字模型。请回首页 → 离线准备 下载（约 21 MB）。");

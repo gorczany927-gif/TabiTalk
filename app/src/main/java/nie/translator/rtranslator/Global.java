@@ -143,19 +143,29 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private VadSilero vad;
     private boolean unhandledAppCrashOnLastRun = false;
 
-    @Override
     /** TabiTalk: under memory pressure, free the small extra models (OCR, offline Japanese voice); they reload on demand. */
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level >= TRIM_MEMORY_RUNNING_LOW) {
-            nie.translator.rtranslator.tabitalk.OcrService.get(this).release();
+            // off the main thread: release waits for an OCR pass that may be running
+            new Thread(() -> nie.translator.rtranslator.tabitalk.OcrService.get(this).release(), "tabitalk-trim").start();
             nie.translator.rtranslator.tabitalk.JapaneseVoice.get(this).releaseIfIdle();
         }
     }
 
+    /** TabiTalk: screens can be recreated by Android without LoadingActivity; make sure the models get loaded. */
+    public void ensureEngineStarted() {
+        if (translator == null && !areModelsLoading()) initializeEngine();
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
+        // TabiTalk: no network except model downloads the user starts. DJL (tokenizer library) would
+        // otherwise probe the cloud-metadata address for its telemetry, and may fetch native files.
+        System.setProperty("OPT_OUT_TRACKING", "true");
+        System.setProperty("ai.djl.offline", "true");
         mainHandler = new Handler(Looper.getMainLooper());
         recentPeersDataManager = new RecentPeersDataManager(this);
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings

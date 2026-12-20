@@ -317,7 +317,9 @@ public class OfflinePrepActivity extends Activity {
             } catch (ResumableDownloader.VerificationException e) {
                 job.error = "下载的文件不完整或被改动过，已删除，请重新下载";
             } catch (IOException e) {
-                job.error = "下载失败：网络不稳定。请换个网络或开关一下 VPN，再点“继续”";
+                job.error = ModelInstaller.isNoSpace(e) ? "手机空间不够了：请清理手机后再点“继续”" : "下载失败：网络不稳定。请换个网络或开关一下 VPN，再点“继续”";
+            } catch (RuntimeException e) {
+                job.error = "安装失败：" + e.getClass().getSimpleName() + "。请再点一次，或跑“一键自检”发给开发者";
             } finally {
                 job.finished = true;
             }
@@ -439,7 +441,9 @@ public class OfflinePrepActivity extends Activity {
                 //noinspection ResultOfMethodCallIgnored
                 tmp.delete();
             } catch (IOException e) {
-                job.error = "导入失败：" + e.getMessage();
+                job.error = ModelInstaller.isNoSpace(e) ? "手机空间不够了：请清理手机后再导入" : "导入失败：" + e.getMessage();
+            } catch (RuntimeException e) {
+                job.error = "导入失败：" + e.getClass().getSimpleName();
             } finally {
                 job.finished = true;
             }

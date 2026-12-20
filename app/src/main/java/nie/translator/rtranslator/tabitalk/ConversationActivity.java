@@ -169,6 +169,7 @@ public class ConversationActivity extends Activity {
             @Override public void onInit() { ttsReady = true; }
             @Override public void onError(int reason) { ttsReady = false; }
         });
+        ((Global) getApplication()).ensureEngineStarted();
     }
 
     /** Builds a half: conversation log, quick buttons and a big mic button. */
@@ -230,6 +231,7 @@ public class ConversationActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         stopRequested = true;
+        ttsReady = false;
         worker.shutdownNow();
         if (tts != null) tts.shutdown();
     }
@@ -314,7 +316,12 @@ public class ConversationActivity extends Activity {
                 main.post(() -> status.setText("没听到说话。请靠近手机，再点一次按钮说。"));
                 return;
             }
-            worker.execute(() -> process(side, audio));
+            if (isFinishing() || isDestroyed()) return;
+            try {
+                worker.execute(() -> process(side, audio));
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // the screen was closed meanwhile
+            }
         }, "tabitalk-conv-mic").start();
     }
 

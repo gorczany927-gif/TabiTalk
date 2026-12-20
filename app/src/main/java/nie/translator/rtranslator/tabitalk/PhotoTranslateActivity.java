@@ -104,6 +104,7 @@ public class PhotoTranslateActivity extends Activity {
         overlay.setOnLabelTap(this::showLabel);
         root.addView(overlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+        ((Global) getApplication()).ensureEngineStarted();
 
         if (!OcrService.get(this).isInstalled()) {
             showMissingModel();
@@ -196,8 +197,10 @@ public class PhotoTranslateActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK) return;
-        if (requestCode == REQUEST_CAMERA && cameraFile != null) {
-            processUri(Uri.fromFile(cameraFile));
+        // rebuild the path: the activity may have been recreated while the camera app was open
+        File shot = new File(new File(getCacheDir(), "temporary_images"), "photo.jpg");
+        if (requestCode == REQUEST_CAMERA && shot.isFile()) {
+            processUri(Uri.fromFile(shot));
         } else if (requestCode == REQUEST_GALLERY && data != null && data.getData() != null) {
             processUri(data.getData());
         }

@@ -37,13 +37,24 @@ final class Asr {
 
     /** Waits up to maxWaitMs for the recogniser to finish loading. */
     static boolean waitReady(Global g, long maxWaitMs) throws InterruptedException {
+        g.ensureEngineStarted();
         long end = System.currentTimeMillis() + maxWaitMs;
-        while (!isReady(g) && System.currentTimeMillis() < end) Thread.sleep(300);
+        while (!isReady(g) && g.getSpeechRecognizerError() == null && System.currentTimeMillis() < end) Thread.sleep(300);
         return isReady(g);
     }
 
+    /** One recognition at a time, so each waiter gets its own result (listen mode and conversation share Whisper). */
+    private static final Object LOCK = new Object();
+
     @Nullable
     static String recognize(Global g, float[] audio16k, String languageCode) throws InterruptedException {
+        synchronized (LOCK) {
+            return recognizeLocked(g, audio16k, languageCode);
+        }
+    }
+
+    @Nullable
+    private static String recognizeLocked(Global g, float[] audio16k, String languageCode) throws InterruptedException {
         Recognizer recognizer = g.getSpeechRecognizer();
         if (recognizer == null) return null;
         final CountDownLatch done = new CountDownLatch(1);

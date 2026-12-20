@@ -38,7 +38,8 @@ final class AppTranslator implements TranslationBatch.Engine {
     @Nullable
     public String translate(String text, String from, String to) throws InterruptedException {
         Translator translator = global.getTranslator();
-        for (int i = 0; translator == null && i < 60; i++) {  // the app loads it at start; wait a little
+        global.ensureEngineStarted();
+        for (int i = 0; translator == null && i < 60 && global.getTranslatorError() == null; i++) {  // loading: wait a little
             Thread.sleep(500);
             translator = global.getTranslator();
         }

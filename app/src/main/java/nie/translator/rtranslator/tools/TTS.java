@@ -177,6 +177,8 @@ public class TTS {
     }
 
     public void shutdown() {
+        if (japaneseFallback) nie.translator.rtranslator.tabitalk.JapaneseVoice.get(appContext).stop();  // TabiTalk
+        japaneseFallback = false;
         if (isActive()) {
             tts.shutdown();
         }

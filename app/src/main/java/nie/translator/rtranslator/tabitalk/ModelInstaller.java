@@ -43,6 +43,16 @@ public final class ModelInstaller {
         deleteRecursively(tmp);
         if (!tmp.mkdirs()) throw new IOException("cannot create " + tmp);
         String tmpCanonical = tmp.getCanonicalPath() + File.separator;
+        try {
+            extract(archive, prefix, tmp, tmpCanonical);
+        } catch (IOException | RuntimeException e) {
+            deleteRecursively(tmp);   // e.g. storage full: don't leave half an install behind
+            throw e instanceof IOException ? (IOException) e : new IOException(e);
+        }
+        finishInstall(tmp, targetDir, requiredFiles);
+    }
+
+    private static void extract(File archive, String prefix, File tmp, String tmpCanonical) throws IOException {
         try (InputStream fin = new BufferedInputStream(new FileInputStream(archive), 256 * 1024);
              BZip2CompressorInputStream bz = new BZip2CompressorInputStream(fin);
              TarArchiveInputStream tar = new TarArchiveInputStream(bz)) {
@@ -67,6 +77,9 @@ public final class ModelInstaller {
                 }
             }
         }
+    }
+
+    private static void finishInstall(File tmp, File targetDir, String[] requiredFiles) throws IOException {
         for (String required : requiredFiles) {
             File f = new File(tmp, required);
             if (!f.isFile() || f.length() == 0) {
@@ -76,6 +89,15 @@ public final class ModelInstaller {
         }
         deleteRecursively(targetDir);
         if (!tmp.renameTo(targetDir)) throw new IOException("cannot move " + tmp + " to " + targetDir);
+    }
+
+    /** True when the error means the phone's storage is full. */
+    public static boolean isNoSpace(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String m = t.getMessage();
+            if (m != null && (m.contains("ENOSPC") || m.toLowerCase(java.util.Locale.ROOT).contains("no space"))) return true;
+        }
+        return false;
     }
 
     public static void deleteRecursively(File f) {

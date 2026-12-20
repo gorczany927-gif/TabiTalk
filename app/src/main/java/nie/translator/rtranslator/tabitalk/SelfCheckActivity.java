@@ -81,7 +81,7 @@ public class SelfCheckActivity extends Activity {
     private Button startButton;
     private Button copyButton;
     private volatile SelfCheckReport report;
-    private volatile boolean running = false;
+    private static volatile boolean running = false;  // static: a rotation must not start a second run
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

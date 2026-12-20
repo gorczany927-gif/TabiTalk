@@ -121,7 +121,9 @@ public final class JapaneseVoice {
             Map<String, String> extra = new HashMap<>();
             extra.put("lang", "ja");
             GenerationConfig gc = new GenerationConfig(0.2f, speed, speakerId, null, 0, null, 5, extra);
-            return load().generateWithConfig(text, gc);
+            synchronized (this) {  // never generate while releaseIfIdle() frees the model
+                return load().generateWithConfig(text, gc);
+            }
         } catch (Throwable t) {
             Log.e(TAG, "synthesize failed", t);
             return null;

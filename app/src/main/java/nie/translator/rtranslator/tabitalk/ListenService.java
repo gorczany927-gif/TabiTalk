@@ -112,6 +112,7 @@ public class ListenService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startAsForeground();
+        ((Global) getApplication()).ensureEngineStarted();
         if (audioThread == null) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 setStatus("没有麦克风权限，收听用不了。");
@@ -206,13 +207,25 @@ public class ListenService extends Service {
         VadSegmenter seg = new VadSegmenter(SAMPLE_RATE, FRAME);
         short[] frame = new short[FRAME];
         rec.startRecording();
+        if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+            setStatus("麦克风被占用：请关掉其他在录音的应用（包括“对话”），再点开始。");
+            rec.release();
+            main.post(this::stopSelf);
+            return;
+        }
         setStatus(isRecognizerReady() ? "正在听…" : "语音识别模型还在加载，稍等…");
         try {
+            outer:
             while (!stop) {
                 int n = 0;
                 while (n < FRAME && !stop) {
                     int r = rec.read(frame, n, FRAME - n);
-                    if (r <= 0) break;
+                    if (r < 0) {
+                        setStatus("录音中断了，请再点“开始收听”。");
+                        main.post(this::stopSelf);
+                        break outer;
+                    }
+                    if (r == 0) break;
                     n += r;
                 }
                 if (n < FRAME) continue;
@@ -248,14 +261,12 @@ public class ListenService extends Service {
         worker.execute(() -> {
             try {
                 Global g = (Global) getApplication();
-                for (int i = 0; !isRecognizerReady() && i < 60 && !stop; i++) Thread.sleep(500);
-                Recognizer recognizer = g.getSpeechRecognizer();
-                if (recognizer == null || !g.isSpeechRecognizerInitialized()) {
+                if (!Asr.waitReady(g, 30000)) {
                     setStatus("语音识别模型没加载好：请回首页，等一会儿再试。");
                     return;
                 }
                 setStatus("正在识别…");
-                String ja = recognize(recognizer, audio, new CustomLocale(g, "jpn"));
+                String ja = Asr.recognize(g, audio, "jpn");
                 if (ja == null || ja.trim().isEmpty() || isNoise(ja)) {
                     setStatus("正在听…");
                     return;
@@ -287,25 +298,6 @@ public class ListenService extends Service {
         String[] junk = {"ご視聴ありがとうございました", "ありがとうございました", "チャンネル登録", "字幕"};
         for (String j : junk) if (t.equals(j)) return true;
         return false;
-    }
-
-    private String recognize(Recognizer recognizer, float[] audio, CustomLocale lang) throws InterruptedException {
-        final CountDownLatch done = new CountDownLatch(1);
-        final AtomicReference<String> heard = new AtomicReference<>(null);
-        RecognizerListener l = new RecognizerListener() {
-            @Override public void onSpeechRecognizedResult(String text, CustomLocale language, double confidenceScore, boolean isFinal) {
-                if (isFinal) { heard.set(text); done.countDown(); }
-            }
-            @Override public void onError(int[] reasons, long value) { done.countDown(); }
-        };
-        recognizer.addCallback(l);
-        try {
-            recognizer.recognize(audio, 1, lang);
-            done.await(60, TimeUnit.SECONDS);
-        } finally {
-            recognizer.removeCallback(l);
-        }
-        return heard.get();
     }
 
     private void speakChinese(String text) {
