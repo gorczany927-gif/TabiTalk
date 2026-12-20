@@ -63,4 +63,25 @@ public class TravelGlossaryTest {
         assertEquals("凉拌豆腐", terms.get(0)[1]);
         assertEquals("毛豆", terms.get(1)[1]);
     }
+
+    @Test
+    public void kanjiNumbersBeforeCountersBecomeDigits() {
+        assertEquals("ラストオーダーは閉店の30分前です", TravelGlossary.kanjiNumbersToDigits("ラストオーダーは閉店の三十分前です"));
+        assertEquals("混雑時は2時間制", TravelGlossary.kanjiNumbersToDigits("混雑時は二時間制"));
+        assertEquals("お手洗いは2階", TravelGlossary.kanjiNumbersToDigits("お手洗いは二階"));
+        assertEquals("1500円", TravelGlossary.kanjiNumbersToDigits("千五百円"));
+        assertEquals("10分前", TravelGlossary.kanjiNumbersToDigits("十分前"));
+        assertEquals("15時から午前1時まで", TravelGlossary.kanjiNumbersToDigits("午後三時から午前一時まで"));
+        assertEquals("お一人様一点限り、3日間", TravelGlossary.kanjiNumbersToDigits("お一人様一点限り、三日間",
+                java.util.Collections.singletonList("お一人様一点限り")));
+    }
+
+    @Test
+    public void wordsThatLookLikeNumbersStay() {
+        assertEquals("十分です", TravelGlossary.kanjiNumbersToDigits("十分です"));          // enough
+        assertEquals("一時休業", TravelGlossary.kanjiNumbersToDigits("一時休業"));          // temporarily closed
+        assertEquals("一緒にどうぞ", TravelGlossary.kanjiNumbersToDigits("一緒にどうぞ"));
+        assertEquals("一番人気", TravelGlossary.kanjiNumbersToDigits("一番人気"));
+        assertEquals("駅は三番線", TravelGlossary.kanjiNumbersToDigits("駅は三番線"));
+    }
 }

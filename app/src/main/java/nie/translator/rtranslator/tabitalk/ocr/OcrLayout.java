@@ -43,6 +43,7 @@ public final class OcrLayout {
             StringBuilder sb = new StringBuilder();
             for (OcrEngine.Line l : lines) {
                 if (sb.length() > 0 && needsSpace(sb.charAt(sb.length() - 1), l.text.isEmpty() ? ' ' : l.text.charAt(0))) sb.append(' ');
+                else if (sb.length() > 0 && endsClause(sb)) sb.append('、');
                 sb.append(l.text);
             }
             return sb.toString();
@@ -171,6 +172,16 @@ public final class OcrLayout {
         boolean leftAligned = Math.abs(b.box.minX() - a.box.minX()) < 1.0 * h;
         boolean centred = Math.abs(b.box.centerX() - a.box.centerX()) < 1.0 * h;   // signs are often centred
         return leftAligned || (cue && centred);
+    }
+
+    /**
+     * A line that ends a clause (「お買い求めの上」「ご利用の際」) was printed with the line break as its
+     * comma. Joined without one, 「…の上」+「席で…」 reads as 上席 (seat of honour) and is mistranslated.
+     */
+    static boolean endsClause(CharSequence soFar) {
+        String t = soFar.toString();
+        for (String e : new String[]{"の上", "のうえ", "の後", "のあと", "の際", "ため", "ので"}) if (t.endsWith(e)) return true;
+        return false;
     }
 
     private static final Pattern HAS_DIGIT_OR_PRICE = Pattern.compile("[0-9０-９¥￥$円]");

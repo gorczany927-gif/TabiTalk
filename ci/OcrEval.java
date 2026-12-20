@@ -114,8 +114,8 @@ public class OcrEval {
                         if (c > bestCov) { bestCov = c; best = k; }
                     }
                     // strict: code points, only whitespace removed; the block that covers it best
-                    String wantRaw = t[1].replaceAll("\\s", "");
-                    String gotRaw = best >= 0 ? blocks.get(best).text().replaceAll("\\s", "") : "";
+                    String wantRaw = t[1].replaceAll("[\\s、]", "");
+                    String gotRaw = best >= 0 ? blocks.get(best).text().replaceAll("[\\s、]", "") : "";
                     strictLen += wantRaw.codePointCount(0, wantRaw.length());
                     strictEdits += editDistance(wantRaw, gotRaw);
                     if (wantRaw.equals(gotRaw)) strictExact++;

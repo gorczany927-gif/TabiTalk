@@ -183,6 +183,69 @@ public final class TravelGlossary {
         return result;
     }
 
+    private static final java.util.regex.Pattern KANJI_COUNT = java.util.regex.Pattern.compile(
+            // a kanji number right before a counter: 三十分, 二時間, 五百円, 二階, 三名…
+            // Not 一時 (いちじ, "for a while"), not 十分 alone (じゅうぶん, "enough") unless 前/後/以内… follows.
+            "([一二三四五六七八九十百千]+)(?=(分前|分後|分以内|分ほど|分程度|分間|分|時間|時半|時|円|人|名|個|階|日間|日|回|枚|本|杯|歳|泊|件|年|か月|ヶ月|ケ月|週間))");
+
+    /**
+     * HY-MT reads kanji numbers badly (「閉店の三十分前」 came out as 打烊前三分钟), so numbers written in
+     * kanji before a counter are given to it as digits. Words that only look like numbers stay.
+     */
+    public static String kanjiNumbersToDigits(String text) {
+        return kanjiNumbersToDigits(text, java.util.Collections.emptyList());
+    }
+
+    private static final java.util.regex.Pattern PM_HOUR = java.util.regex.Pattern.compile("午後([0-9]{1,2})時");
+
+    public static String kanjiNumbersToDigits(String text, java.util.List<String> keepWhole) {
+        boolean[] keep = new boolean[text.length()];
+        for (String k : keepWhole) {
+            if (k.isEmpty()) continue;
+            for (int i = text.indexOf(k); i >= 0; i = text.indexOf(k, i + 1)) for (int j = i; j < i + k.length(); j++) keep[j] = true;
+        }
+        java.util.regex.Matcher m = KANJI_COUNT.matcher(text);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String num = m.group(1), counter = m.group(2);
+            String replacement = num;
+            boolean bareJuubun = num.equals("十") && counter.equals("分");
+            boolean clock = m.start() >= 2 && (text.startsWith("午前", m.start() - 2) || text.startsWith("午後", m.start() - 2));
+            boolean ichiji = num.equals("一") && counter.equals("時") && !clock;
+            boolean kept = false;
+            for (int j = m.start(); j < m.end(1); j++) kept |= keep[j];
+            boolean prevIsKanjiNumber = m.start() > 0 && "一二三四五六七八九十百千万".indexOf(text.charAt(m.start() - 1)) >= 0;
+            if (!bareJuubun && !ichiji && !prevIsKanjiNumber && !kept) {
+                long v = parseKanji(num);
+                if (v > 0) replacement = Long.toString(v);
+            }
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        // 「午後3時」 came out as 上午3点; the 24-hour clock is not misread
+        java.util.regex.Matcher pm = PM_HOUR.matcher(sb.toString());
+        StringBuffer out = new StringBuffer();
+        while (pm.find()) {
+            int h = Integer.parseInt(pm.group(1));
+            pm.appendReplacement(out, h >= 1 && h <= 11 ? (h + 12) + "時" : pm.group(0));
+        }
+        pm.appendTail(out);
+        return out.toString();
+    }
+
+    private static long parseKanji(String s) {
+        long total = 0, cur = 0;
+        for (char ch : s.toCharArray()) {
+            int d = "〇一二三四五六七八九".indexOf(ch);
+            if (d >= 0) { cur = cur * 10 + d; continue; }
+            int unit = ch == '十' ? 10 : ch == '百' ? 100 : ch == '千' ? 1000 : 0;
+            if (unit == 0) return -1;
+            total += (cur == 0 ? 1 : cur) * unit;
+            cur = 0;
+        }
+        return total + cur;
+    }
+
     /**
      * Builds the user part of the HY-MT prompt (without the special tokens).
      * When Chinese is one of the two languages the Chinese template of the model card is used
@@ -196,6 +259,12 @@ public final class TravelGlossary {
         // "中文" alone makes HY-MT sometimes answer in both scripts ("營業時間 /营业时间")
         if (isSimplifiedChinese(tgtLanguage)) tgtLangZhName = "简体中文";
         List<String[]> terms = termsFor(text, srcLanguage, tgtLanguage);
+        if (isJapanese(srcLanguage)) {
+            // numbers inside a dictionary term (「お一人様一点限り」) keep their kanji, so the term still matches
+            java.util.List<String> keep = new java.util.ArrayList<>();
+            for (String[] t : terms) keep.add(t[0]);
+            text = kanjiNumbersToDigits(text, keep);
+        }
         if (terms.isEmpty()) {
             return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;
         }

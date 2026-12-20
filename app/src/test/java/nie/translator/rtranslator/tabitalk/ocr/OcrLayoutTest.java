@@ -175,7 +175,7 @@ public class OcrLayoutTest {
                 h("食券を", 55, 236, 161, 279),
                 h("お買い求めの上", 57, 280, 294, 319),
                 h("席でお待ちください", 57, 323, 356, 362)));
-        assertEquals(java.util.Collections.singletonList("食券をお買い求めの上席でお待ちください"), texts(a));
+        assertEquals(java.util.Collections.singletonList("食券をお買い求めの上、席でお待ちください"), texts(a));
         List<OcrLayout.Block> b = OcrLayout.group(java.util.Arrays.asList(
                 h("ラストオーダーは", 59, 237, 320, 278),
                 h("閉店の", 58, 281, 162, 320),
