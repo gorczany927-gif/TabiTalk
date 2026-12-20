@@ -110,12 +110,14 @@ public final class ModelCatalog {
                             "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
                             GITHUB_MIRROR + "PP-OCRv5_mobile_det.onnx",
                             "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx",
-                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx"),
+                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx",
+                            "https://www.modelscope.cn/models/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/master/inference.onnx"),
                     new Part("PP-OCRv5_mobile_rec.onnx", 16_534_782L,
                             "da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092",
                             GITHUB_MIRROR + "PP-OCRv5_mobile_rec.onnx",
                             "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx",
-                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx"),
+                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx",
+                            "https://www.modelscope.cn/models/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/master/inference.onnx"),
             },
             null,
             new String[]{"PP-OCRv5_mobile_det.onnx", "PP-OCRv5_mobile_rec.onnx"});
@@ -129,6 +131,39 @@ public final class ModelCatalog {
     }
 
     private ModelCatalog() {}
+
+    // ---------- download sources ----------
+
+    /** Sources the user can pick in 离线准备; "自动" tries them all in the catalogue's order. */
+    public static final String[] SOURCES = {"自动", "GitHub", "Hugging Face", "hf-mirror.com", "ModelScope"};
+    private static final String PREF = "tabitalk";
+    private static final String PREF_SOURCE = "downloadSource";
+
+    public static String sourceOf(String url) {
+        String u = url.toLowerCase(java.util.Locale.ROOT);
+        if (u.startsWith("https://github.com/")) return "GitHub";
+        if (u.startsWith("https://huggingface.co/")) return "Hugging Face";
+        if (u.startsWith("https://hf-mirror.com/")) return "hf-mirror.com";
+        if (u.contains("modelscope.cn/")) return "ModelScope";
+        return "其他";
+    }
+
+    /** The preferred source first, then the others as fallbacks (a file only one source has still downloads). */
+    public static String[] orderBySource(String[] urls, String preferred) {
+        if (preferred == null || "自动".equals(preferred)) return urls.clone();
+        java.util.List<String> first = new java.util.ArrayList<>(), rest = new java.util.ArrayList<>();
+        for (String u : urls) (sourceOf(u).equals(preferred) ? first : rest).add(u);
+        first.addAll(rest);
+        return first.toArray(new String[0]);
+    }
+
+    public static String preferredSource(Context c) {
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(PREF_SOURCE, "自动");
+    }
+
+    public static void setPreferredSource(Context c, String source) {
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(PREF_SOURCE, source).apply();
+    }
 
     public static File rootDir(Context context) {
         return new File(context.getFilesDir(), "tabitalk");

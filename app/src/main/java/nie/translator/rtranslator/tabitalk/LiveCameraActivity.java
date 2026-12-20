@@ -188,6 +188,11 @@ public class LiveCameraActivity extends ComponentActivity {
         super.onDestroy();
         generation++;
         analysisExecutor.shutdown();
+        // free the OCR model once the last frame is done (it reloads in under a second when needed)
+        new Thread(() -> {
+            try { analysisExecutor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            OcrService.get(getApplicationContext()).release();
+        }, "tabitalk-live-release").start();
     }
 
     private void onThermal(int s) {
@@ -254,7 +259,7 @@ public class LiveCameraActivity extends ComponentActivity {
 
     private void readAndTranslate(RgbImage frame, int myGen) throws Exception {
         main.post(() -> status.setText("正在识别文字…"));
-        List<OcrEngine.Line> lines = OcrService.get(this).engine().run(frame, null);
+        List<OcrEngine.Line> lines = OcrService.get(this).recognize(frame, null);
         List<OcrLayout.Block> blocks = OcrLayout.group(lines);
         if (myGen != generation) return;
         final List<PhotoOverlayView.Label> labels = new ArrayList<>();

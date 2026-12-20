@@ -71,9 +71,13 @@ public final class OcrService {
         }
     }
 
-    /** Blocking OCR of a bitmap. */
-    public List<OcrEngine.Line> recognize(Bitmap bitmap, OcrEngine.Timing timing) throws Exception {
+    /** Blocking OCR of a bitmap. Synchronized with {@link #release()}, so memory is never freed mid-run. */
+    public synchronized List<OcrEngine.Line> recognize(Bitmap bitmap, OcrEngine.Timing timing) throws Exception {
         return engine().run(toRgb(bitmap), timing);
+    }
+
+    public synchronized List<OcrEngine.Line> recognize(RgbImage image, OcrEngine.Timing timing) throws Exception {
+        return engine().run(image, timing);
     }
 
     public static RgbImage toRgb(Bitmap bitmap) {

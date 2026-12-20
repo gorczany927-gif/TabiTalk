@@ -258,6 +258,18 @@ public final class JapaneseVoice {
         }
     }
 
+    /** Frees the model's memory when nothing is being spoken (it reloads on the next sentence). */
+    public void releaseIfIdle() {
+        worker.execute(() -> {
+            synchronized (JapaneseVoice.this) {
+                if (tts != null && track == null) {
+                    tts.release();
+                    tts = null;
+                }
+            }
+        });
+    }
+
     /** Stops the current sentence and drops queued ones. */
     public void stop() {
         generation.incrementAndGet();

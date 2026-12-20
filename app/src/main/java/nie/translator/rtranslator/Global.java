@@ -136,11 +136,24 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private boolean useTranslationDictionaries;
     private boolean useMozillaForVoiceTranslation;
     private boolean whisperReducedRam;
+    /** TabiTalk: free memory when the app started (MB), and whether low-RAM mode was switched on for that reason. */
+    public int startupAvailableRamMb;
+    public boolean autoReducedRam;
     private int translationMode;
     private VadSilero vad;
     private boolean unhandledAppCrashOnLastRun = false;
 
     @Override
+    /** TabiTalk: under memory pressure, free the small extra models (OCR, offline Japanese voice); they reload on demand. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            nie.translator.rtranslator.tabitalk.OcrService.get(this).release();
+            nie.translator.rtranslator.tabitalk.JapaneseVoice.get(this).releaseIfIdle();
+        }
+    }
+
     public void onCreate() {
         super.onCreate();
         mainHandler = new Handler(Looper.getMainLooper());
@@ -156,6 +169,12 @@ public class Global extends Application implements DefaultLifecycleObserver {
         useTranslationDictionaries = sharedPreferences.getBoolean("useTranslationDictionaries", false);
         useMozillaForVoiceTranslation = sharedPreferences.getBoolean("useMozillaForVoiceTranslation", false);
         whisperReducedRam = sharedPreferences.getBoolean("whisperReducedRam", getTotalRamSize() <= 7000);
+        // TabiTalk: unless the user chose in settings, also use Whisper's low-RAM mode when little memory is free
+        startupAvailableRamMb = getAvailableRamSize();
+        if (!sharedPreferences.contains("whisperReducedRam") && startupAvailableRamMb < 2500) {
+            whisperReducedRam = true;
+            autoReducedRam = true;
+        }
         translationMode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
 
         long time = System.currentTimeMillis();

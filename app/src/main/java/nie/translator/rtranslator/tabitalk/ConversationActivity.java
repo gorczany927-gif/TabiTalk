@@ -97,7 +97,21 @@ public class ConversationActivity extends Activity {
             if (big) t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setPadding(0, ui.dp(big ? 4 : 10), 0, ui.dp(2));
             t.setTextIsSelectable(true);
-            log.addView(t);
+            if (big) {
+                // translation: with a speaker button to read it again
+                LinearLayout row = new LinearLayout(ConversationActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                Button speaker = ui.smallButton("🔊");
+                speaker.setContentDescription("jpn".equals(lang) ? "もう一度読む" : "再读一遍");
+                final String spoken = text.startsWith("对方说：") ? text.substring(4) : text;
+                speaker.setOnClickListener(v -> say(spoken, lang));
+                row.addView(speaker);
+                log.addView(row);
+            } else {
+                log.addView(t);
+            }
             while (log.getChildCount() > 30) log.removeViewAt(0);
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         }

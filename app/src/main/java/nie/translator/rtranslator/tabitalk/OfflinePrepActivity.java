@@ -99,6 +99,20 @@ public class OfflinePrepActivity extends Activity {
         list = ui.column();
         root.addView(list);
 
+        final Button source = ui.mediumButton("下载来源：" + ModelCatalog.preferredSource(this), null);
+        source.setOnClickListener(v -> {
+            String cur = ModelCatalog.preferredSource(this);
+            int i = java.util.Arrays.asList(ModelCatalog.SOURCES).indexOf(cur);
+            String next = ModelCatalog.SOURCES[(i + 1) % ModelCatalog.SOURCES.length];
+            ModelCatalog.setPreferredSource(this, next);
+            source.setText("下载来源：" + next);
+        });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sp.topMargin = ui.dp(16);
+        root.addView(source, sp);
+        TextView sourceHint = ui.text("点上面的按钮切换。下得慢或下不动就换一个；选中的来源下不了时会自动试其他来源。语音识别和 HY-MT 翻译模型只有 GitHub 一个来源。", 18, false);
+        root.addView(sourceHint);
+
         Button all = ui.mediumButton("全部下载", v -> downloadAll());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = ui.dp(16);
@@ -281,7 +295,7 @@ public class OfflinePrepActivity extends Activity {
                     File target = downloadFile(app, model, part);
                     if (!target.isFile() || target.length() != part.sizeBytes) {
                         job.status = "正在下载…";
-                        new ResumableDownloader().download(part.urls, target, part.sizeBytes, part.sha256, new ResumableDownloader.Listener() {
+                        new ResumableDownloader().download(ModelCatalog.orderBySource(part.urls, ModelCatalog.preferredSource(app)), target, part.sizeBytes, part.sha256, new ResumableDownloader.Listener() {
                             @Override public void onProgress(long downloadedBytes, long totalBytes) {
                                 job.done = base + downloadedBytes;
                                 job.status = "正在下载…";
