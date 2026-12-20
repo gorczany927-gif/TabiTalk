@@ -33,6 +33,7 @@ public final class VadSegmenter {
     public int endSilenceMs = 600;
     public int maxSegmentMs = 7000;
     public int minSpeechMs = 250;
+    public int cutSearchMs = 2000;
 
     private final ArrayDeque<short[]> preRoll = new ArrayDeque<>();
     private final java.util.ArrayList<short[]> current = new java.util.ArrayList<>();
@@ -79,9 +80,34 @@ public final class VadSegmenter {
             return finish(false);
         }
         if (current.size() >= frames(maxSegmentMs)) {
-            return finish(true);
+            return cutAtQuietestPoint();
         }
         return null;
+    }
+
+    /**
+     * The speaker is still talking but the piece is long: cut at the quietest moment of the last
+     * {@link #cutSearchMs} (usually a breath between phrases) instead of in the middle of a word, and carry
+     * the rest over into the next piece.
+     */
+    private float[] cutAtQuietestPoint() {
+        int n = current.size();
+        int from = Math.max(n / 2, n - frames(cutSearchMs));   // never carry over more than half
+        int best = n - 1;
+        double bestRms = Double.MAX_VALUE;
+        for (int i = from; i < n - 1; i++) {
+            double r = LoudnessGate.rms(current.get(i));
+            if (r <= bestRms) { bestRms = r; best = i; }   // the latest of equally quiet frames
+        }
+        java.util.List<short[]> head = new java.util.ArrayList<>(current.subList(0, best + 1));
+        java.util.List<short[]> tail = new java.util.ArrayList<>(current.subList(best + 1, n));
+        float[] out = toFloat(head);
+        current.clear();
+        current.addAll(tail);
+        speechFrames = Math.max(1, tail.size());
+        silenceFrames = 0;
+        inSpeech = true;
+        return out;
     }
 
     /** Ends the current piece now (e.g. when listening stops). */

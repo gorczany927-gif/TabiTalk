@@ -185,15 +185,24 @@ public class ListenService extends Service {
 
     // ---------- microphone → VAD → pieces ----------
 
+    /** Frames recorded but not yet looked at; the microphone never waits for recognition. */
+    private final java.util.concurrent.LinkedBlockingDeque<short[]> frames = new java.util.concurrent.LinkedBlockingDeque<>();
+    private static final int MAX_QUEUED_FRAMES = 60 * SAMPLE_RATE / FRAME;   // 60 s
+
+    /**
+     * Two threads: this one only reads the microphone (high priority, 4 s buffer) and queues the frames;
+     * {@link #processLoop} runs the voice detector and cuts sentences. Before, both were one thread, so while
+     * the phone was busy recognising the previous sentence the microphone buffer (0.25 s) overflowed and the
+     * next sentence was lost.
+     */
     private void audioLoop() {
         sessionStart = System.currentTimeMillis();
-        Global global = (Global) getApplication();
-        VadSilero vad = global.getVad();
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
         int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord rec;
         try {
             rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, FRAME * 2 * 8));
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SAMPLE_RATE * 2 * 4));
         } catch (SecurityException e) {
             setStatus("没有麦克风权限，收听用不了。");
             main.post(this::stopSelf);
@@ -204,9 +213,6 @@ public class ListenService extends Service {
             main.post(this::stopSelf);
             return;
         }
-        VadSegmenter seg = new VadSegmenter(SAMPLE_RATE, FRAME);
-        LoudnessGate gate = new LoudnessGate(Math.max(8, 4 * SAMPLE_RATE / FRAME));   // 4 s of background
-        short[] frame = new short[FRAME];
         rec.startRecording();
         if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
             setStatus("麦克风被占用：请关掉其他在录音的应用（包括“对话”），再点开始。");
@@ -214,10 +220,13 @@ public class ListenService extends Service {
             main.post(this::stopSelf);
             return;
         }
+        Thread processor = new Thread(this::processLoop, "tabitalk-listen-vad");
+        processor.start();
         setStatus(isRecognizerReady() ? "正在听…" : "语音识别模型还在加载，稍等…");
         try {
             outer:
             while (!stop) {
+                short[] frame = new short[FRAME];
                 int n = 0;
                 while (n < FRAME && !stop) {
                     int r = rec.read(frame, n, FRAME - n);
@@ -230,23 +239,42 @@ public class ListenService extends Service {
                     n += r;
                 }
                 if (n < FRAME) continue;
-                double sum = 0;
-                for (short s : frame) sum += (double) s * s;
-                float rms = (float) Math.sqrt(sum / FRAME) / 32768f;
-                state.level = Math.min(1f, rms * 6f);
-                boolean speech = gate.accept(frame, vad != null && vad.isSpeech(frame));
-                state.hearingSpeech = seg.isInSpeech();
-                float[] piece = seg.offer(frame, speech);
-                if (piece != null) submit(piece);
+                frames.offerLast(frame);
+                while (frames.size() > MAX_QUEUED_FRAMES) frames.pollFirst();   // phone far too busy: drop the oldest
             }
-            float[] last = seg.flush();
-            if (last != null) submit(last);
         } catch (Throwable t) {
             Log.e(TAG, "audio", t);
             setStatus("录音出错了：" + t.getClass().getSimpleName());
         } finally {
             try { rec.stop(); } catch (Throwable ignored) { }
             rec.release();
+            frames.offerLast(new short[0]);   // tells processLoop to finish
+            try { processor.join(3000); } catch (InterruptedException ignored) { }
+        }
+    }
+
+    /** Voice detection, volume control and sentence cutting on the queued frames. */
+    private void processLoop() {
+        Global global = (Global) getApplication();
+        VadSilero vad = global.getVad();
+        ListenPipeline pipe = new ListenPipeline(SAMPLE_RATE, FRAME);
+        ListenPipeline.Vad detector = f -> vad != null && vad.isSpeech(f);
+        try {
+            while (true) {
+                short[] frame = frames.pollFirst(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (frame == null) { if (stop) break; else continue; }
+                if (frame.length == 0) break;
+                float[] piece = pipe.offer(frame, detector);
+                state.level = pipe.level();
+                state.hearingSpeech = pipe.inSpeech();
+                if (piece != null) submit(piece);
+            }
+            float[] last = pipe.flush();
+            if (last != null) submit(last);
+        } catch (InterruptedException ignored) {
+        } catch (Throwable t) {
+            Log.e(TAG, "vad", t);
+            setStatus("录音出错了：" + t.getClass().getSimpleName());
         }
     }
 

@@ -65,4 +65,16 @@ public class VadSegmenterTest {
         assertNotNull(s.flush());
         assertNull(s.flush());
     }
+
+    @Test
+    public void longSpeechIsCutAtTheQuietestMoment() {
+        VadSegmenter s = new VadSegmenter(16000, FRAME);
+        s.maxSegmentMs = 2000;   // 63 frames
+        java.util.List<float[]> out = new java.util.ArrayList<>();
+        out.addAll(feed(s, 50, true, (short) 4000));
+        out.addAll(feed(s, 1, true, (short) 300));     // a breath, still "speech" for the detector
+        out.addAll(feed(s, 20, true, (short) 4000));
+        assertEquals(1, out.size());
+        assertEquals(51 * FRAME, out.get(0).length);    // cut right after the breath, not mid-word
+    }
 }
