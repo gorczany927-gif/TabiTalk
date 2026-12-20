@@ -182,7 +182,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          VERSION="0.1.${GITHUB_RUN_NUMBER}"
+          # same formula as tabiVersionName in app/build.gradle
+          if [ "${GITHUB_RUN_NUMBER}" -ge 22 ]; then VERSION="1.0.$((GITHUB_RUN_NUMBER - 22))"; else VERSION="0.1.${GITHUB_RUN_NUMBER}"; fi
           OUT="TabiTalk-v${VERSION}.apk"
           cp "$APK" "$OUT"
           # Release notes: the newest entry of CHANGELOG.md (up to the second "## " heading)
