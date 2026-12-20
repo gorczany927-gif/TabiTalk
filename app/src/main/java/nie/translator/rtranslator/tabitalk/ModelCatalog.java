@@ -179,7 +179,27 @@ public final class ModelCatalog {
             null,
             new String[]{"model.int8.onnx", "tokens.txt"});
 
-    public static final Model[] ALL = {OCR, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
+    /**
+     * PaddleOCR PP-OCRv6 small recognition, official ONNX export (Apache-2.0). Re-reads lines the PP-OCRv5
+     * recogniser is unsure about: on 27 blurred/small test photos 104 -> 113 lines read, no loss on the
+     * sharp test set (v6 alone drops dakuten more often, so it is only a second opinion).
+     */
+    public static final Model OCR_PLUS = new Model(
+            "ocr-ppocrv6-small-rec",
+            "拍照识字增强（模糊照片）",
+            "照片模糊、字很小时多认出一些字。",
+            new Part[]{
+                    new Part("PP-OCRv6_small_rec.onnx", 21_159_378L,
+                            "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+                            GITHUB_MIRROR + "PP-OCRv6_small_rec.onnx",
+                            "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/main/inference.onnx",
+                            "https://hf-mirror.com/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/main/inference.onnx",
+                            "https://www.modelscope.cn/models/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/master/inference.onnx"),
+            },
+            null,
+            new String[]{"PP-OCRv6_small_rec.onnx"});
+
+    public static final Model[] ALL = {OCR, OCR_PLUS, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
 
     /** Finds the part that a file of this size could be (for “import from phone storage”). */
     public static Model modelForSize(long size) {

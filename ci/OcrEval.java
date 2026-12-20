@@ -63,6 +63,11 @@ public class OcrEval {
             if (System.getProperty("det.thresh") != null) e.post.thresh = Float.parseFloat(System.getProperty("det.thresh"));
             if (System.getProperty("det.box") != null) e.post.boxThresh = Float.parseFloat(System.getProperty("det.box"));
             if (System.getProperty("det.unclip") != null) e.post.unclipRatio = Float.parseFloat(System.getProperty("det.unclip"));
+            if (System.getProperty("rec2") != null) {
+                e.setSecondRecognizer(System.getProperty("rec2"), new FileInputStream(System.getProperty("rec2.dict")), 4);
+                if (System.getProperty("rec2.below") != null) e.secondOpinionBelow = Float.parseFloat(System.getProperty("rec2.below"));
+                if (System.getProperty("rec2.margin") != null) e.secondOpinionMargin = Float.parseFloat(System.getProperty("rec2.margin"));
+            }
             for (Path img : images) {
                 String base = img.getFileName().toString().replaceAll("\\.(jpg|png)$", "");
                 List<String[]> truth = new ArrayList<>();

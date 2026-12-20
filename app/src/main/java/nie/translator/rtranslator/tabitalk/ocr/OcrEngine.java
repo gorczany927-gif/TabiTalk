@@ -43,6 +43,10 @@ public final class OcrEngine implements Closeable {
     public int maxSideLen = 1280;          // detection input limit (longest side)
     public float minConfidence = 0.5f;     // drop lines the recogniser is unsure about
     public final DbPostProcess post = new DbPostProcess();
+    public float secondOpinionBelow = 0.85f;  // lines below this confidence get a second recogniser's reading
+    public float secondOpinionMargin = 0.0f;  // the second reading wins only if this much more confident
+    private OrtSession rec2;
+    private CtcDecoder decoder2;
     static final int REC_H = 48, REC_MIN_W = 320, REC_MAX_W = 3200, REC_BATCH = 6;
 
     private final OrtEnvironment env;
@@ -166,28 +170,22 @@ public final class OcrEngine implements Closeable {
     public List<Line> recognize(RgbImage img, List<Quad> boxes) throws OrtException {
         int n = boxes.size();
         RgbImage[] crops = new RgbImage[n];
-        Integer[] order = new Integer[n];
-        for (int i = 0; i < n; i++) { crops[i] = crop(img, boxes.get(i)); order[i] = i; }
-        java.util.Arrays.sort(order, (a, b) -> Double.compare(ratio(crops[a]), ratio(crops[b])));
+        Integer[] all = new Integer[n];
+        for (int i = 0; i < n; i++) { crops[i] = crop(img, boxes.get(i)); all[i] = i; }
         CtcDecoder.Result[] results = new CtcDecoder.Result[n];
-        for (int start = 0; start < n; start += REC_BATCH) {
-            int end = Math.min(n, start + REC_BATCH);
-            double maxRatio = 0;
-            for (int k = start; k < end; k++) maxRatio = Math.max(maxRatio, ratio(crops[order[k]]));
-            int recW = (int) Math.min(REC_MAX_W, Math.max(REC_MIN_W, Math.ceil(REC_H * maxRatio)));
-            int bs = end - start;
-            float[] input = new float[bs * 3 * REC_H * recW];
-            for (int k = start; k < end; k++) fillRecInput(crops[order[k]], input, (k - start) * 3 * REC_H * recW, recW);
-            try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{bs, 3, REC_H, recW});
-                 OrtSession.Result res = rec.run(Collections.singletonMap(rec.getInputNames().iterator().next(), t))) {
-                OnnxTensor out = (OnnxTensor) res.get(0);
-                long[] shape = out.getInfo().getShape();
-                int steps = (int) shape[1], classes = (int) shape[2];
-                FloatBuffer fb = out.getFloatBuffer();
-                float[] logits = new float[fb.remaining()];
-                fb.get(logits);
-                for (int k = start; k < end; k++) {
-                    results[order[k]] = decoder.decode(logits, (k - start) * steps * classes, steps, classes);
+        recognizeCrops(rec, decoder, crops, all, results);
+        if (rec2 != null) {
+            // Second opinion on unsure lines from another recogniser; keep whichever is more confident.
+            List<Integer> unsure = new ArrayList<>();
+            for (int i = 0; i < n; i++) if (results[i] == null || results[i].confidence < secondOpinionBelow) unsure.add(i);
+            if (!unsure.isEmpty()) {
+                CtcDecoder.Result[] second = new CtcDecoder.Result[n];
+                recognizeCrops(rec2, decoder2, crops, unsure.toArray(new Integer[0]), second);
+                for (int i : unsure) {
+                    CtcDecoder.Result a = results[i], b = second[i];
+                    if (b != null && !b.text.isEmpty() && (a == null || a.text.isEmpty() || b.confidence > a.confidence + secondOpinionMargin)) {
+                        results[i] = b;
+                    }
                 }
             }
         }
@@ -198,6 +196,50 @@ public final class OcrEngine implements Closeable {
             lines.add(new Line(boxes.get(i), r.text, r.confidence, boxes.get(i).isVertical()));
         }
         return lines;
+    }
+
+    /** Runs one recogniser over the crops listed in {@code which}, batched by similar width. */
+    private void recognizeCrops(OrtSession session, CtcDecoder dec, RgbImage[] crops, Integer[] which, CtcDecoder.Result[] results) throws OrtException {
+        Integer[] order = which.clone();
+        java.util.Arrays.sort(order, (a, b) -> Double.compare(ratio(crops[a]), ratio(crops[b])));
+        int n = order.length;
+        for (int start = 0; start < n; start += REC_BATCH) {
+            int end = Math.min(n, start + REC_BATCH);
+            double maxRatio = 0;
+            for (int k = start; k < end; k++) maxRatio = Math.max(maxRatio, ratio(crops[order[k]]));
+            int recW = (int) Math.min(REC_MAX_W, Math.max(REC_MIN_W, Math.ceil(REC_H * maxRatio)));
+            int bs = end - start;
+            float[] input = new float[bs * 3 * REC_H * recW];
+            for (int k = start; k < end; k++) fillRecInput(crops[order[k]], input, (k - start) * 3 * REC_H * recW, recW);
+            try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{bs, 3, REC_H, recW});
+                 OrtSession.Result res = session.run(Collections.singletonMap(session.getInputNames().iterator().next(), t))) {
+                OnnxTensor out = (OnnxTensor) res.get(0);
+                long[] shape = out.getInfo().getShape();
+                int steps = (int) shape[1], classes = (int) shape[2];
+                FloatBuffer fb = out.getFloatBuffer();
+                float[] logits = new float[fb.remaining()];
+                fb.get(logits);
+                for (int k = start; k < end; k++) {
+                    results[order[k]] = dec.decode(logits, (k - start) * steps * classes, steps, classes);
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds a second recogniser (for example PP-OCRv6 small, which reads blurry text better but drops
+     * dakuten more often) that re-reads lines the main recogniser is unsure about.
+     */
+    public void setSecondRecognizer(String recModelPath, InputStream dictionary, int threads) throws OrtException, IOException {
+        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
+        o.setIntraOpNumThreads(threads);
+        o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        rec2 = env.createSession(recModelPath, o);
+        decoder2 = new CtcDecoder(readLines(dictionary));
+    }
+
+    public boolean hasSecondRecognizer() {
+        return rec2 != null;
     }
 
     private static double ratio(RgbImage c) {
@@ -225,5 +267,6 @@ public final class OcrEngine implements Closeable {
     public void close() {
         try { det.close(); } catch (Exception ignored) { }
         try { rec.close(); } catch (Exception ignored) { }
+        if (rec2 != null) try { rec2.close(); } catch (Exception ignored) { }
     }
 }
