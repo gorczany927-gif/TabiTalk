@@ -205,6 +205,7 @@ public class ListenService extends Service {
             return;
         }
         VadSegmenter seg = new VadSegmenter(SAMPLE_RATE, FRAME);
+        LoudnessGate gate = new LoudnessGate(Math.max(8, 4 * SAMPLE_RATE / FRAME));   // 4 s of background
         short[] frame = new short[FRAME];
         rec.startRecording();
         if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
@@ -233,7 +234,7 @@ public class ListenService extends Service {
                 for (short s : frame) sum += (double) s * s;
                 float rms = (float) Math.sqrt(sum / FRAME) / 32768f;
                 state.level = Math.min(1f, rms * 6f);
-                boolean speech = vad != null && vad.isSpeech(frame);
+                boolean speech = gate.accept(frame, vad != null && vad.isSpeech(frame));
                 state.hearingSpeech = seg.isInSpeech();
                 float[] piece = seg.offer(frame, speech);
                 if (piece != null) submit(piece);

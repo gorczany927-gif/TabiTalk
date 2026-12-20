@@ -51,4 +51,13 @@ public class TranslationBatchTest {
             @Override public boolean isCancelled() { return true; }
         });
     }
+
+    @Test
+    public void tidyDropsFullStopTheSourceDidNotHave() {
+        assertEquals("酱油拉面", TranslationBatch.tidy("醤油ラーメン", "酱油拉面。"));
+        assertEquals("含税价格", TranslationBatch.tidy("税込価格", "含税价格．"));
+        assertEquals("结账请到收银台办理。", TranslationBatch.tidy("お会計はレジでお願いします。", "结账请到收银台办理。"));
+        assertEquals("¥980", TranslationBatch.tidy("¥980", "¥980"));
+        assertEquals("。", TranslationBatch.tidy("x", "。"));
+    }
 }

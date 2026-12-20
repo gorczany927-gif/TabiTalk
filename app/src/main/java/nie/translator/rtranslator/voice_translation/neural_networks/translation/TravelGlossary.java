@@ -74,6 +74,38 @@ public final class TravelGlossary {
             {"薬局", "药店"},
             {"チェックアウト", "退房"},
             {"チェックイン", "入住"},
+            // menus
+            {"冷奴", "凉拌豆腐"},
+            {"枝豆", "毛豆"},
+            {"唐揚げ", "日式炸鸡"},
+            {"から揚げ", "日式炸鸡"},
+            {"生姜焼き", "姜汁烧肉"},
+            {"だし巻き", "日式高汤煎蛋卷"},
+            {"焼き鳥", "烤鸡肉串"},
+            {"刺身", "生鱼片"},
+            {"お造り", "生鱼片拼盘"},
+            {"味噌汁", "味噌汤"},
+            {"赤だし", "红味噌汤"},
+            {"茶碗蒸し", "日式蒸蛋"},
+            {"天ぷら", "天妇罗"},
+            {"ざるそば", "竹屉荞麦凉面"},
+            {"かけうどん", "清汤乌冬面"},
+            {"きつねうどん", "油豆腐乌冬面"},
+            {"親子丼", "鸡肉滑蛋盖饭"},
+            {"牛丼", "牛肉盖饭"},
+            {"おにぎり", "饭团"},
+            {"替え玉", "加面"},
+            {"つけ麺", "蘸面"},
+            {"餃子", "饺子"},
+            {"ハイボール", "威士忌苏打"},
+            {"日本酒", "日本清酒"},
+            {"生ビール", "生啤酒"},
+            {"品切れ", "售罄"},
+            {"売り切れ", "售罄"},
+            {"本日休業", "今日休息"},
+            {"営業中", "营业中"},
+            {"準備中", "准备中"},
+            {"禁煙", "禁止吸烟"},
     };
 
     /** Chinese term → Japanese rendering, for what a Chinese traveller typically says. */
@@ -153,6 +185,8 @@ public final class TravelGlossary {
         if (!chineseInvolved) {
             return "Translate the following segment into " + tgtLangEnName + ", without additional explanation.\n\n" + text;
         }
+        // "中文" alone makes HY-MT sometimes answer in both scripts ("營業時間 /营业时间")
+        if (isSimplifiedChinese(tgtLanguage)) tgtLangZhName = "简体中文";
         List<String[]> terms = termsFor(text, srcLanguage, tgtLanguage);
         if (terms.isEmpty()) {
             return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;

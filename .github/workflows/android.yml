@@ -47,6 +47,39 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Hard photo test set (dense menus, angled, dim, handwritten, vertical boards)
+        # Real phone photos of menus are much harder than the self-check samples. ci/testset/imgs holds
+        # hard cases (made by ci/testset/make_testset.py) plus a real photo from PaddleOCR; every dish must
+        # be read AND come out as its own block, or the build fails and nothing is published.
+        env:
+          ORT_VERSION: "1.20.0"
+        run: |
+          set -e
+          W="$RUNNER_TEMP/ocreval"; mkdir -p "$W/m" "$W/out" "$W/cls"
+          M="https://github.com/${GITHUB_REPOSITORY}/releases/download/models-v1"
+          curl -sSfL --retry 4 -o "$W/m/det.onnx" "$M/PP-OCRv5_mobile_det.onnx"
+          curl -sSfL --retry 4 -o "$W/m/rec.onnx" "$M/PP-OCRv5_mobile_rec.onnx"
+          echo "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d  $W/m/det.onnx" | sha256sum -c -
+          echo "da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092  $W/m/rec.onnx" | sha256sum -c -
+          curl -sSfL --retry 4 -o "$W/ort.jar" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/${ORT_VERSION}/onnxruntime-${ORT_VERSION}.jar"
+          javac -encoding UTF-8 -cp "$W/ort.jar" -d "$W/cls" app/src/main/java/nie/translator/rtranslator/tabitalk/ocr/*.java ci/OcrEval.java
+          set +e
+          java -Dstdout.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" OcrEval "$W/m/det.onnx" "$W/m/rec.onnx" \
+            app/src/main/assets/ocr/ppocrv5_dict.txt ci/testset/imgs "$W/out" 0.95 0.95 | tee "$W/eval.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          { echo "### 拍照识字难例测试"; echo '```'; grep -v "^Removing" "$W/eval.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" != "0" ]; then echo "::error title=拍照识字难例测试没通过::有菜名没认出，或几道菜被合成了一段，见上面的结果和 ocr-overlays 附件"; fi
+          exit $rc
+
+      - name: Upload photo test overlays
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocr-overlays
+          path: ${{ runner.temp }}/ocreval/out
+          if-no-files-found: ignore
+
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
 

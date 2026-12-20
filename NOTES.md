@@ -192,6 +192,26 @@ of the CI build; the workflow caches it with ccache.
 - **TTS choice** `TtsChoice` (unit-tested): system voice if it works offline, else TabiTalk's offline
   Japanese voice, else an online-only system voice. Used by upstream `tools/TTS.setLanguage`.
 
+## v1.0.1 — real-world menus and noise (2026-12-20)
+- User report: photo/live translation of real menus wrong. Cause: `OcrLayout.continuesHorizontal` merged
+  every item of a tightly packed column into one block, so HY-MT translated "唐揚げ定食生姜焼き定食…" as one
+  sentence. Now lines merge only when the upper line wraps (`isWrappingLine`: ≥10 letters, not a heading,
+  sentence end only if ≥16 letters), similar height, small gap, left-aligned, next line not wider. Same rule for
+  vertical columns.
+- `TranslationBatch.tidy` drops a trailing 。/． that the source didn't have; Chinese target is named 简体中文 in
+  the HY-MT prompt; 31 menu/sign terms in `TravelGlossary`.
+- Hard test set `ci/testset` (11 images incl. one real PaddleOCR photo) run by `ci/OcrEval.java` in CI before the
+  build; thresholds read ≥95%, own-block ≥95%, all paragraphs. Local result: read 159/162, own block 152/159.
+  Known misses: side-by-side 2-character vertical boards (detector joins 枝+冷), small low-contrast
+  ticket-machine button, touching words in the word-cloud photo.
+- Noise: `ci/audio_noise_test.py` (Supertonic speech + babble from 5 voices + hum + station echo → Silero VAD
+  with the app's segment rules → sherpa-onnx Whisper-small int8). Single sentences: clean 97%, 10 dB 97%,
+  5 dB 93%, 5 dB + echo 93%, 0 dB + echo 72%. Listen mode with continuous babble: VAD alone never sees silence
+  (2 segments of 7 s instead of 5, 68% at 5 dB); with `LoudnessGate` (frame must be 2× the 20th percentile of
+  the last 4 s) 5/5 segments, 92% at 5 dB, 82% with echo, 50% at 0 dB. Note: the app's Whisper is
+  RTranslator's own export of the same model size, so phone numbers can differ.
+- Self-check adds 密集菜单, 竖排木牌菜单 and 嘈杂环境识别 (NoiseMixer, 8 dB pass/fail and 3 dB + echo as info).
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:

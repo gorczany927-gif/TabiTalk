@@ -48,10 +48,52 @@ public class OcrLayoutTest {
     @Test
     public void paragraphLinesJoinIntoOneBlock() {
         List<OcrEngine.Line> lines = Arrays.asList(
-                h("当店では現金のみ", 20, 100, 300, 130),
-                h("ご利用いただけます", 20, 136, 320, 166),
-                h("営業時間 11:00-22:00", 20, 260, 360, 290));
-        assertEquals(Arrays.asList("当店では現金のみご利用いただけます", "営業時間 11:00-22:00"), texts(OcrLayout.group(lines)));
+                h("当店では混雑時のご利用時間を十分とさせていただい", 95, 152, 893, 187),
+                h("ております。また、店内でのお電話はご遠慮ください。", 93, 194, 874, 228),
+                h("ご理解とご協力をお願いいたします。", 95, 237, 608, 271),
+                h("営業時間 11:00-22:00", 95, 330, 420, 362));
+        assertEquals(Arrays.asList(
+                "当店では混雑時のご利用時間を十分とさせていただいております。また、店内でのお電話はご遠慮ください。ご理解とご協力をお願いいたします。",
+                "営業時間 11:00-22:00"), texts(OcrLayout.group(lines)));
+    }
+
+    /** A tightly packed menu column (ci/testset 01): every dish keeps its own block. */
+    @Test
+    public void denseMenuColumnStaysOneBlockPerDish() {
+        List<OcrEngine.Line> lines = Arrays.asList(
+                h("唐揚げ定食", 60, 100, 230, 130),
+                h("生姜焼き定食", 60, 136, 262, 166),
+                h("鯖の味噌煮定食", 60, 172, 300, 202),
+                h("冷やしたぬきうどん", 60, 208, 340, 238),
+                h("￥980", 420, 100, 500, 130),
+                h("￥1,050", 420, 136, 520, 166));
+        List<String> t = texts(OcrLayout.group(lines));
+        assertTrue(t.contains("唐揚げ定食"));
+        assertTrue(t.contains("生姜焼き定食"));
+        assertTrue(t.contains("鯖の味噌煮定食"));
+        assertTrue(t.contains("冷やしたぬきうどん"));
+        assertEquals(6, t.size());
+    }
+
+    /** Wooden menu boards, one dish per column, columns almost touching (ci/testset 06). */
+    @Test
+    public void verticalMenuBoardsStayOneBlockPerDish() {
+        List<OcrEngine.Line> lines = Arrays.asList(
+                v("まぐろ", 1016, 51, 1073, 227),
+                v("はまち", 919, 48, 995, 232),
+                v("たこ酢", 838, 48, 911, 232),
+                v("しめ鯖", 753, 48, 827, 235),
+                v("いか刺し", 668, 46, 744, 293));
+        assertEquals(Arrays.asList("まぐろ", "はまち", "たこ酢", "しめ鯖", "いか刺し"), texts(OcrLayout.group(lines)));
+    }
+
+    @Test
+    public void wrappingLineRule() {
+        assertFalse(OcrLayout.isWrappingLine("生姜焼き定食"));          // short item
+        assertTrue(OcrLayout.isWrappingLine("当店では混雑時のご利用時間を十分とさせていただい"));
+        assertFalse(OcrLayout.isWrappingLine("お会計はレジでお願いします。"));        // a short sentence ends here
+        assertTrue(OcrLayout.isWrappingLine("ております。また、店内でのお電話はご遠慮ください。"));  // long line of a notice
+        assertFalse(OcrLayout.isWrappingLine("【本日のおすすめメニューのご案内です】"));
     }
 
     @Test
@@ -64,13 +106,14 @@ public class OcrLayoutTest {
     }
 
     @Test
-    public void closeVerticalColumnsFormOneBlock() {
+    public void wrappedVerticalColumnsFormOneBlock() {
+        // a long vertical notice: the right column is full height and does not end a sentence
         List<OcrEngine.Line> lines = Arrays.asList(
-                v("お待ちください", 100, 40, 150, 400),
-                v("しばらく", 160, 40, 210, 260));
+                v("お待ちください。", 100, 40, 150, 380),
+                v("順番にご案内しますので少々", 160, 40, 210, 600));
         List<OcrLayout.Block> blocks = OcrLayout.group(lines);
         assertEquals(1, blocks.size());
-        assertEquals("しばらくお待ちください", blocks.get(0).text());
+        assertEquals("順番にご案内しますので少々お待ちください。", blocks.get(0).text());
         assertTrue(blocks.get(0).vertical);
     }
 

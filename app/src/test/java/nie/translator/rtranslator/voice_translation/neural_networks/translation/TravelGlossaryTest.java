@@ -24,13 +24,13 @@ public class TravelGlossaryTest {
         assertTrue(prompt.startsWith("参考下面的翻译：\n"));
         assertTrue(prompt.contains("お会計 翻译成 结账\n"));
         assertTrue(prompt.contains("税込 翻译成 含税\n"));
-        assertTrue(prompt.contains("将以下文本翻译为中文，注意只需要输出翻译后的结果，不要额外解释：\nお会計は税込980円です"));
+        assertTrue(prompt.contains("将以下文本翻译为简体中文，注意只需要输出翻译后的结果，不要额外解释：\nお会計は税込980円です"));
     }
 
     @Test
     public void noTermsKeepsPlainChineseTemplate() {
         String prompt = TravelGlossary.buildHyUserPrompt("こんにちは", "ja", "zh", "中文", "Chinese");
-        assertEquals("将以下文本翻译为中文，注意只需要输出翻译后的结果，不要额外解释：\n\nこんにちは", prompt);
+        assertEquals("将以下文本翻译为简体中文，注意只需要输出翻译后的结果，不要额外解释：\n\nこんにちは", prompt);
     }
 
     @Test
@@ -54,5 +54,13 @@ public class TravelGlossaryTest {
         String prompt = TravelGlossary.buildHyUserPrompt("お会計", "ja", "en", "英语", "English");
         assertTrue(prompt.startsWith("Translate the following segment into English"));
         assertFalse(prompt.contains("参考"));
+    }
+
+    @Test
+    public void menuTermsAreHinted() {
+        List<String[]> terms = TravelGlossary.termsFor("冷奴と枝豆", "ja", "zh");
+        assertEquals(2, terms.size());
+        assertEquals("凉拌豆腐", terms.get(0)[1]);
+        assertEquals("毛豆", terms.get(1)[1]);
     }
 }

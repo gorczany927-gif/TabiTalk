@@ -118,25 +118,59 @@ public final class OcrLayout {
         return blocks;
     }
 
-    /** Next line of the same paragraph: just below, same left edge, similar letter size. */
+    /**
+     * Next line of the same paragraph: only when the line above is a long line that wrapped (at least
+     * 10 characters, no sentence end, not a 【heading】), and this one starts just below at the same left
+     * edge with the same letter size. Menus list short items under each other with tight spacing;
+     * those must stay separate, or a whole column gets translated as one nonsense sentence.
+     */
     static boolean continuesHorizontal(OcrEngine.Line a, OcrEngine.Line b) {
-        if (!needsTranslation(a.text)) return false;
+        if (!needsTranslation(a.text) || !needsTranslation(b.text)) return false;
+        if (!isWrappingLine(a.text)) return false;
         double ha = a.box.height(), hb = b.box.height();
         double h = Math.min(ha, hb);
-        if (hb > ha * 1.35 || hb < ha / 1.35) return false;
+        if (hb > ha * 1.25 || hb < ha / 1.25) return false;
         double gap = b.box.minY() - a.box.maxY();
         if (gap < -0.3 * h || gap > 0.45 * h) return false;
-        return Math.abs(b.box.minX() - a.box.minX()) < 1.2 * h;
+        if (b.box.width() > a.box.width() * 1.15) return false;   // a wrapped line is the widest of its paragraph
+        return Math.abs(b.box.minX() - a.box.minX()) < 1.0 * h;
     }
 
-    /** Next column of the same paragraph: just to the left, same top, similar width. */
+    /**
+     * A line that can continue on the next one: long (≥ 10 characters) and not a 【heading】; a line
+     * that ends a sentence only counts when it is very long (≥ 16), as in a notice with several sentences.
+     * Menu items, labels and names are shorter, so they never merge.
+     */
+    static boolean isWrappingLine(String text) {
+        String t = text.trim();
+        int n = letters(t);
+        if (n < 10) return false;
+        if (t.startsWith("【") || t.startsWith("［") || t.startsWith("[") || t.startsWith("■") || t.startsWith("●") || t.startsWith("・")) return false;
+        char last = t.charAt(t.length() - 1);
+        boolean endsSentence = "。．.！!？?」』）)】".indexOf(last) >= 0;
+        return !endsSentence || n >= 16;
+    }
+
+    static int letters(String s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) if (Character.isLetterOrDigit(s.charAt(i))) n++;
+        return n;
+    }
+
+    /**
+     * Next column of the same vertical paragraph: only when the column to its right is a long one that
+     * wrapped (same rule as horizontal lines), just to the left, same top, similar width. Vertical menus
+     * (one dish per column, columns close together) must stay one block per dish.
+     */
     static boolean continuesVertical(OcrEngine.Line a, OcrEngine.Line b) {
+        if (!isWrappingLine(a.text)) return false;
         double wa = a.box.width(), wb = b.box.width();
         double w = Math.min(wa, wb);
-        if (wb > wa * 1.35 || wb < wa / 1.35) return false;
+        if (wb > wa * 1.25 || wb < wa / 1.25) return false;
         double gap = a.box.minX() - b.box.maxX();
         if (gap < -0.3 * w || gap > 0.6 * w) return false;
-        return Math.abs(b.box.minY() - a.box.minY()) < 1.2 * w;
+        if (b.box.height() > a.box.height() * 1.15) return false;   // a wrapped column is the longest
+        return Math.abs(b.box.minY() - a.box.minY()) < 1.0 * w;
     }
 
     /**

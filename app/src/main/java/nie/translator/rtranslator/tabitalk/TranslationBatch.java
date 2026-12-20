@@ -103,10 +103,29 @@ public final class TranslationBatch {
             synchronized (this) { translatorCalls++; }
             result = engine.translate(t, from, to);
             if (result != null && !result.trim().isEmpty()) {
-                result = result.trim();
+                result = tidy(t, result.trim());
                 synchronized (this) { cache.put(key(t, from, to), result); }
             }
             for (int j : sameText.get(t)) listener.onResult(j, t, result, false);
         }
+    }
+
+    private static final String SENTENCE_END = "。．.！!？?";
+
+    /**
+     * The translator adds a full stop to everything, so a menu item comes back as "酱油拉面。".
+     * Drop a final 。/．/. when the source text has no sentence ending of its own.
+     */
+    static String tidy(String source, String result) {
+        if (result.isEmpty()) return result;
+        String src = source.trim();
+        boolean srcEnds = !src.isEmpty() && SENTENCE_END.indexOf(src.charAt(src.length() - 1)) >= 0;
+        if (srcEnds) return result;
+        char last = result.charAt(result.length() - 1);
+        if (last == '。' || last == '．' || (last == '.' && !result.endsWith(".."))) {
+            String cut = result.substring(0, result.length() - 1).trim();
+            return cut.isEmpty() ? result : cut;
+        }
+        return result;
     }
 }

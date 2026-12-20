@@ -53,3 +53,10 @@ RTranslator's author.
 | NLLB-200 distilled 600M (code still present upstream, not used by default) | — | CC BY-NC 4.0 |
 
 | [PaddleOCR PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) detection + recognition, official ONNX export (`PaddlePaddle/PP-OCRv5_mobile_det_onnx`, `PaddlePaddle/PP-OCRv5_mobile_rec_onnx`); downloaded from an identical, checksum-verified copy in this repository's release `models-v1`, or from Hugging Face / hf-mirror.com | Photo translation: reading Japanese (incl. vertical), Chinese and English text | Apache-2.0 |
+
+## Test images (ci/testset, assets/selfcheck/dense_menu.jpg, assets/selfcheck/wood_boards.jpg)
+- Rendered by `ci/testset/make_testset.py` with fonts from github.com/google/fonts under the SIL Open Font
+  License 1.1 (Yusei Magic, Zen Kurenaido, Klee One, Noto Serif JP, DotGothic16, Reggae One). No font files
+  are shipped in the app.
+- `ci/testset/imgs/11_real_photo_food_words.jpg`: `doc/imgs/japan_2.jpg` from PaddleOCR release/2.7,
+  Apache-2.0, https://github.com/PaddlePaddle/PaddleOCR

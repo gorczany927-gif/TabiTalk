@@ -267,6 +267,10 @@ public class SelfCheckActivity extends Activity {
 
     // ---- 4. voice: read a sentence aloud → speech recognition → translation ----
     static final String JA_VOICE_TEXT = "すみません、駅はどこですか。";
+    /** Background talkers for the noise test (not the sentence being recognised). */
+    private static final String[] NOISE_TALK = {
+            "いらっしゃいませ、何名様ですか。こちらのお席へどうぞ。",
+            "次の電車は快速、東京行きです。黄色い線の内側までお下がりください。"};
     static final String ZH_VOICE_TEXT = "请问最近的地铁站在哪里？";
 
     @Nullable private TextToSpeech systemTts;
@@ -342,6 +346,7 @@ public class SelfCheckActivity extends Activity {
                 roundTrip(recognizer, translator, "语音 日→中（" + jaSource + "）", JA_VOICE_TEXT, jaSample, ja, zh);
             }
             float[] zhSample = systemSample(tts, Locale.SIMPLIFIED_CHINESE, ZH_VOICE_TEXT);
+            if (jaSample != null) checkNoisy(recognizer, translator, tts, jaSample, zhSample, ja, zh);
             if (zhSample == null) {
                 report.add("语音 中→日", SelfCheckReport.Status.SKIP, -1, "手机的中文语音不能生成测试录音");
             } else {
@@ -352,8 +357,42 @@ public class SelfCheckActivity extends Activity {
         }
     }
 
+    /**
+     * The same Japanese sentence in a busy place: other people talking (two Japanese voices and, if the phone
+     * can make one, a Chinese voice), background hum, and for the harder case a station hall's echo.
+     */
+    private void checkNoisy(Recognizer recognizer, Translator translator, TextToSpeech tts, float[] jaSample, @Nullable float[] zhSample,
+                            CustomLocale ja, CustomLocale zh) throws Exception {
+        progress("正在测试嘈杂环境识别…");
+        int sr = Recorder.SAMPLE_RATE_CANDIDATES[0];
+        java.util.List<float[]> talkers = new java.util.ArrayList<>();
+        for (String other : NOISE_TALK) {
+            float[] t = systemSample(tts, Locale.JAPAN, other);
+            if (t == null && ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE)) {
+                GeneratedAudio a = JapaneseVoice.get(this).synthesize(other);
+                if (a != null) t = AudioUtil.resample(a.getSamples(), a.getSampleRate(), sr);
+            }
+            if (t != null) talkers.add(t);
+        }
+        if (zhSample != null) talkers.add(zhSample);
+        if (talkers.isEmpty()) {
+            report.add("嘈杂环境识别", SelfCheckReport.Status.SKIP, -1, "没有可用的语音来生成背景人声");
+            return;
+        }
+        float[][] t = talkers.toArray(new float[0][]);
+        roundTrip(recognizer, translator, "嘈杂环境：餐厅里有人说话（人声比背景大 8 dB）", JA_VOICE_TEXT,
+                NoiseMixer.busyPlace(jaSample, t, sr, 8, 0, 7), ja, zh, false);
+        roundTrip(recognizer, translator, "嘈杂环境：车站回声加人声（只大 3 dB，很难）", JA_VOICE_TEXT,
+                NoiseMixer.busyPlace(jaSample, t, sr, 3, 0.5, 11), ja, zh, true);
+    }
+
     /** Recognises {@code audio} (16 kHz) as {@code from}, compares with {@code expected}, then translates it. */
     private void roundTrip(Recognizer recognizer, Translator translator, String step, String expected, float[] audio, CustomLocale from, CustomLocale to) throws InterruptedException {
+        roundTrip(recognizer, translator, step, expected, audio, from, to, false);
+    }
+
+    /** @param infoOnly report the accuracy without pass/fail (for the hardest noise test) */
+    private void roundTrip(Recognizer recognizer, Translator translator, String step, String expected, float[] audio, CustomLocale from, CustomLocale to, boolean infoOnly) throws InterruptedException {
         progress("正在识别：" + expected);
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> heard = new AtomicReference<>(null);
@@ -390,7 +429,8 @@ public class SelfCheckActivity extends Activity {
             return;
         }
         double sim = AudioUtil.similarity(expected, text);
-        report.add(step + " 识别", sim >= 0.6 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, asrMs,
+        SelfCheckReport.Status st = infoOnly ? SelfCheckReport.Status.INFO : (sim >= 0.6 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL);
+        report.add(step + " 识别", st, asrMs,
                 "听到：" + text.trim() + "（准确度 " + Math.round(sim * 100) + "%）");
         translateOne(translator, text.trim(), from, to, step + " 翻译");
     }
@@ -413,6 +453,61 @@ public class SelfCheckActivity extends Activity {
         }
         ocrSample("selfcheck/menu.png", "拍照识字：菜单", new String[]{"醤油ラーメン", "味噌ラーメン", "生ビール", "お会計"}, false);
         ocrSample("selfcheck/sign.png", "拍照识字：竖排招牌", new String[]{"営業時間", "本日休業"}, true);
+        denseSample("selfcheck/dense_menu.jpg", "密集菜单（两栏、行距很紧）", new String[]{
+                "唐揚げ定食", "生姜焼き定食", "鯖の味噌煮定食", "とんかつ定食", "刺身定食", "かけうどん", "きつねうどん",
+                "天ぷらそば", "ざるそば", "枝豆", "冷奴", "だし巻き玉子", "焼き鳥", "ポテトフライ", "生ビール",
+                "ウーロン茶", "日本酒", "ハイボール"});
+        denseSample("selfcheck/wood_boards.jpg", "竖排木牌菜单（一列一道菜）", new String[]{
+                "まぐろ", "はまち", "たこ酢", "しめ鯖", "いか刺し", "穴子天", "茶碗蒸し", "赤だし", "冷奴", "枝豆", "焼き茄子", "だし巻き"});
+    }
+
+    /**
+     * A hard menu: every dish must be read, and must come out as its own block (merged dishes are what made
+     * real menus translate badly). Translates them too, as the photo screen would.
+     */
+    private void denseSample(String asset, String step, String[] items) {
+        progress("正在测试" + step + "…");
+        try {
+            android.graphics.Bitmap bmp = OcrService.loadAsset(this, asset, PhotoTranslateActivity.MAX_SIDE);
+            long t0 = System.currentTimeMillis();
+            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block> blocks =
+                    nie.translator.rtranslator.tabitalk.ocr.OcrLayout.group(OcrService.get(this).recognize(bmp, null));
+            long ocrMs = System.currentTimeMillis() - t0;
+            int read = 0, own = 0;
+            StringBuilder missed = new StringBuilder();
+            for (String item : items) {
+                boolean r = false, o = false;
+                for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) {
+                    String t = b.text().replace(" ", "");
+                    if (t.contains(item)) {
+                        r = true;
+                        if (t.length() <= item.length() + 3) o = true;
+                    }
+                }
+                if (r) read++; else missed.append(item).append(' ');
+                if (o) own++;
+            }
+            boolean ok = read >= items.length * 0.85 && own >= read * 0.9;
+            report.add("拍照识字：" + step, ok ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, ocrMs,
+                    "认出 " + read + "/" + items.length + "，单独成段 " + own + "/" + read
+                            + (missed.length() > 0 ? "，没认出：" + missed.toString().trim() : ""));
+            java.util.List<String> texts = new java.util.ArrayList<>();
+            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) texts.add(b.text());
+            final StringBuilder out = new StringBuilder();
+            final int[] failed = {0};
+            long t1 = System.currentTimeMillis();
+            PhotoTranslateActivity.batch((Global) getApplication()).translateAll(texts, "jpn", "zho", (index, original, translation, fromCache) -> {
+                if (translation == null) failed[0]++;
+                out.append(original).append("→").append(translation).append("；");
+            });
+            long trMs = System.currentTimeMillis() - t1;
+            report.add("拍照识字：" + step + " 翻译", failed[0] == 0 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, trMs,
+                    "共 " + texts.size() + " 段，总用时 " + (ocrMs + trMs) + " ms：" + out);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Throwable t) {
+            report.add("拍照识字：" + step, SelfCheckReport.Status.FAIL, -1, t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
     }
 
     private void ocrSample(String asset, String step, String[] expected, boolean verticalOrder) {
