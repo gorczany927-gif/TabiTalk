@@ -81,6 +81,8 @@ public class ListenService extends Service {
         public volatile boolean hearingSpeech;
         public volatile String status = "";
         public volatile boolean speakChinese;
+        public volatile String partial = "";      // words of the sentence still being spoken (not yet final)
+        public final java.util.concurrent.atomic.AtomicInteger waiting = new java.util.concurrent.atomic.AtomicInteger();  // pieces heard, not yet done
         public volatile int version;          // bumps on every change
     }
 
@@ -89,6 +91,8 @@ public class ListenService extends Service {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "tabitalk-listen-asr"));
+    private final ExecutorService partialWorker = Executors.newSingleThreadExecutor(r -> new Thread(r, "tabitalk-listen-partial"));
+    private final java.util.concurrent.atomic.AtomicBoolean partialBusy = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean stop;
     private Thread audioThread;
     @Nullable private TTS tts;
@@ -160,6 +164,9 @@ public class ListenService extends Service {
             try { audioThread.join(1500); } catch (InterruptedException ignored) { }
         }
         worker.shutdown();
+        partialWorker.shutdown();
+        state.partial = "";
+        state.waiting.set(0);
         if (tts != null) tts.shutdown();
         state.running = false;
         state.level = 0;
@@ -258,7 +265,12 @@ public class ListenService extends Service {
         Global global = (Global) getApplication();
         VadSilero vad = global.getVad();
         ListenPipeline pipe = new ListenPipeline(SAMPLE_RATE, FRAME);
+        // With ReazonSpeech every sound is kept and only cut at pauses (it doesn't invent words in silence);
+        // with Whisper only the detected speech is sent, as Whisper makes up text from noise.
+        SherpaAsr japanese = SherpaAsr.japanese(this);
+        pipe.keepEverything = japanese.isInstalled();
         ListenPipeline.Vad detector = f -> vad != null && vad.isSpeech(f);
+        long lastPartial = 0;
         try {
             while (true) {
                 short[] frame = frames.pollFirst(500, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -267,7 +279,25 @@ public class ListenService extends Service {
                 float[] piece = pipe.offer(frame, detector);
                 state.level = pipe.level();
                 state.hearingSpeech = pipe.inSpeech();
-                if (piece != null) submit(piece);
+                if (piece != null) {
+                    submit(piece);
+                } else if (pipe.keepEverything && frames.size() < 8 && state.waiting.get() == 0
+                        && System.currentTimeMillis() - lastPartial > 1200 && !partialBusy.get()) {
+                    // show the words of a sentence that is still going, when nothing else is waiting
+                    float[] pending = pipe.continuous.pending();
+                    if (pending != null && pending.length <= SAMPLE_RATE * 15) {
+                        lastPartial = System.currentTimeMillis();
+                        partialBusy.set(true);
+                        partialWorker.execute(() -> {
+                            try {
+                                String t = japanese.recognize(pending);
+                                if (state.waiting.get() == 0 && t != null) { state.partial = t; changed(); }
+                            } finally {
+                                partialBusy.set(false);
+                            }
+                        });
+                    }
+                }
             }
             float[] last = pipe.flush();
             if (last != null) submit(last);
@@ -287,6 +317,9 @@ public class ListenService extends Service {
 
     private void submit(final float[] audio) {
         final long time = System.currentTimeMillis() - audio.length * 1000L / SAMPLE_RATE;
+        state.waiting.incrementAndGet();
+        state.partial = "";
+        changed();
         worker.execute(() -> {
             try {
                 Global g = (Global) getApplication();
@@ -316,6 +349,9 @@ public class ListenService extends Service {
             } catch (Throwable t) {
                 Log.e(TAG, "recognize", t);
                 setStatus("识别出错了：" + t.getClass().getSimpleName());
+            } finally {
+                state.waiting.updateAndGet(w -> Math.max(0, w - 1));
+                changed();
             }
         });
     }

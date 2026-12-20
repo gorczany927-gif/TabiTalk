@@ -29,6 +29,9 @@ public final class ListenPipeline {
     public final AutoGain gain;
     public final LoudnessGate gate;
     public final VadSegmenter segmenter;
+    public final ContinuousSegmenter continuous;
+    /** true: keep every sound and let the recogniser sort out silence (for ReazonSpeech); false: VAD pieces. */
+    public boolean keepEverything;
     private float level;
 
     public ListenPipeline(int sampleRate, int frameSamples) {
@@ -43,6 +46,7 @@ public final class ListenPipeline {
         // much better than 7 s hard cuts.
         segmenter.maxSegmentMs = 12000;
         segmenter.endSilenceMs = 800;
+        continuous = new ContinuousSegmenter(sampleRate, frameSamples);
     }
 
     /** Level of the last raw frame for the level bar (0..1, dB scale). */
@@ -59,15 +63,16 @@ public final class ListenPipeline {
         // frame only counts as speech while it stands out from the background, so that in a crowd (or over
         // music) the end of a sentence is still found.
         boolean loud = gate.accept(frame, voice);
+        if (keepEverything) return continuous.offer(frame, voice, loud);
         boolean speech = segmenter.isInSpeech() ? loud : voice;
         return segmenter.offer(frame, speech);
     }
 
     public float[] flush() {
-        return segmenter.flush();
+        return keepEverything ? continuous.flush() : segmenter.flush();
     }
 
     public boolean inSpeech() {
-        return segmenter.isInSpeech();
+        return keepEverything ? continuous.hasSpeech() : segmenter.isInSpeech();
     }
 }

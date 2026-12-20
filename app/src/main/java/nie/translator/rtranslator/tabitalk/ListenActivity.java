@@ -48,6 +48,7 @@ public class ListenActivity extends Activity {
     private LinearLayout subtitles;
     private ScrollView scroll;
     private TextView status;
+    private TextView partial;
     private LevelBar level;
     private Button startStop;
     private Button speakToggle;
@@ -80,10 +81,18 @@ public class ListenActivity extends Activity {
         level = new LevelBar(this, ui);
         root.addView(level, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(14)));
 
+        if (!SherpaAsr.japanese(this).isInstalled()) {
+            TextView need = ui.text("建议先到「离线准备」下载“日语语音识别（高精度）”：收听会更准，而且不会漏掉句子。", 18, false);
+            need.setTextColor(ui.orange);
+            need.setOnClickListener(v -> startActivity(new android.content.Intent(this, OfflinePrepActivity.class)));
+            root.addView(need);
+        }
         scroll = new ScrollView(this);
         subtitles = ui.column();
         subtitles.setPadding(0, ui.dp(8), 0, ui.dp(8));
         scroll.addView(subtitles);
+        partial = ui.text("", 20, false);
+        partial.setTextColor(ui.secondary);
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout bar = new LinearLayout(this);
@@ -155,7 +164,16 @@ public class ListenActivity extends Activity {
         speakToggle.setText(s.speakChinese ? "朗读中文：开" : "朗读中文：关");
         if (s.running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (s.status != null && !s.status.isEmpty()) status.setText(s.running ? s.status : "已停止。字幕已存进“历史”。");
+        if (s.status != null && !s.status.isEmpty()) {
+            String st = s.running ? s.status : "已停止。字幕已存进“历史”。";
+            int waiting = s.waiting.get();
+            if (s.running && waiting > 1) st += "（还有 " + (waiting - 1) + " 段排队识别，一句都不会丢）";
+            status.setText(st);
+        }
+        String p = s.running ? s.partial : "";
+        partial.setText(p == null || p.isEmpty() ? "" : "正在听：" + p);
+        if (partial.getParent() != null) ((android.view.ViewGroup) partial.getParent()).removeView(partial);
+        subtitles.addView(partial);
         boolean atBottom = scroll.getScrollY() + scroll.getHeight() >= subtitles.getHeight() - ui.dp(80);
         List<ListenService.Line> copy;
         synchronized (s.lines) { copy = new ArrayList<>(s.lines); }
@@ -180,6 +198,7 @@ public class ListenActivity extends Activity {
             subtitles.addView(box, blp);
             lineViews.add(new TextView[]{time, zh, ja});
         }
+        if (partial.getParent() != null) ((android.view.ViewGroup) partial.getParent()).removeView(partial);
         while (lineViews.size() > copy.size()) {
             subtitles.removeViewAt(0);
             lineViews.remove(0);
@@ -191,6 +210,7 @@ public class ListenActivity extends Activity {
             v[1].setText(l.chinese == null ? "正在翻译…" : l.chinese);
             v[2].setText(l.japanese);
         }
+        subtitles.addView(partial);
         boolean grew = copy.size() != shownLines;
         shownLines = copy.size();
         if (grew && atBottom) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));

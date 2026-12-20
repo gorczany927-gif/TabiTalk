@@ -46,7 +46,7 @@ public class ListenSim {
     }
 
     public static void main(String[] a) throws Exception {
-        String model = a[0]; Path dir = Paths.get(a[1]), out = Paths.get(a[2]); boolean old = a[3].equals("old");
+        String model = a[0]; Path dir = Paths.get(a[1]), out = Paths.get(a[2]); boolean old = a[3].equals("old"); boolean cont = a[3].equals("cont");
         Files.createDirectories(out);
         List<Path> scenes = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.wav")) { for (Path p : ds) scenes.add(p); }
@@ -56,6 +56,11 @@ public class ListenSim {
             short[] pcm = readWav(wav);
             Silero vad = new Silero(model);
             ListenPipeline pipe = new ListenPipeline(SR, FRAME);
+            pipe.keepEverything = cont;
+            pipe.continuous.pauseMs = Integer.getInteger("pauseMs", pipe.continuous.pauseMs);
+            pipe.continuous.maxPieceMs = Integer.getInteger("cmaxMs", pipe.continuous.maxPieceMs);
+            pipe.continuous.minPieceMs = Integer.getInteger("cminMs", pipe.continuous.minPieceMs);
+            pipe.continuous.cutSearchMs = Integer.getInteger("searchMs", pipe.continuous.cutSearchMs);
             pipe.segmenter.maxSegmentMs = Integer.getInteger("maxMs", pipe.segmenter.maxSegmentMs);
             pipe.segmenter.endSilenceMs = Integer.getInteger("endMs", pipe.segmenter.endSilenceMs);
             if (System.getProperty("factor") != null) pipe.gate.factor = Double.parseDouble(System.getProperty("factor"));

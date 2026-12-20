@@ -148,7 +148,9 @@ public class ConversationActivity extends Activity {
         status = new TextView(this);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         status.setTextColor(ui.foreground);
-        status.setText("点下面的按钮说中文，或者请对方点上面的按钮说日语。");
+        status.setText(SherpaAsr.japanese(this).isInstalled() && SherpaAsr.chinese(this).isInstalled()
+                ? "点下面的按钮说中文，或者请对方点上面的按钮说日语。"
+                : "建议先到「离线准备」下载两个“语音识别（高精度）”，听错的字能少一半以上。");
         middle.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         autoSpeakButton = ui.smallButton("自动朗读：开");
         autoSpeakButton.setOnClickListener(v -> {
@@ -353,7 +355,8 @@ public class ConversationActivity extends Activity {
             return null;
         }
         VadSegmenter seg = new VadSegmenter(RATE, FRAME);
-        seg.endSilenceMs = 900;
+        seg.endSilenceMs = 1200;   // people pause to think mid-sentence; don't cut them off
+        seg.preRollMs = 500;
         seg.maxSegmentMs = 25000;
         short[] frame = new short[FRAME];
         long started = System.currentTimeMillis();
