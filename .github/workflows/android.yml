@@ -74,6 +74,24 @@ jobs:
           set -e
           { echo "### 拍照识字难例测试"; echo '```'; grep -v "^Removing" "$W/eval.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" != "0" ]; then echo "::error title=拍照识字难例测试没通过::有菜名没认出，或几道菜被合成了一段，见上面的结果和 ocr-overlays 附件"; fi
+          [ "$rc" = "0" ] || exit $rc
+          # Held-out set (ci/testset2): short-line notices, rare kanji, katakana. Same settings as photo mode
+          # in the app (PP-OCRv5 + PP-OCRv6 medium + NDLOCR-Lite on every Japanese line).
+          N="https://raw.githubusercontent.com/ndl-lab/ndlocr-lite/master/src/model"
+          curl -sSfL --retry 4 -o "$W/m/ndl30.onnx" "$N/parseq-ndl-24x256-30-tiny-499epoch-261124.onnx"
+          curl -sSfL --retry 4 -o "$W/m/ndl50.onnx" "$N/parseq-ndl-24x384-50-tiny-278epoch-261124.onnx"
+          echo "063ec5b3201bce79d56c3ad73b5726cf76ec6a82f42e11a89466ae683755296c  $W/m/ndl30.onnx" | sha256sum -c -
+          echo "d3dd9e7733aeff5c9f50687c7da6e8d01915a0bf07cfbefe1d9ac58241c61471  $W/m/ndl50.onnx" | sha256sum -c -
+          mkdir -p "$W/out2"
+          set +e
+          java -Ddet.maxSide=2400 -Drec2="$W/m/rec2.onnx" -Drec2.dict=app/src/main/assets/ocr/ppocrv6_small_dict.txt \
+            -Dndl30="$W/m/ndl30.onnx" -Dndl50="$W/m/ndl50.onnx" -Dndl.charset=app/src/main/assets/ocr/ndlmoji_charset.txt -Dndl.all=true \
+            -Dstdout.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" OcrEval "$W/m/det.onnx" "$W/m/rec.onnx" \
+            app/src/main/assets/ocr/ppocrv5_dict.txt ci/testset2/imgs "$W/out2" 0.90 0.95 | tee "$W/eval2.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          { echo "### 拍照识字：没见过的段落、生僻字、片假名"; echo '```'; grep -v "^Removing" "$W/eval2.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" != "0" ]; then echo "::error title=段落和生僻字测试没通过::见上面的结果和 ocr-overlays 附件"; fi
           exit $rc
 
       - name: Upload photo test overlays

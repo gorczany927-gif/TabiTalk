@@ -34,6 +34,17 @@ public final class CtcDecoder {
         chars[chars.length - 1] = " ";
     }
 
+    private java.util.Set<Integer> known;
+
+    /** true if this recogniser's alphabet has the character (code point), i.e. it could ever output it. */
+    public synchronized boolean knows(int codePoint) {
+        if (known == null) {
+            known = new java.util.HashSet<>();
+            for (String c : chars) if (c != null) c.codePoints().forEach(known::add);
+        }
+        return known.contains(codePoint);
+    }
+
     public int numClasses() {
         return chars.length;
     }

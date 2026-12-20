@@ -37,6 +37,8 @@ public final class ContinuousSegmenter {
 
     private final List<short[]> current = new ArrayList<>();
     private int silenceRun, speechFrames, loudFrames;
+    /** Detected-speech frames in the piece returned last (evidence that it holds real speech). */
+    public int lastVoicedFrames;
 
     public ContinuousSegmenter(int sampleRate, int frameSamples) {
         this.sampleRate = sampleRate;
@@ -87,6 +89,11 @@ public final class ContinuousSegmenter {
         return null;
     }
 
+    /** Samples held back for the next piece (not yet returned). */
+    public int bufferedSamples() {
+        return current.size() * frameSamples;
+    }
+
     /** Ends the current piece now (e.g. when listening stops). */
     public float[] flush() {
         return current.isEmpty() ? null : cut(current.size());
@@ -100,6 +107,7 @@ public final class ContinuousSegmenter {
     private float[] cut(int at) {
         List<short[]> head = new ArrayList<>(current.subList(0, at));
         int headLoud = loudFrames;   // approximate: the carried-over tail is mostly the pause
+        lastVoicedFrames = headLoud;
         current.subList(0, at).clear();
         speechFrames = 0;
         loudFrames = 0;

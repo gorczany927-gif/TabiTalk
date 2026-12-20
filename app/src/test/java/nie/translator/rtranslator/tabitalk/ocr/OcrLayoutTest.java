@@ -156,4 +156,62 @@ public class OcrLayoutTest {
                 h("品", 160, 160, 200, 200));
         assertEquals(3, OcrLayout.group(lines).size());
     }
+
+    @Test
+    public void shortNoticeLinesOfOneSentenceAreOneParagraph() {
+        // 「ご利用の際は／こちらで／お待ちください」 on three centred lines of a sign
+        List<OcrLayout.Block> b = OcrLayout.group(java.util.Arrays.asList(
+                h("ご利用の際は", 100, 100, 340, 140),
+                h("こちらで", 140, 150, 300, 190),
+                h("お待ちください", 110, 200, 330, 240)));
+        assertEquals(java.util.Collections.singletonList("ご利用の際はこちらでお待ちください"), texts(b));
+    }
+
+    @Test
+    public void noticeWithNoUeAndLostDakutenIsOneParagraph() {
+        // real failures from the held-out set: 「食券を／お買い求めの上／席でお待ちください」 and
+        // 「ラストオーダーは／閉店の／三十分前てす」 (the recogniser lost the dots of で)
+        List<OcrLayout.Block> a = OcrLayout.group(java.util.Arrays.asList(
+                h("食券を", 55, 236, 161, 279),
+                h("お買い求めの上", 57, 280, 294, 319),
+                h("席でお待ちください", 57, 323, 356, 362)));
+        assertEquals(java.util.Collections.singletonList("食券をお買い求めの上席でお待ちください"), texts(a));
+        List<OcrLayout.Block> b = OcrLayout.group(java.util.Arrays.asList(
+                h("ラストオーダーは", 59, 237, 320, 278),
+                h("閉店の", 58, 281, 162, 320),
+                h("三十分前てす", 56, 321, 259, 365)));
+        assertEquals(java.util.Collections.singletonList("ラストオーダーは閉店の三十分前です"), texts(b));
+    }
+
+    @Test
+    public void lostDakutenIsOnlyFixedAtTheEnd() {
+        assertEquals("お待ちください。", OcrLayout.fixLostDakuten("お待ちくたさい。"));
+        assertEquals("営業中です", OcrLayout.fixLostDakuten("営業中てす"));
+        assertEquals("てすり", OcrLayout.fixLostDakuten("てすり"));        // handrail: not an ending
+        assertEquals("てす", OcrLayout.fixLostDakuten("てす"));            // nothing before it: leave alone
+        assertEquals("ケーキ", OcrLayout.fixLostDakuten("ケーキ"));
+    }
+
+    @Test
+    public void menuItemsWithPricesStaySeparate() {
+        List<OcrLayout.Block> b = OcrLayout.group(java.util.Arrays.asList(
+                h("ラーメン 850円", 100, 100, 340, 140),
+                h("カレー 900円", 100, 150, 320, 190)));
+        assertEquals(2, b.size());
+    }
+
+    @Test
+    public void shortItemsWithoutConnectingEndStaySeparate() {
+        List<OcrLayout.Block> b = OcrLayout.group(java.util.Arrays.asList(
+                h("きのこクリームパスタ", 100, 100, 400, 140),
+                h("アイスコーヒー", 100, 150, 320, 190)));
+        assertEquals(2, b.size());
+    }
+
+    @Test
+    public void supplementaryKanjiCountsAsText() {
+        assertTrue(OcrLayout.needsTranslation("𩸽"));
+        assertTrue(OcrLayout.hasJapanese("𩸽の開き"));
+        assertEquals(4, OcrLayout.letters("𩸽の開き"));
+    }
 }

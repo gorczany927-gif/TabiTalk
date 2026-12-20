@@ -200,7 +200,31 @@ public final class ModelCatalog {
             null,
             new String[]{"PP-OCRv6_medium_rec.onnx"});
 
-    public static final Model[] ALL = {OCR, OCR_PLUS, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
+    /**
+     * NDLOCR-Lite text-line recognisers (National Diet Library of Japan, PARSeq-tiny, CC BY 4.0), 30- and
+     * 50-character models. Japanese alphabet of 7,141 characters incl. 鯵, 鰊, 鰺, ヱ that PP-OCR cannot output.
+     * In photo mode every line gets its reading; it replaces PP-OCR's when PP-OCR was unsure or NDLOCR found
+     * a character missing from PP-OCR's alphabet. On the held-out photo set 2 (60 images): strict CER
+     * 5.5% -> 5.2%, exact lines 119 -> 123 of 149, with PP-OCRv6 medium also installed.
+     */
+    public static final Model OCR_JA = new Model(
+            "ocr-ndlocr-lite-parseq",
+            "日文识字增强（生僻字）",
+            "认出鯵、鰊、ヱ 这些别的模型认不出的字。",
+            new Part[]{
+                    new Part("parseq-ndl-24x256-30.onnx", 36_738_502L,
+                            "063ec5b3201bce79d56c3ad73b5726cf76ec6a82f42e11a89466ae683755296c",
+                            GITHUB_MIRROR + "parseq-ndl-24x256-30-tiny-499epoch-261124.onnx",
+                            "https://raw.githubusercontent.com/ndl-lab/ndlocr-lite/master/src/model/parseq-ndl-24x256-30-tiny-499epoch-261124.onnx"),
+                    new Part("parseq-ndl-24x384-50.onnx", 37_808_553L,
+                            "d3dd9e7733aeff5c9f50687c7da6e8d01915a0bf07cfbefe1d9ac58241c61471",
+                            GITHUB_MIRROR + "parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
+                            "https://raw.githubusercontent.com/ndl-lab/ndlocr-lite/master/src/model/parseq-ndl-24x384-50-tiny-278epoch-261124.onnx"),
+            },
+            null,
+            new String[]{"parseq-ndl-24x256-30.onnx", "parseq-ndl-24x384-50.onnx"});
+
+    public static final Model[] ALL = {OCR, OCR_PLUS, OCR_JA, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
 
     /** Finds the part that a file of this size could be (for “import from phone storage”). */
     public static Model modelForSize(long size) {

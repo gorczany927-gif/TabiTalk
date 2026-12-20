@@ -56,6 +56,7 @@ RTranslator's author.
 | [PaddleOCR PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) detection + recognition, official ONNX export (`PaddlePaddle/PP-OCRv5_mobile_det_onnx`, `PaddlePaddle/PP-OCRv5_mobile_rec_onnx`); downloaded from an identical, checksum-verified copy in this repository's release `models-v1`, or from Hugging Face / hf-mirror.com | Photo translation: reading Japanese (incl. vertical), Chinese and English text | Apache-2.0 |
 
 | [PaddleOCR PP-OCRv6 medium](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx) recognition, official ONNX export, with its character list (bundled as `assets/ocr/ppocrv6_small_dict.txt`, identical for small and medium, taken from the model's `inference.yml`); downloaded from release `models-v1` | Optional second reading of unsure text lines in photos | Apache-2.0 |
+| [NDLOCR-Lite](https://github.com/ndl-lab/ndlocr-lite) text-line recognisers (PARSeq-tiny, `parseq-ndl-24x256-30-tiny-499epoch-261124.onnx` and `parseq-ndl-24x384-50-tiny-278epoch-261124.onnx`) and their character list (7141 characters, bundled as `assets/ocr/ndlmoji_charset.txt`, taken from `NDLmoji.yaml`), by the National Diet Library of Japan (国立国会図書館); downloaded from an identical, checksum-verified copy in release `models-v1`. Only the line recognisers are used; the layout model (which carries a separate DINOv3 licence) is not. | Optional third reading of every Japanese line in photos (rare kanji such as 鯵 鰊, old kana such as ヱ) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — 「NDLOCR-Lite」国立国会図書館, used unchanged |
 | [ReazonSpeech k2 v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2) (Zipformer transducer, int8 files of sherpa-onnx's `sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`); downloaded from an identical, checksum-verified copy in release `models-v1` | Japanese speech recognition (对话, 收听, 自检) when downloaded | Apache-2.0 |
 | [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunAudioLLM, Alibaba), int8, packaged by sherpa-onnx as `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17`; downloaded from an identical, checksum-verified copy in release `models-v1` | Chinese speech recognition (对话, 自检) when downloaded | [FunASR Model Open Source License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) (free use with attribution; model name kept) |
 
@@ -63,9 +64,13 @@ RTranslator's author.
 - [FLEURS](https://huggingface.co/datasets/google/fleurs) Japanese and Mandarin test sets (CC BY 4.0), read speech
   mixed with other FLEURS voices and noise, used to compare speech recognisers (`ci` notes in NOTES.md).
 
-## Test images (ci/testset, assets/selfcheck/dense_menu.jpg, assets/selfcheck/wood_boards.jpg)
+## Test images (ci/testset, ci/testset2, assets/selfcheck/dense_menu.jpg, assets/selfcheck/wood_boards.jpg)
 - Rendered by `ci/testset/make_testset.py` with fonts from github.com/google/fonts under the SIL Open Font
   License 1.1 (Yusei Magic, Zen Kurenaido, Klee One, Noto Serif JP, DotGothic16, Reggae One). No font files
   are shipped in the app.
 - `ci/testset/imgs/11_real_photo_food_words.jpg`: `doc/imgs/japan_2.jpg` from PaddleOCR release/2.7,
   Apache-2.0, https://github.com/PaddlePaddle/PaddleOCR
+- `ci/testset2/imgs`: 60 held-out images rendered by `ci/testset2/make_testset2.py` (notices on short centred
+  lines, rare kanji, mixed kana, katakana, prices) with IPAGothic (IPA Font License 1.0, not shipped) and the
+  same OFL fonts. Used to measure photo reading. Not used to build the dictionary; its four paragraph failures
+  led to two general layout rules (「…の上」 continues a sentence, line-final 「てす」 is 「です」).

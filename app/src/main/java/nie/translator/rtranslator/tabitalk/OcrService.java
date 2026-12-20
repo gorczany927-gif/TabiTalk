@@ -67,6 +67,17 @@ public final class OcrService {
                     Log.e(TAG, "second recogniser not loaded", t);
                 }
             }
+            File ja = ModelCatalog.installDir(app, ModelCatalog.OCR_JA);
+            if (ModelCatalog.isInstalled(ja, ModelCatalog.OCR_JA)) {
+                try {
+                    engine.setParseq(new nie.translator.rtranslator.tabitalk.ocr.ParseqRecognizer(
+                            new File(ja, "parseq-ndl-24x256-30.onnx").getAbsolutePath(),
+                            new File(ja, "parseq-ndl-24x384-50.onnx").getAbsolutePath(),
+                            app.getAssets().open("ocr/ndlmoji_charset.txt"), JapaneseVoice.numThreads()));
+                } catch (Throwable t) {
+                    Log.e(TAG, "NDLOCR recogniser not loaded", t);
+                }
+            }
             Log.i(TAG, "OCR loaded in " + (System.currentTimeMillis() - t0) + " ms");
         }
         return engine;
@@ -82,7 +93,13 @@ public final class OcrService {
 
     /** Blocking OCR of a bitmap. Synchronized with {@link #release()}, so memory is never freed mid-run. */
     public synchronized List<OcrEngine.Line> recognize(Bitmap bitmap, OcrEngine.Timing timing) throws Exception {
-        return engine().run(toRgb(bitmap), timing);
+        OcrEngine e = engine();
+        e.parseqEnabled = false;   // live camera: speed first, the photo mode does the thorough reading
+        try {
+            return e.run(toRgb(bitmap), timing);
+        } finally {
+            e.parseqEnabled = true;
+        }
     }
 
     /**
@@ -93,10 +110,12 @@ public final class OcrService {
         OcrEngine e = engine();
         int old = e.maxSideLen;
         e.maxSideLen = PHOTO_DETECT_SIDE;
+        e.parseqOnAllLines = true;   // photos: NDLOCR reads every line (about twice the recognition time)
         try {
             return e.run(toRgb(bitmap), timing);
         } finally {
             e.maxSideLen = old;
+            e.parseqOnAllLines = false;
         }
     }
 
@@ -115,8 +134,15 @@ public final class OcrService {
         return menuEngine;
     }
 
+    /** Live camera frames: quick reading only (no NDLOCR pass). */
     public synchronized List<OcrEngine.Line> recognize(RgbImage image, OcrEngine.Timing timing) throws Exception {
-        return engine().run(image, timing);
+        OcrEngine e = engine();
+        e.parseqEnabled = false;
+        try {
+            return e.run(image, timing);
+        } finally {
+            e.parseqEnabled = true;
+        }
     }
 
     public static RgbImage toRgb(Bitmap bitmap) {

@@ -52,6 +52,7 @@ public class OcrEval {
             if (f.contains("IPAGothic") || f.contains("Noto Sans CJK") || f.contains("WenQuanYi")) { cjk = new Font(f, Font.PLAIN, 18); break; }
         }
         int items = 0, read = 0, separate = 0, paras = 0, parasOk = 0;
+        long strictLen = 0, strictEdits = 0; int strictExact = 0, strictN = 0;
         long totalMs = 0;
         StringBuilder report = new StringBuilder();
         List<Path> images = new ArrayList<>();
@@ -63,6 +64,13 @@ public class OcrEval {
             if (System.getProperty("det.thresh") != null) e.post.thresh = Float.parseFloat(System.getProperty("det.thresh"));
             if (System.getProperty("det.box") != null) e.post.boxThresh = Float.parseFloat(System.getProperty("det.box"));
             if (System.getProperty("det.unclip") != null) e.post.unclipRatio = Float.parseFloat(System.getProperty("det.unclip"));
+            if (System.getProperty("ndl30") != null) {
+                e.setParseq(new ParseqRecognizer(System.getProperty("ndl30"), System.getProperty("ndl50"),
+                        new FileInputStream(System.getProperty("ndl.charset")), 4));
+                if (System.getProperty("ndl.min") != null) e.parseqMinConfidence = Float.parseFloat(System.getProperty("ndl.min"));
+                if (System.getProperty("ndl.below") != null) e.parseqBelow = Float.parseFloat(System.getProperty("ndl.below"));
+                e.parseqOnAllLines = Boolean.getBoolean("ndl.all");
+            }
             if (System.getProperty("rec2") != null) {
                 e.setSecondRecognizer(System.getProperty("rec2"), new FileInputStream(System.getProperty("rec2.dict")), 4);
                 if (System.getProperty("rec2.below") != null) e.secondOpinionBelow = Float.parseFloat(System.getProperty("rec2.below"));
@@ -105,10 +113,21 @@ public class OcrEval {
                         double c = coverage(want, bt.get(k));
                         if (c > bestCov) { bestCov = c; best = k; }
                     }
+                    // strict: code points, only whitespace removed; the block that covers it best
+                    String wantRaw = t[1].replaceAll("\\s", "");
+                    String gotRaw = best >= 0 ? blocks.get(best).text().replaceAll("\\s", "") : "";
+                    strictLen += wantRaw.codePointCount(0, wantRaw.length());
+                    strictEdits += editDistance(wantRaw, gotRaw);
+                    if (wantRaw.equals(gotRaw)) strictExact++;
+                    strictN++;
                     if (t[0].equals("para")) {
                         paras++;
                         boolean ok = best >= 0 && bestCov >= 0.85 && bt.get(best).length() <= want.length() * 1.2;
-                        if (ok) parasOk++; else misses.append(" [段落没合成一段]");
+                        if (ok) parasOk++; else {
+                            misses.append(" [段落没合成一段]");
+                            if (System.getProperty("dumpBoxes") != null) for (OcrLayout.Block bb : blocks) for (OcrEngine.Line ll : bb.lines)
+                                System.out.printf("    box %s x%.0f-%.0f y%.0f-%.0f h%.0f%n", ll.text, ll.box.minX(), ll.box.maxX(), ll.box.minY(), ll.box.maxY(), ll.box.height());
+                        }
                         continue;
                     }
                     iN++; items++;
@@ -143,6 +162,9 @@ public class OcrEval {
                 ImageIO.write(bi, "png", out.resolve(base + "_overlay.png").toFile());
             }
         }
+        System.out.printf(Locale.ROOT, "STRICT code-point CER %.1f%% (%d edits / %d chars), exact %d/%d%n",
+                100.0 * strictEdits / Math.max(1, strictLen), strictEdits, strictLen, strictExact, strictN);
+        report.append(String.format(Locale.ROOT, "STRICT code-point CER %.1f%%, exact %d/%d%n", 100.0 * strictEdits / Math.max(1, strictLen), strictExact, strictN));
         double rr = items == 0 ? 1 : (double) read / items, sr = read == 0 ? 1 : (double) separate / read;
         String sum = String.format(Locale.ROOT, "TOTAL read %d/%d (%.0f%%), own block %d/%d (%.0f%%), paragraphs %d/%d, %d ms for %d images",
                 read, items, rr * 100, separate, read, sr * 100, parasOk, paras, totalMs, images.size());
@@ -153,5 +175,19 @@ public class OcrEval {
             System.out.println("FAILED: below minimum (read " + minRead + ", own block " + minSep + ", all paragraphs)");
             System.exit(1);
         }
+    }
+
+    /** Levenshtein distance over code points. */
+    static int editDistance(String a, String b) {
+        int[] x = a.codePoints().toArray(), y = b.codePoints().toArray();
+        int[] prev = new int[y.length + 1], cur = new int[y.length + 1];
+        for (int j = 0; j <= y.length; j++) prev[j] = j;
+        for (int i = 1; i <= x.length; i++) {
+            cur[0] = i;
+            for (int j = 1; j <= y.length; j++)
+                cur[j] = Math.min(Math.min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1));
+            int[] t = prev; prev = cur; cur = t;
+        }
+        return prev[y.length];
     }
 }

@@ -42,22 +42,15 @@ import com.konovalov.vad.silero.VadSilero;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.TTS;
-import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer;
-import nie.translator.rtranslator.voice_translation.neural_networks.voice.RecognizerListener;
 
 /**
- * 收听 (listen mode): listens to Japanese continuously, cuts it into sentences with the Silero VAD
- * ({@link VadSegmenter}), recognises each piece with Whisper and translates it into Chinese.
- * Runs as a foreground service with a notification so Android doesn't stop it with the screen off.
+ * 收听 (listen mode): a foreground service that records continuously and hands the frames to
+ * {@link ListenEngine}, which cuts, recognises and translates them on separate threads. Runs with a
+ * notification so Android doesn't stop it with the screen off.
  */
 public class ListenService extends Service {
     private static final String TAG = "TabiTalkListen";
@@ -65,17 +58,9 @@ public class ListenService extends Service {
     private static final int NOTIFICATION_ID = 7301;
     static final int SAMPLE_RATE = 16000, FRAME = 512;
 
-    /** A subtitle line. */
-    public static final class Line {
-        public final long time;
-        public volatile String japanese;
-        public volatile String chinese;   // null while translating
-        Line(long time, String japanese) { this.time = time; this.japanese = japanese; }
-    }
-
     /** What the screen shows; also kept while the screen is closed. */
     public static final class State {
-        public final List<Line> lines = new ArrayList<>();
+        public volatile List<ListenEngine.Row> lines = new ArrayList<>();   // the engine's rows (synchronize on it)
         public volatile boolean running;
         public volatile float level;          // 0..1
         public volatile boolean hearingSpeech;
@@ -83,20 +68,20 @@ public class ListenService extends Service {
         public volatile boolean speakChinese;
         public volatile String partial = "";      // words of the sentence still being spoken (not yet final)
         public final java.util.concurrent.atomic.AtomicInteger waiting = new java.util.concurrent.atomic.AtomicInteger();  // pieces heard, not yet done
+        public volatile String counters = "";     // for the self-check report: no speech content
         public volatile int version;          // bumps on every change
     }
 
     public static final State state = new State();
-    private static final int MAX_LINES = 300;
+    private static int sessionCounter;
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "tabitalk-listen-asr"));
-    private final ExecutorService partialWorker = Executors.newSingleThreadExecutor(r -> new Thread(r, "tabitalk-listen-partial"));
-    private final java.util.concurrent.atomic.AtomicBoolean partialBusy = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean stop;
     private Thread audioThread;
+    @Nullable private ListenEngine engine;
     @Nullable private TTS tts;
     private boolean ttsReady;
+    private long sessionStart = System.currentTimeMillis();
 
     public static void start(Context c) {
         Intent i = new Intent(c, ListenService.class);
@@ -116,7 +101,8 @@ public class ListenService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startAsForeground();
-        ((Global) getApplication()).ensureEngineStarted();
+        Global g = (Global) getApplication();
+        g.ensureEngineStarted();
         if (audioThread == null) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 setStatus("没有麦克风权限，收听用不了。");
@@ -125,7 +111,11 @@ public class ListenService extends Service {
             }
             stop = false;
             state.running = true;
+            engine = buildEngine(g);
+            state.lines = engine.rows;
+            state.partial = "";
             changed();
+            engine.start(++sessionCounter);
             audioThread = new Thread(this::audioLoop, "tabitalk-listen-mic");
             audioThread.start();
             tts = new TTS(this, new TTS.InitListener() {
@@ -134,6 +124,47 @@ public class ListenService extends Service {
             });
         }
         return START_NOT_STICKY;
+    }
+
+    private ListenEngine buildEngine(Global g) {
+        VadSilero vad = g.getVad();
+        ListenPipeline pipe = new ListenPipeline(SAMPLE_RATE, FRAME);
+        SherpaAsr japanese = SherpaAsr.japanese(this);
+        // With ReazonSpeech every sound is kept and only cut at pauses (it doesn't invent words in silence);
+        // with Whisper only the detected speech is sent, as Whisper makes up text from noise.
+        boolean better = japanese.isInstalled();
+        pipe.keepEverything = better;
+        ListenEngine.Recognizer asr = new ListenEngine.Recognizer() {
+            @Override public String recognize(float[] audio) throws Exception {
+                if (better) {
+                    String t = japanese.recognize(audio);
+                    if (t != null) return t;      // on failure fall back to Whisper below
+                }
+                if (!Asr.waitReady(g, 30000)) {
+                    setStatus("语音识别模型没加载好：请回首页，等一会儿再试。");
+                    return null;
+                }
+                return Asr.recognizeWhisper(g, audio, "jpn");
+            }
+            @Override public boolean inventsTextInNoise() { return !better; }
+        };
+        ListenEngine.Translator mt = ja -> new AppTranslator(g).translate(ja, "jpn", "zho");
+        ListenEngine.Listener ui = new ListenEngine.Listener() {
+            @Override public void changed() {
+                ListenEngine e = engine;
+                if (e != null) {
+                    state.partial = e.partial;
+                    state.waiting.set(e.waiting());
+                    state.counters = e.stats.summary();
+                }
+                ListenService.changed();
+            }
+            @Override public void status(String s) { setStatus(s); }
+            @Override public void translated(ListenEngine.Row row) {
+                if (state.speakChinese && row.chinese != null) speakChinese(row.chinese);
+            }
+        };
+        return new ListenEngine(SAMPLE_RATE, FRAME, pipe, f -> vad != null && vad.isSpeech(f), asr, mt, ui);
     }
 
     private void startAsForeground() {
@@ -157,50 +188,58 @@ public class ListenService extends Service {
         }
     }
 
+    /**
+     * Stop: the microphone is released at once (the mic thread ends within one read), the last piece is cut,
+     * and everything already heard is still recognised and translated in the background; history is saved
+     * once that is done (at most 2 minutes), never blocking the main thread.
+     */
     @Override
     public void onDestroy() {
         stop = true;
-        if (audioThread != null) {
-            try { audioThread.join(1500); } catch (InterruptedException ignored) { }
-        }
-        worker.shutdown();
-        partialWorker.shutdown();
-        state.partial = "";
-        state.waiting.set(0);
-        if (tts != null) tts.shutdown();
         state.running = false;
         state.level = 0;
         state.hearingSpeech = false;
+        final ListenEngine e = engine;
+        final long start = sessionStart;
+        engine = null;
+        if (e != null) {
+            new Thread(() -> {
+                try {
+                    if (audioThread != null) audioThread.join(1500);
+                    e.finishInput();
+                    if (!e.awaitIdle(120_000)) Log.w(TAG, "stopped with work left: " + e.stats.summary());
+                } catch (InterruptedException ignored) {
+                } finally {
+                    state.waiting.set(0);
+                    state.partial = "";
+                    state.counters = e.stats.summary();
+                    changed();
+                    saveSessionToHistory(e, start);
+                    e.shutdown();
+                }
+            }, "tabitalk-listen-finish").start();
+        }
+        if (tts != null) tts.shutdown();
         changed();
-        saveSessionToHistory();
         super.onDestroy();
     }
 
-    private void saveSessionToHistory() {
+    private void saveSessionToHistory(ListenEngine e, long start) {
         StringBuilder ja = new StringBuilder(), zh = new StringBuilder();
-        synchronized (state.lines) {
-            for (Line l : state.lines) {
-                if (l.time < sessionStart) continue;
+        synchronized (e.rows) {
+            for (ListenEngine.Row l : e.rows) {
                 ja.append(l.japanese).append('\n');
                 if (l.chinese != null) zh.append(l.chinese).append('\n');
             }
         }
-        if (ja.length() > 0) History.add(this, "收听", ja.toString(), zh.toString());
+        if (ja.length() > 0) History.add(getApplicationContext(), "收听", ja.toString(), zh.toString());
     }
 
-    private long sessionStart = System.currentTimeMillis();
-
-    // ---------- microphone → VAD → pieces ----------
-
-    /** Frames recorded but not yet looked at; the microphone never waits for recognition. */
-    private final java.util.concurrent.LinkedBlockingDeque<short[]> frames = new java.util.concurrent.LinkedBlockingDeque<>();
-    private static final int MAX_QUEUED_FRAMES = 60 * SAMPLE_RATE / FRAME;   // 60 s
+    // ---------- microphone ----------
 
     /**
-     * Two threads: this one only reads the microphone (high priority, 4 s buffer) and queues the frames;
-     * {@link #processLoop} runs the voice detector and cuts sentences. Before, both were one thread, so while
-     * the phone was busy recognising the previous sentence the microphone buffer (0.25 s) overflowed and the
-     * next sentence was lost.
+     * Only reads the microphone (high priority, 4 s buffer) and hands frames to the engine, which never blocks;
+     * cutting, recognition and translation run on other threads.
      */
     private void audioLoop() {
         sessionStart = System.currentTimeMillis();
@@ -227,12 +266,11 @@ public class ListenService extends Service {
             main.post(this::stopSelf);
             return;
         }
-        Thread processor = new Thread(this::processLoop, "tabitalk-listen-vad");
-        processor.start();
-        setStatus(isRecognizerReady() ? "正在听…" : "语音识别模型还在加载，稍等…");
+        setStatus("正在听…");
+        ListenEngine e = engine;
         try {
             outer:
-            while (!stop) {
+            while (!stop && e != null) {
                 short[] frame = new short[FRAME];
                 int n = 0;
                 while (n < FRAME && !stop) {
@@ -246,8 +284,9 @@ public class ListenService extends Service {
                     n += r;
                 }
                 if (n < FRAME) continue;
-                frames.offerLast(frame);
-                while (frames.size() > MAX_QUEUED_FRAMES) frames.pollFirst();   // phone far too busy: drop the oldest
+                state.level = AutoGain.levelOf(frame);
+                state.hearingSpeech = e.pipeline().inSpeech();
+                e.offerFrame(frame);
             }
         } catch (Throwable t) {
             Log.e(TAG, "audio", t);
@@ -255,114 +294,7 @@ public class ListenService extends Service {
         } finally {
             try { rec.stop(); } catch (Throwable ignored) { }
             rec.release();
-            frames.offerLast(new short[0]);   // tells processLoop to finish
-            try { processor.join(3000); } catch (InterruptedException ignored) { }
         }
-    }
-
-    /** Voice detection, volume control and sentence cutting on the queued frames. */
-    private void processLoop() {
-        Global global = (Global) getApplication();
-        VadSilero vad = global.getVad();
-        ListenPipeline pipe = new ListenPipeline(SAMPLE_RATE, FRAME);
-        // With ReazonSpeech every sound is kept and only cut at pauses (it doesn't invent words in silence);
-        // with Whisper only the detected speech is sent, as Whisper makes up text from noise.
-        SherpaAsr japanese = SherpaAsr.japanese(this);
-        pipe.keepEverything = japanese.isInstalled();
-        ListenPipeline.Vad detector = f -> vad != null && vad.isSpeech(f);
-        long lastPartial = 0;
-        try {
-            while (true) {
-                short[] frame = frames.pollFirst(500, java.util.concurrent.TimeUnit.MILLISECONDS);
-                if (frame == null) { if (stop) break; else continue; }
-                if (frame.length == 0) break;
-                float[] piece = pipe.offer(frame, detector);
-                state.level = pipe.level();
-                state.hearingSpeech = pipe.inSpeech();
-                if (piece != null) {
-                    submit(piece);
-                } else if (pipe.keepEverything && frames.size() < 8 && state.waiting.get() == 0
-                        && System.currentTimeMillis() - lastPartial > 1200 && !partialBusy.get()) {
-                    // show the words of a sentence that is still going, when nothing else is waiting
-                    float[] pending = pipe.continuous.pending();
-                    if (pending != null && pending.length <= SAMPLE_RATE * 15) {
-                        lastPartial = System.currentTimeMillis();
-                        partialBusy.set(true);
-                        partialWorker.execute(() -> {
-                            try {
-                                String t = japanese.recognize(pending);
-                                if (state.waiting.get() == 0 && t != null) { state.partial = t; changed(); }
-                            } finally {
-                                partialBusy.set(false);
-                            }
-                        });
-                    }
-                }
-            }
-            float[] last = pipe.flush();
-            if (last != null) submit(last);
-        } catch (InterruptedException ignored) {
-        } catch (Throwable t) {
-            Log.e(TAG, "vad", t);
-            setStatus("录音出错了：" + t.getClass().getSimpleName());
-        }
-    }
-
-    private boolean isRecognizerReady() {
-        Global g = (Global) getApplication();
-        return g.getSpeechRecognizer() != null && g.isSpeechRecognizerInitialized();
-    }
-
-    // ---------- piece → Whisper → HY-MT ----------
-
-    private void submit(final float[] audio) {
-        final long time = System.currentTimeMillis() - audio.length * 1000L / SAMPLE_RATE;
-        state.waiting.incrementAndGet();
-        state.partial = "";
-        changed();
-        worker.execute(() -> {
-            try {
-                Global g = (Global) getApplication();
-                if (!Asr.waitReady(g, 30000)) {
-                    setStatus("语音识别模型没加载好：请回首页，等一会儿再试。");
-                    return;
-                }
-                setStatus("正在识别…");
-                String ja = Asr.recognize(g, audio, "jpn");
-                if (ja == null || ja.trim().isEmpty() || isNoise(ja)) {
-                    setStatus("正在听…");
-                    return;
-                }
-                Line line = new Line(time, ja.trim());
-                synchronized (state.lines) {
-                    state.lines.add(line);
-                    while (state.lines.size() > MAX_LINES) state.lines.remove(0);
-                }
-                changed();
-                setStatus("正在翻译…");
-                String zh = new AppTranslator(g).translate(line.japanese, "jpn", "zho");
-                line.chinese = zh == null ? "（没译出来）" : zh.trim();
-                changed();
-                setStatus("正在听…");
-                if (state.speakChinese && zh != null) speakChinese(line.chinese);
-            } catch (InterruptedException ignored) {
-            } catch (Throwable t) {
-                Log.e(TAG, "recognize", t);
-                setStatus("识别出错了：" + t.getClass().getSimpleName());
-            } finally {
-                state.waiting.updateAndGet(w -> Math.max(0, w - 1));
-                changed();
-            }
-        });
-    }
-
-    /** Whisper sometimes "hears" these in noise or music. */
-    static boolean isNoise(String text) {
-        String t = text.replaceAll("[\\s。、！？!?.,…「」]", "");
-        if (t.length() == 0) return true;
-        String[] junk = {"ご視聴ありがとうございました", "ありがとうございました", "チャンネル登録", "字幕"};
-        for (String j : junk) if (t.equals(j)) return true;
-        return false;
     }
 
     private void speakChinese(String text) {

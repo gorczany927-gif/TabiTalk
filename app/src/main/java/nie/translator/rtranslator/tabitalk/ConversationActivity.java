@@ -301,6 +301,7 @@ public class ConversationActivity extends Activity {
     }
 
     @Nullable private Side pendingSide;
+    private volatile int lastVoicedMs;
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
@@ -319,6 +320,7 @@ public class ConversationActivity extends Activity {
         status.setText("jpn".equals(side.lang) ? "正在听日语…" : "正在听中文…");
         new Thread(() -> {
             float[] audio = capture();
+            final int voicedMs = lastVoicedMs;
             main.post(() -> {
                 recording = false;
                 recordingSide = null;
@@ -330,7 +332,7 @@ public class ConversationActivity extends Activity {
             }
             if (isFinishing() || isDestroyed()) return;
             try {
-                worker.execute(() -> process(side, audio));
+                worker.execute(() -> process(side, audio, voicedMs));
             } catch (java.util.concurrent.RejectedExecutionException ignored) {
                 // the screen was closed meanwhile
             }
@@ -357,6 +359,7 @@ public class ConversationActivity extends Activity {
         VadSegmenter seg = new VadSegmenter(RATE, FRAME);
         seg.endSilenceMs = 1200;   // people pause to think mid-sentence; don't cut them off
         seg.preRollMs = 500;
+        seg.minSpeechMs = 120;     // a short 「はい」 or 「えっ」 is a real answer here: the user pressed the button
         seg.maxSegmentMs = 25000;
         short[] frame = new short[FRAME];
         long started = System.currentTimeMillis();
@@ -377,6 +380,7 @@ public class ConversationActivity extends Activity {
                 if (!seg.isInSpeech() && System.currentTimeMillis() - started > 8000) break;
             }
             if (result == null) result = seg.flush();
+            lastVoicedMs = seg.lastVoicedFrames * FRAME * 1000 / RATE;
         } catch (Throwable t) {
             Log.e(TAG, "capture", t);
         } finally {
@@ -387,19 +391,21 @@ public class ConversationActivity extends Activity {
     }
 
     /** Whisper → HY-MT → show on both halves → read the translation aloud. */
-    private void process(Side side, float[] audio) {
+    private void process(Side side, float[] audio, int voicedMs) {
         Global g = (Global) getApplication();
         boolean fromChinese = "zho".equals(side.lang);
         String from = side.lang, to = fromChinese ? "jpn" : "zho";
         try {
             main.post(() -> status.setText("正在识别…"));
-            if (!Asr.waitReady(g, 30000)) {
+            boolean whisper = Asr.usesWhisper(g, from);
+            // only Whisper needs the app's engine to be loaded; the downloaded recognisers load themselves
+            if (whisper && !Asr.waitReady(g, 30000)) {
                 main.post(() -> status.setText("语音识别模型还没加载好：请稍等一会儿再试。"));
                 return;
             }
             long t0 = System.currentTimeMillis();
             String heard = Asr.recognize(g, audio, from);
-            if (heard == null || heard.isEmpty() || ListenService.isNoise(heard)) {
+            if (heard == null || heard.isEmpty() || ListenEngine.isNoise(heard, whisper, voicedMs)) {
                 main.post(() -> status.setText("没听清，请再说一次。"));
                 return;
             }
@@ -420,7 +426,8 @@ public class ConversationActivity extends Activity {
                 other.add(translation, true);
                 status.setText(String.format(java.util.Locale.US, "完成（%.1f 秒）", ms / 1000.0));
                 if (fromChinese) lastJapaneseSaid = translation; else lastChineseSaid = translation;
-                if (autoSpeak) say(translation, to);
+                // don't read it aloud over a turn that has already started: the microphone would hear it
+                if (autoSpeak && !recording) say(translation, to);
             });
             History.add(this, "对话", heard, translation);
         } catch (InterruptedException ignored) {

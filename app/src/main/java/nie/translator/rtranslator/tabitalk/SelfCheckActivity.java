@@ -214,6 +214,8 @@ public class SelfCheckActivity extends Activity {
         boolean jaAsr = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_ASR);
         report.add("日语语音识别（高精度）", jaAsr ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
                 jaAsr ? "已安装，听日语用 ReazonSpeech" : "没有安装：听日语暂时用 Whisper；建议到首页 → 离线准备 下载，错字能少一半");
+        String listen = ListenService.state.counters;
+        if (listen != null && !listen.isEmpty()) report.add("上次收听的统计（不含说话内容）", SelfCheckReport.Status.INFO, -1, listen);
         boolean zhAsr = ModelCatalog.isInstalled(this, ModelCatalog.CHINESE_ASR);
         report.add("中文语音识别（高精度）", zhAsr ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
                 zhAsr ? "已安装，听中文用 SenseVoice" : "没有安装：听中文暂时用 Whisper；建议到首页 → 离线准备 下载，错字少很多");
@@ -564,7 +566,7 @@ public class SelfCheckActivity extends Activity {
             android.graphics.Bitmap bmp = OcrService.loadAsset(this, asset, PhotoTranslateActivity.MAX_SIDE);
             nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Timing timing = new nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Timing();
             long t0 = System.currentTimeMillis();
-            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Line> lines = OcrService.get(this).recognize(bmp, timing);
+            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Line> lines = OcrService.get(this).recognizePhoto(bmp, timing);
             java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block> blocks = nie.translator.rtranslator.tabitalk.ocr.OcrLayout.group(lines);
             long ocrMs = System.currentTimeMillis() - t0;
             StringBuilder all = new StringBuilder();

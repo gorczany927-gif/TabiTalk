@@ -47,6 +47,24 @@ public final class OcrEngine implements Closeable {
     public float secondOpinionMargin = 0.0f;  // the second reading wins only if this much more confident
     private OrtSession rec2;
     private CtcDecoder decoder2;
+    private ParseqRecognizer parseq;
+    /** a NDLOCR-Lite reading replaces the current one when its confidence (a product over characters) reaches this */
+    public float parseqMinConfidence = 0.5f;
+    /** ...and the current reading is less sure than this */
+    public float parseqBelow = 0.85f;
+    public int parseqUsed, parseqTried;
+    /** also read sure lines, to catch characters missing from PP-OCR's alphabet */
+    public boolean parseqOnAllLines = false;
+    public boolean parseqEnabled = true;
+
+    static boolean hasCharacterOutside(String text, CtcDecoder alphabet) {
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            if (Character.isLetter(cp) && !alphabet.knows(cp)) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
+    }
     static final int REC_H = 48, REC_MIN_W = 320, REC_MAX_W = 3200, REC_BATCH = 6;
 
     private final OrtEnvironment env;
@@ -189,6 +207,23 @@ public final class OcrEngine implements Closeable {
                 }
             }
         }
+        if (parseq != null && parseqEnabled) {
+            // Third opinion from a recogniser with a larger Japanese alphabet (鯵, 鰊, ヱ…) on lines still unsure.
+            for (int i = 0; i < n; i++) {
+                CtcDecoder.Result a = results[i];
+                boolean unsure = a == null || a.confidence < parseqBelow;
+                if (!unsure && !parseqOnAllLines) continue;
+                parseqTried++;
+                CtcDecoder.Result b = parseq.read(crops[i]);
+                if (b.text.isEmpty() || b.confidence < parseqMinConfidence) continue;
+                // A sure PP-OCR line is only replaced when NDLOCR read a character PP-OCR cannot output at all
+                // (鯵, 鰊, ヱ…): there PP-OCR is confidently wrong by construction (鰊 → 練).
+                if (!unsure && !hasCharacterOutside(b.text, decoder)) continue;
+                if (a == null || !b.text.equals(a.text)) parseqUsed++;
+                // keep it above the line threshold: its confidence is on another scale than CTC's
+                results[i] = new CtcDecoder.Result(b.text, Math.max(b.confidence, minConfidence));
+            }
+        }
         List<Line> lines = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             CtcDecoder.Result r = results[i];
@@ -238,6 +273,11 @@ public final class OcrEngine implements Closeable {
         decoder2 = new CtcDecoder(readLines(dictionary));
     }
 
+    /** Adds NDLOCR-Lite's recogniser as a further opinion on unsure lines. */
+    public void setParseq(ParseqRecognizer p) {
+        parseq = p;
+    }
+
     public boolean hasSecondRecognizer() {
         return rec2 != null;
     }
@@ -268,5 +308,6 @@ public final class OcrEngine implements Closeable {
         try { det.close(); } catch (Exception ignored) { }
         try { rec.close(); } catch (Exception ignored) { }
         if (rec2 != null) try { rec2.close(); } catch (Exception ignored) { }
+        if (parseq != null) parseq.close();
     }
 }

@@ -175,8 +175,9 @@ public class ListenActivity extends Activity {
         if (partial.getParent() != null) ((android.view.ViewGroup) partial.getParent()).removeView(partial);
         subtitles.addView(partial);
         boolean atBottom = scroll.getScrollY() + scroll.getHeight() >= subtitles.getHeight() - ui.dp(80);
-        List<ListenService.Line> copy;
-        synchronized (s.lines) { copy = new ArrayList<>(s.lines); }
+        List<ListenEngine.Row> copy;
+        List<ListenEngine.Row> src = s.lines;
+        synchronized (src) { copy = new ArrayList<>(src); }
         while (lineViews.size() < copy.size()) {
             LinearLayout box = ui.column();
             box.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(12));
@@ -204,9 +205,9 @@ public class ListenActivity extends Activity {
             lineViews.remove(0);
         }
         for (int i = 0; i < copy.size(); i++) {
-            ListenService.Line l = copy.get(i);
+            ListenEngine.Row l = copy.get(i);
             TextView[] v = lineViews.get(i);
-            v[0].setText(clock.format(new Date(l.time)));
+            v[0].setText(clock.format(new Date(l.wallTimeMs)));
             v[1].setText(l.chinese == null ? "正在翻译…" : l.chinese);
             v[2].setText(l.japanese);
         }

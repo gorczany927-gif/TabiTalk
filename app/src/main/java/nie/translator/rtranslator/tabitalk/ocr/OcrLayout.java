@@ -36,6 +36,7 @@ public final class OcrLayout {
     public static final class Block {
         public final List<OcrEngine.Line> lines = new ArrayList<>();
         public final boolean vertical;
+        boolean joinedByCue;   // some line was added only because the line above ended in a connecting form
         Block(OcrEngine.Line first) { lines.add(first); vertical = first.vertical; }
 
         public String text() {
@@ -81,7 +82,11 @@ public final class OcrLayout {
         String t = text.trim();
         if (t.isEmpty()) return false;
         if (NUMBERS_ONLY.matcher(t).matches()) return false;
-        for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) return true;
+        for (int i = 0; i < t.length(); ) {
+            int cp = t.codePointAt(i);
+            if (Character.isLetter(cp)) return true;   // code points, so 𩸽 (outside the BMP) counts
+            i += Character.charCount(cp);
+        }
         return false;
     }
 
@@ -93,7 +98,11 @@ public final class OcrLayout {
     public static List<Block> group(List<OcrEngine.Line> input) {
         input = joinStackedColumns(input);
         List<OcrEngine.Line> horizontal = new ArrayList<>(), vertical = new ArrayList<>();
-        for (OcrEngine.Line l : input) (l.vertical ? vertical : horizontal).add(l);
+        for (OcrEngine.Line l : input) {
+            String fixed = fixLostDakuten(l.text);
+            if (!fixed.equals(l.text)) l = new OcrEngine.Line(l.box, fixed, l.confidence, l.vertical);
+            (l.vertical ? vertical : horizontal).add(l);
+        }
 
         List<Block> blocks = new ArrayList<>();
         // horizontal: top to bottom, then left to right
@@ -107,8 +116,24 @@ public final class OcrLayout {
                     if (continuesHorizontal(last, line)) { target = b; break; }
                 }
             }
-            if (target == null) hBlocks.add(new Block(line)); else target.lines.add(line);
+            if (target == null) {
+                hBlocks.add(new Block(line));
+            } else {
+                if (!isWrappingLine(target.lines.get(target.lines.size() - 1).text)) target.joinedByCue = true;
+                target.lines.add(line);
+            }
         }
+        // Lines joined only by a connecting ending must together make a finished sentence (…ください, …ます,
+        // 。); otherwise they were separate labels (a grid of words like 「こだわりの」「熟成した」) and are split again.
+        List<Block> checked = new ArrayList<>();
+        for (Block b : hBlocks) {
+            if (b.joinedByCue && !endsSentence(b.lines.get(b.lines.size() - 1).text)) {
+                for (OcrEngine.Line l : b.lines) checked.add(new Block(l));
+            } else {
+                checked.add(b);
+            }
+        }
+        hBlocks = checked;
         // vertical: right to left
         vertical.sort(Comparator.comparingDouble((OcrEngine.Line l) -> -l.box.maxX()).thenComparingDouble(l -> l.box.minY()));
         List<Block> vBlocks = new ArrayList<>();
@@ -134,14 +159,83 @@ public final class OcrLayout {
      */
     static boolean continuesHorizontal(OcrEngine.Line a, OcrEngine.Line b) {
         if (!needsTranslation(a.text) || !needsTranslation(b.text)) return false;
-        if (!isWrappingLine(a.text)) return false;
+        boolean wraps = isWrappingLine(a.text);
+        boolean cue = !wraps && continuesJapanese(a.text, b.text);
+        if (!wraps && !cue) return false;
         double ha = a.box.height(), hb = b.box.height();
         double h = Math.min(ha, hb);
         if (hb > ha * 1.25 || hb < ha / 1.25) return false;
         double gap = b.box.minY() - a.box.maxY();
-        if (gap < -0.3 * h || gap > 0.45 * h) return false;
-        if (b.box.width() > a.box.width() * 1.15) return false;   // a wrapped line is the widest of its paragraph
-        return Math.abs(b.box.minX() - a.box.minX()) < 1.0 * h;
+        if (gap < -0.3 * h || gap > (cue ? 0.8 : 0.45) * h) return false;
+        if (wraps && b.box.width() > a.box.width() * 1.15) return false;   // a wrapped line is the widest of its paragraph
+        boolean leftAligned = Math.abs(b.box.minX() - a.box.minX()) < 1.0 * h;
+        boolean centred = Math.abs(b.box.centerX() - a.box.centerX()) < 1.0 * h;   // signs are often centred
+        return leftAligned || (cue && centred);
+    }
+
+    private static final Pattern HAS_DIGIT_OR_PRICE = Pattern.compile("[0-9０-９¥￥$円]");
+    private static final String[] CONTINUING_ENDS = {
+            "は", "が", "を", "に", "へ", "で", "と", "も", "の", "て", "し", "、", "，", "から", "まで", "より", "など",
+            "ため", "ので", "けど", "たら", "れば", "ず", "際", "場合", "時",
+            // 「お買い求めの上」「ご確認の上」「ご利用の後」: the sentence goes on in the next line
+            "の上", "のうえ", "の後", "のあと", "の際", "の前に"};
+
+    /**
+     * The recogniser sometimes drops the two dots of で/だ/ざ at the end of a polite sentence
+     * (「三十分前てす」「お待ちくたさい」). These endings do not exist in Japanese, so they are put back.
+     * Only whole endings at the end of a line are changed, never a single kana in the middle.
+     */
+    private static final String[][] LOST_DAKUTEN = {
+            {"てした", "でした"}, {"てす", "です"}, {"くたさい", "ください"}, {"くたさいませ", "くださいませ"},
+            {"ませんてした", "ませんでした"}, {"てございます", "でございます"}};
+
+    static String fixLostDakuten(String text) {
+        String t = text;
+        String tail = "";
+        while (!t.isEmpty() && "。．！!？?".indexOf(t.charAt(t.length() - 1)) >= 0) {
+            tail = t.charAt(t.length() - 1) + tail;
+            t = t.substring(0, t.length() - 1);
+        }
+        for (String[] f : LOST_DAKUTEN) {
+            if (t.endsWith(f[0]) && t.length() > f[0].length()) return t.substring(0, t.length() - f[0].length()) + f[1] + tail;
+        }
+        return text;
+    }
+
+    /**
+     * Short lines of one sentence broken by layout, as on a notice: 「ご利用の際は／こちらで／お待ちください」.
+     * The line above ends in a particle or a connecting form (so the sentence is not finished), and neither
+     * line has a price or number (menu items like 「ラーメン 850円／カレー 900円」 never merge).
+     */
+    static boolean continuesJapanese(String above, String below) {
+        String a = above.trim(), b = below.trim();
+        if (a.isEmpty() || b.isEmpty()) return false;
+        if (HAS_DIGIT_OR_PRICE.matcher(a).find() || HAS_DIGIT_OR_PRICE.matcher(b).find()) return false;
+        if (!hasJapanese(a) || !hasJapanese(b)) return false;
+        char first = b.charAt(0);
+        if ("【［[■●・※★☆◆◇-－".indexOf(first) >= 0) return false;
+        for (String end : CONTINUING_ENDS) if (a.endsWith(end)) return true;
+        return false;
+    }
+
+    private static final String[] SENTENCE_ENDS = {"。", "．", "！", "!", "？", "?", "ください", "下さい", "ます", "ません",
+            "です", "ました", "でした", "ません。", "お願いします", "願います", "ご遠慮ください", "禁止", "注意"};
+
+    static boolean endsSentence(String text) {
+        String t = text.trim();
+        for (String e : SENTENCE_ENDS) if (t.endsWith(e)) return true;
+        return false;
+    }
+
+    /** Has kana or kanji (supplementary-plane kanji like 𩸽 included). */
+    public static boolean hasJapanese(String s) {
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            Character.UnicodeScript sc = Character.UnicodeScript.of(cp);
+            if (sc == Character.UnicodeScript.HIRAGANA || sc == Character.UnicodeScript.KATAKANA || sc == Character.UnicodeScript.HAN) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
     }
 
     /**
@@ -193,14 +287,21 @@ public final class OcrLayout {
     }
 
     /**
-     * A line that can continue on the next one: long (≥ 10 characters) and not a 【heading】; a line
+     * A line that can continue on the next one: long (≥ 14 characters) and not a 【heading】; a line
      * that ends a sentence only counts when it is very long (≥ 16), as in a notice with several sentences.
      * Menu items, labels and names are shorter, so they never merge.
      */
     static boolean isWrappingLine(String text) {
+        return isWrappingLine(text, 14);
+    }
+
+    /** @param minLetters 14 for horizontal lines; vertical columns are shorter (10) */
+    static boolean isWrappingLine(String text, int minLetters) {
         String t = text.trim();
         int n = letters(t);
-        if (n < 10) return false;
+        // Dish names reach 10-13 characters (きのこクリームパスタ, 黒毛和牛上カルビ盛り合わせ); a line shorter
+        // than 14 only continues when it ends in a connecting form (see continuesJapanese).
+        if (n < minLetters) return false;
         if (t.startsWith("【") || t.startsWith("［") || t.startsWith("[") || t.startsWith("■") || t.startsWith("●") || t.startsWith("・")) return false;
         char last = t.charAt(t.length() - 1);
         boolean endsSentence = "。．.！!？?」』）)】".indexOf(last) >= 0;
@@ -209,7 +310,11 @@ public final class OcrLayout {
 
     static int letters(String s) {
         int n = 0;
-        for (int i = 0; i < s.length(); i++) if (Character.isLetterOrDigit(s.charAt(i))) n++;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            if (Character.isLetterOrDigit(cp)) n++;
+            i += Character.charCount(cp);
+        }
         return n;
     }
 
@@ -219,7 +324,7 @@ public final class OcrLayout {
      * (one dish per column, columns close together) must stay one block per dish.
      */
     static boolean continuesVertical(OcrEngine.Line a, OcrEngine.Line b) {
-        if (!isWrappingLine(a.text)) return false;
+        if (!isWrappingLine(a.text, 10)) return false;
         double wa = a.box.width(), wb = b.box.width();
         double w = Math.min(wa, wb);
         if (wb > wa * 1.25 || wb < wa / 1.25) return false;

@@ -33,6 +33,7 @@ public final class ListenPipeline {
     /** true: keep every sound and let the recogniser sort out silence (for ReazonSpeech); false: VAD pieces. */
     public boolean keepEverything;
     private float level;
+    private long samplesIn;
 
     public ListenPipeline(int sampleRate, int frameSamples) {
         int perSecond = Math.max(1, sampleRate / frameSamples);
@@ -56,6 +57,7 @@ public final class ListenPipeline {
 
     /** Feeds one raw frame; returns a finished piece of speech (float samples) or null. */
     public float[] offer(short[] raw, Vad vad) {
+        samplesIn += raw.length;
         level = AutoGain.levelOf(raw);
         short[] frame = gain.apply(raw);
         boolean voice = vad.isSpeech(frame);
@@ -70,6 +72,21 @@ public final class ListenPipeline {
 
     public float[] flush() {
         return keepEverything ? continuous.flush() : segmenter.flush();
+    }
+
+    /** Sample position (since start) where the piece returned last ends. */
+    public long lastPieceEnd() {
+        return samplesIn - (keepEverything ? continuous.bufferedSamples() : segmenter.bufferedSamples());
+    }
+
+    /** Milliseconds of detected speech in the piece returned last. */
+    public int lastPieceVoicedMs(int sampleRate) {
+        int f = keepEverything ? continuous.lastVoicedFrames : segmenter.lastVoicedFrames;
+        return (int) (f * (long) segmenter.frameSamples * 1000 / sampleRate);
+    }
+
+    public long samplesIn() {
+        return samplesIn;
     }
 
     public boolean inSpeech() {

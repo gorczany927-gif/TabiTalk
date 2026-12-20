@@ -38,6 +38,8 @@ public final class VadSegmenter {
     private final ArrayDeque<short[]> preRoll = new ArrayDeque<>();
     private final java.util.ArrayList<short[]> current = new java.util.ArrayList<>();
     private boolean inSpeech;
+    /** Detected-speech frames in the piece returned last (evidence that it holds real speech). */
+    public int lastVoicedFrames;
     private int speechFrames;
     private int silenceFrames;
 
@@ -99,6 +101,7 @@ public final class VadSegmenter {
             double r = LoudnessGate.rms(current.get(i));
             if (r <= bestRms) { bestRms = r; best = i; }   // the latest of equally quiet frames
         }
+        lastVoicedFrames = speechFrames;
         java.util.List<short[]> head = new java.util.ArrayList<>(current.subList(0, best + 1));
         java.util.List<short[]> tail = new java.util.ArrayList<>(current.subList(best + 1, n));
         float[] out = toFloat(head);
@@ -110,12 +113,18 @@ public final class VadSegmenter {
         return out;
     }
 
+    /** Samples held back for the next piece (not yet returned). */
+    public int bufferedSamples() {
+        return (inSpeech ? current.size() : preRoll.size()) * frameSamples;
+    }
+
     /** Ends the current piece now (e.g. when listening stops). */
     public float[] flush() {
         return inSpeech ? finish(false) : null;
     }
 
     private float[] finish(boolean continuing) {
+        lastVoicedFrames = speechFrames;
         boolean enough = speechFrames >= frames(minSpeechMs);
         float[] out = enough ? toFloat(current) : null;
         current.clear();

@@ -58,6 +58,20 @@ final class Asr {
         }
     }
 
+    /** Whisper only (the app's own recogniser), for when a better engine is missing or failed. */
+    @Nullable
+    static String recognizeWhisper(Global g, float[] audio16k, String languageCode) throws InterruptedException {
+        synchronized (LOCK) {
+            return recognizeLocked(g, audio16k, languageCode);
+        }
+    }
+
+    /** true when speech in this language goes to Whisper (no better engine downloaded). */
+    static boolean usesWhisper(Global g, String languageCode) {
+        SherpaAsr better = SherpaAsr.forLanguage(g, languageCode);
+        return better == null || !better.isInstalled();
+    }
+
     static boolean isJapanese(@Nullable String code) {
         return code != null && (code.startsWith("ja") || code.startsWith("jpn"));
     }
