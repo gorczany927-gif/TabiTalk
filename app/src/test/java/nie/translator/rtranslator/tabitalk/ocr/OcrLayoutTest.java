@@ -133,4 +133,27 @@ public class OcrLayoutTest {
         assertTrue(OcrLayout.needsTranslation("税込980円"));
         assertTrue(OcrLayout.needsTranslation("ラーメン"));
     }
+
+    /** Real detector output on ci/testset 06: 冷奴 and 枝豆 side by side came back as 枝冷 + 豆 + 奴. */
+    @Test
+    public void sideBySideShortColumnsAreRebuilt() {
+        List<OcrEngine.Line> lines = Arrays.asList(
+                h("枝冷", 241, 45, 404, 116),
+                v("茶碗蒸し", 502, 45, 570, 293),
+                v("赤だし", 416, 47, 484, 232),
+                v("焼き茄子", 160, 48, 234, 292),
+                v("だし巻き", 77, 51, 144, 292),
+                h("豆", 251, 101, 314, 168),
+                h("奴", 333, 108, 395, 166));
+        assertEquals(Arrays.asList("茶碗蒸し", "赤だし", "冷奴", "枝豆", "焼き茄子", "だし巻き"), texts(OcrLayout.group(lines)));
+    }
+
+    @Test
+    public void horizontalPageIsLeftAlone() {
+        List<OcrEngine.Line> lines = Arrays.asList(
+                h("和食", 100, 100, 200, 150),
+                h("一", 100, 160, 140, 200),
+                h("品", 160, 160, 200, 200));
+        assertEquals(3, OcrLayout.group(lines).size());
+    }
 }

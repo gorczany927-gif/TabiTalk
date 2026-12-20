@@ -84,6 +84,7 @@ public final class OcrLayout {
 
     /** Lines in reading order, grouped into blocks. */
     public static List<Block> group(List<OcrEngine.Line> input) {
+        input = joinStackedColumns(input);
         List<OcrEngine.Line> horizontal = new ArrayList<>(), vertical = new ArrayList<>();
         for (OcrEngine.Line l : input) (l.vertical ? vertical : horizontal).add(l);
 
@@ -134,6 +135,54 @@ public final class OcrLayout {
         if (gap < -0.3 * h || gap > 0.45 * h) return false;
         if (b.box.width() > a.box.width() * 1.15) return false;   // a wrapped line is the widest of its paragraph
         return Math.abs(b.box.minX() - a.box.minX()) < 1.0 * h;
+    }
+
+    /**
+     * Short vertical labels standing side by side (two-character menu boards like 冷奴 and 枝豆) fool the
+     * detector: it reads the top characters as one horizontal word ("枝冷") and the bottom ones as single
+     * characters. On a page that is mostly vertical, such a word with one single character under each of its
+     * characters is turned back into columns (枝+豆, 冷+奴).
+     */
+    static List<OcrEngine.Line> joinStackedColumns(List<OcrEngine.Line> in) {
+        int vert = 0;
+        for (OcrEngine.Line l : in) if (l.vertical) vert++;
+        if (vert * 2 < in.size() || vert < 2) return in;
+        List<OcrEngine.Line> out = new ArrayList<>(in);
+        for (OcrEngine.Line top : in) {
+            if (top.vertical) continue;
+            String t = top.text.trim();
+            int n = t.codePointCount(0, t.length());
+            if (n < 2 || n > 4 || !out.contains(top)) continue;
+            double cw = top.box.width() / n, h = top.box.height();
+            if (cw < 0.6 * h || cw > 1.6 * h) continue;          // characters must be roughly square
+            OcrEngine.Line[] below = new OcrEngine.Line[n];
+            int found = 0;
+            for (OcrEngine.Line b : in) {
+                if (b == top || b.vertical || !out.contains(b)) continue;
+                String bt = b.text.trim();
+                if (bt.codePointCount(0, bt.length()) != 1) continue;
+                double gap = b.box.minY() - top.box.maxY();
+                if (gap < -0.5 * h || gap > 0.6 * h) continue;
+                if (b.box.height() > 1.5 * h || b.box.height() < 0.5 * h) continue;
+                int col = (int) Math.floor((b.box.centerX() - top.box.minX()) / cw);
+                if (col < 0 || col >= n || below[col] != null) continue;
+                below[col] = b;
+                found++;
+            }
+            if (found != n) continue;
+            out.remove(top);
+            int[] cps = t.codePoints().toArray();
+            for (int i = 0; i < n; i++) {
+                OcrEngine.Line b = below[i];
+                out.remove(b);
+                double left = Math.min(top.box.minX() + i * cw, b.box.minX());
+                double right = Math.max(top.box.minX() + (i + 1) * cw, b.box.maxX());
+                Quad q = Quad.rect(left, top.box.minY(), right, Math.max(b.box.maxY(), top.box.minY() + 1.51 * (right - left)));
+                out.add(new OcrEngine.Line(q, new String(Character.toChars(cps[i])) + b.text.trim(),
+                        Math.min(top.confidence, b.confidence), true));
+            }
+        }
+        return out;
     }
 
     /**

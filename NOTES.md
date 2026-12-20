@@ -210,6 +210,9 @@ of the CI build; the workflow caches it with ccache.
   (2 segments of 7 s instead of 5, 68% at 5 dB); with `LoudnessGate` (frame must be 2× the 20th percentile of
   the last 4 s) 5/5 segments, 92% at 5 dB, 82% with echo, 50% at 0 dB. Note: the app's Whisper is
   RTranslator's own export of the same model size, so phone numbers can differ.
+- v1.0.2: `OcrLayout.joinStackedColumns` rebuilds side-by-side 2–4 character vertical labels that the
+  detector reads as one horizontal word plus single characters below (only on mostly-vertical pages).
+  Eval: read 161/162, own block 154/161.
 - Self-check adds 密集菜单, 竖排木牌菜单 and 嘈杂环境识别 (NoiseMixer, 8 dB pass/fail and 3 dB + echo as info).
 
 ## Build and signing (CI)

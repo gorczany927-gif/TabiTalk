@@ -12,6 +12,6 @@ build that reads less than 95% of items, or keeps less than 95% of them in their
   `python3 make_testset.py <fonts dir> <out dir>`.
 - 11: real photo `doc/imgs/japan_2.jpg` from PaddleOCR release/2.7 (Apache-2.0).
 
-Known misses (2026-12-20): two-character vertical boards standing side by side (冷奴/枝豆) are read as one
-word by the detector; a small low-contrast ticket-machine button (醤油ラーメン); words touching each other
-in the word-cloud photo come out as one box.
+Known misses (2026-12-20): a small low-contrast ticket-machine button (醤油ラーメン); words touching each
+other in the word-cloud photo come out as one box. (Side-by-side two-character vertical boards, read by the
+detector as one word, are rebuilt by `OcrLayout.joinStackedColumns`.)
