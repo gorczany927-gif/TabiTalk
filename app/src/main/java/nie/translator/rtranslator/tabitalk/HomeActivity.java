@@ -42,11 +42,13 @@ public class HomeActivity extends Activity {
         JapaneseVoice.get(this).preload();  // so the first Japanese sentence in 对话 starts quickly
         boolean voice = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
         boolean ocr = ModelCatalog.isInstalled(this, ModelCatalog.OCR);
-        if (prepValue != null) prepValue.setText(voice && ocr ? "已就绪" : "需下载");
+        boolean asr = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_ASR);
+        if (prepValue != null) prepValue.setText(voice && ocr && asr ? "已就绪" : "需下载");
         if (hint != null) {
             String h = "";
             if (!ocr) h += "拍照翻译需要先下载“拍照识字模型”。";
             if (!voice) h += (h.isEmpty() ? "" : "\n") + "手机读不出日语时（比如华为手机），请下载“日语朗读语音”。";
+            if (!asr) h += (h.isEmpty() ? "" : "\n") + "下载“日语语音识别（高精度）”后，听日语的错字能少一半。";
             hint.setText(h.isEmpty() ? "第一次使用请连 Wi-Fi 下载模型。出问题时点“一键自检”，再点“复制报告”发给开发者。" : h + "\n点上面的“离线准备”去下载。");
         }
     }

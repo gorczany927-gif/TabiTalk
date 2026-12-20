@@ -28,7 +28,19 @@ jobs:
           mkdir -p out
           grep -v '^#' ci/mirror-models.txt | while read -r name sha url; do
             [ -z "${name:-}" ] && continue
-            curl -fsSL --retry 5 --retry-all-errors -o "out/$name" "$url"
+            if [[ "$url" == *"#"* ]]; then
+              # "archive.tar.bz2#path/in/archive": take one file out of an official archive
+              arc="${url%%#*}"; member="${url#*#}"; key=$(echo "$arc" | sha256sum | cut -c1-16)
+              if [ ! -d "arc/$key" ]; then
+                mkdir -p "arc/$key"
+                curl -fsSL --retry 5 --retry-all-errors -o "arc/$key.tar.bz2" "$arc"
+                tar -xjf "arc/$key.tar.bz2" -C "arc/$key"
+                rm -f "arc/$key.tar.bz2"
+              fi
+              cp "arc/$key/$member" "out/$name"
+            else
+              curl -fsSL --retry 5 --retry-all-errors -o "out/$name" "$url"
+            fi
             actual=$(sha256sum "out/$name" | cut -d' ' -f1)
             size=$(stat -c %s "out/$name")
             if [ "$sha" != "-" ] && [ "$sha" != "$actual" ]; then

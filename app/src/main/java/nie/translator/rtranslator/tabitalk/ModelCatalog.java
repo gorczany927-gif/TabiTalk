@@ -122,7 +122,41 @@ public final class ModelCatalog {
             null,
             new String[]{"PP-OCRv5_mobile_det.onnx", "PP-OCRv5_mobile_rec.onnx"});
 
-    public static final Model[] ALL = {OCR, JAPANESE_VOICE};
+    /**
+     * ReazonSpeech k2 v2 (Zipformer transducer, Apache-2.0), int8 files from sherpa-onnx's
+     * sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01 package (only the int8 files, mirrored to GitHub).
+     */
+    public static final Model JAPANESE_ASR = new Model(
+            "asr-ja-reazonspeech",
+            "日语语音识别（高精度）",
+            "听日语更准：错字比原来的语音识别少一半，嘈杂的地方也一样。",
+            new Part[]{
+                    new Part("encoder-epoch-99-avg-1.int8.onnx", 154_670_139L,
+                            "2c7bd08a8a99f9ddd0d9e458456577b1f6279214e51426f114f9eced44c54e1d",
+                            GITHUB_MIRROR + "reazon-encoder-epoch-99-avg-1.int8.onnx",
+                            "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/encoder-epoch-99-avg-1.int8.onnx",
+                            "https://hf-mirror.com/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/encoder-epoch-99-avg-1.int8.onnx"),
+                    new Part("decoder-epoch-99-avg-1.int8.onnx", 2_959_337L,
+                            "8f0bff94d38797b03b762634ed03211a8e303d06cc4603cdd0cf4199d6eb1485",
+                            GITHUB_MIRROR + "reazon-decoder-epoch-99-avg-1.int8.onnx",
+                            "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/decoder-epoch-99-avg-1.int8.onnx",
+                            "https://hf-mirror.com/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/decoder-epoch-99-avg-1.int8.onnx"),
+                    new Part("joiner-epoch-99-avg-1.int8.onnx", 2_696_970L,
+                            "49cc7ea1d3d35a40a27442db5e89996da64bf0e683a903dce76e99e57a12e4de",
+                            GITHUB_MIRROR + "reazon-joiner-epoch-99-avg-1.int8.onnx",
+                            "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/joiner-epoch-99-avg-1.int8.onnx",
+                            "https://hf-mirror.com/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/joiner-epoch-99-avg-1.int8.onnx"),
+                    new Part("tokens.txt", 45_754L,
+                            "2c3ac659818a48a0c04010e0593bbc4d7c8a24a054340b01131499c05fd52def",
+                            GITHUB_MIRROR + "reazon-tokens.txt",
+                            "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/tokens.txt",
+                            "https://hf-mirror.com/csukuangfj/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/resolve/main/tokens.txt"),
+            },
+            null,
+            new String[]{"encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx",
+                    "joiner-epoch-99-avg-1.int8.onnx", "tokens.txt"});
+
+    public static final Model[] ALL = {OCR, JAPANESE_ASR, JAPANESE_VOICE};
 
     /** Finds the part that a file of this size could be (for “import from phone storage”). */
     public static Model modelForSize(long size) {

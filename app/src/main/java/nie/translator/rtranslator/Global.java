@@ -151,6 +151,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             // off the main thread: release waits for an OCR pass that may be running
             new Thread(() -> nie.translator.rtranslator.tabitalk.OcrService.get(this).release(), "tabitalk-trim").start();
             nie.translator.rtranslator.tabitalk.JapaneseVoice.get(this).releaseIfIdle();
+            nie.translator.rtranslator.tabitalk.JapaneseAsr.get(this).releaseIfIdle();
         }
     }
 

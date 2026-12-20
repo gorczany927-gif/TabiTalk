@@ -66,6 +66,7 @@ public class ListenActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        JapaneseAsr.get(this).preload();
         ui = new TabiUi(this);
         ui.applyWindow(this);
         LinearLayout root = ui.column();

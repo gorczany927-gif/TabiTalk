@@ -211,6 +211,9 @@ public class SelfCheckActivity extends Activity {
         boolean jaVoice = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
         report.add("日语朗读语音（离线）", jaVoice ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
                 jaVoice ? "已安装" : "没有安装：手机自带日语语音时可以不装；否则请到首页 → 离线准备 下载");
+        boolean jaAsr = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_ASR);
+        report.add("日语语音识别（高精度）", jaAsr ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.INFO, -1,
+                jaAsr ? "已安装，听日语用 ReazonSpeech" : "没有安装：听日语暂时用 Whisper；建议到首页 → 离线准备 下载，错字能少一半");
         progress("正在测试翻译…");
     }
 
@@ -435,13 +438,21 @@ public class SelfCheckActivity extends Activity {
                 done.countDown();
             }
         };
-        recognizer.addCallback(listener);
         long t0 = System.currentTimeMillis();
-        try {
-            recognizer.recognize(audio, 1, from);
-            if (!done.await(60, TimeUnit.SECONDS)) error.set("超过 60 秒没有结果");
-        } finally {
-            recognizer.removeCallback(listener);
+        boolean reazon = JapaneseVoice.isJapanese(from) && JapaneseAsr.get(this).isInstalled();
+        if (reazon) {
+            String t = JapaneseAsr.get(this).recognize(audio);
+            if (t != null) heard.set(t); else error.set("日语高精度识别出错");
+            step = step + "【ReazonSpeech】";
+        } else {
+            recognizer.addCallback(listener);
+            try {
+                recognizer.recognize(audio, 1, from);
+                if (!done.await(60, TimeUnit.SECONDS)) error.set("超过 60 秒没有结果");
+            } finally {
+                recognizer.removeCallback(listener);
+            }
+            step = step + "【Whisper】";
         }
         long asrMs = System.currentTimeMillis() - t0;
         String text = heard.get();

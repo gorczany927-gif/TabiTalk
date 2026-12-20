@@ -55,6 +55,12 @@ RTranslator's author.
 
 | [PaddleOCR PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) detection + recognition, official ONNX export (`PaddlePaddle/PP-OCRv5_mobile_det_onnx`, `PaddlePaddle/PP-OCRv5_mobile_rec_onnx`); downloaded from an identical, checksum-verified copy in this repository's release `models-v1`, or from Hugging Face / hf-mirror.com | Photo translation: reading Japanese (incl. vertical), Chinese and English text | Apache-2.0 |
 
+| [ReazonSpeech k2 v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2) (Zipformer transducer, int8 files of sherpa-onnx's `sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`); downloaded from an identical, checksum-verified copy in release `models-v1` | Japanese speech recognition (对话, 收听, 自检) when downloaded | Apache-2.0 |
+
+## Speech test data (used only in tests, not shipped)
+- [FLEURS](https://huggingface.co/datasets/google/fleurs) Japanese and Mandarin test sets (CC BY 4.0), read speech
+  mixed with other FLEURS voices and noise, used to compare speech recognisers (`ci` notes in NOTES.md).
+
 ## Test images (ci/testset, assets/selfcheck/dense_menu.jpg, assets/selfcheck/wood_boards.jpg)
 - Rendered by `ci/testset/make_testset.py` with fonts from github.com/google/fonts under the SIL Open Font
   License 1.1 (Yusei Magic, Zen Kurenaido, Klee One, Noto Serif JP, DotGothic16, Reggae One). No font files

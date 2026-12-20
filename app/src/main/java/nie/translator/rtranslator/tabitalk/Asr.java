@@ -48,9 +48,25 @@ final class Asr {
 
     @Nullable
     static String recognize(Global g, float[] audio16k, String languageCode) throws InterruptedException {
+        if (isJapanese(languageCode)) {
+            JapaneseAsr ja = JapaneseAsr.get(g);
+            if (ja.isInstalled()) {
+                String t = ja.recognize(audio16k);
+                if (t != null) return t;  // on failure fall back to Whisper
+            }
+        }
         synchronized (LOCK) {
             return recognizeLocked(g, audio16k, languageCode);
         }
+    }
+
+    static boolean isJapanese(@Nullable String code) {
+        return code != null && (code.startsWith("ja") || code.startsWith("jpn"));
+    }
+
+    /** Which engine Japanese speech goes to, for the self-check report. */
+    static String japaneseEngineName(Global g) {
+        return JapaneseAsr.get(g).isInstalled() ? "ReazonSpeech" : "Whisper";
     }
 
     @Nullable
