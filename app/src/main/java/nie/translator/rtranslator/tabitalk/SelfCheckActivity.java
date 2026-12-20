@@ -539,6 +539,44 @@ public class SelfCheckActivity extends Activity {
         }
     }
 
+    private void ocrSample(String asset, String step, String[] expected, boolean verticalOrder) {
+        try {
+            android.graphics.Bitmap bmp = OcrService.loadAsset(this, asset, PhotoTranslateActivity.MAX_SIDE);
+            nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Timing timing = new nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Timing();
+            long t0 = System.currentTimeMillis();
+            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrEngine.Line> lines = OcrService.get(this).recognize(bmp, timing);
+            java.util.List<nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block> blocks = nie.translator.rtranslator.tabitalk.ocr.OcrLayout.group(lines);
+            long ocrMs = System.currentTimeMillis() - t0;
+            StringBuilder all = new StringBuilder();
+            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) all.append(b.text()).append(" / ");
+            int found = 0;
+            for (String e : expected) if (all.indexOf(e) >= 0) found++;
+            boolean orderOk = true;
+            if (verticalOrder) orderOk = all.indexOf(expected[0]) >= 0 && all.indexOf(expected[0]) < all.indexOf(expected[1]);
+            boolean ok = found == expected.length && orderOk;
+            report.add(step + " 识字", ok ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, ocrMs,
+                    "认出 " + found + "/" + expected.length + (verticalOrder ? (orderOk ? "，从右往左读对了" : "，竖排顺序不对") : "")
+                            + "（检测 " + timing.detMs + " ms，识别 " + timing.recMs + " ms）：" + all);
+            // translate everything like the photo screen does
+            java.util.List<String> texts = new java.util.ArrayList<>();
+            for (nie.translator.rtranslator.tabitalk.ocr.OcrLayout.Block b : blocks) texts.add(b.text());
+            final StringBuilder out = new StringBuilder();
+            final int[] failed = {0};
+            long t1 = System.currentTimeMillis();
+            PhotoTranslateActivity.batch((Global) getApplication()).translateAll(texts, "jpn", "zho", (index, original, translation, fromCache) -> {
+                if (translation == null) failed[0]++;
+                out.append(original).append("→").append(translation).append("；");
+            });
+            long trMs = System.currentTimeMillis() - t1;
+            report.add(step + " 翻译", failed[0] == 0 ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, trMs,
+                    "共 " + texts.size() + " 段，总用时 " + (ocrMs + trMs) + " ms：" + out);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Throwable t) {
+            report.add(step, SelfCheckReport.Status.FAIL, -1, t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+    }
+
     // ---- 5. text to speech ----
     private void checkTts() {
         progress("正在测试朗读…");
