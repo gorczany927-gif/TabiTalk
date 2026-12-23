@@ -89,7 +89,10 @@ public class ConversationActivity extends Activity {
         Side(String lang, LinearLayout log, ScrollView scroll, Button mic, String micLabel) {
             this.lang = lang; this.log = log; this.scroll = scroll; this.mic = mic; this.micLabel = micLabel;
         }
-        void add(String text, boolean big) {
+        void add(String text, boolean big) { add(text, big, null); }
+
+        /** source: the Chinese the Japanese translation came from, so 「给对方看」 can show both. */
+        void add(String text, boolean big, @androidx.annotation.Nullable String source) {
             TextView t = new TextView(ConversationActivity.this);
             t.setText(text);
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 28 : 19);
@@ -111,6 +114,18 @@ public class ConversationActivity extends Activity {
                 LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
                 sp.setMarginStart(ui.dp(8));
                 bubble.addView(speaker, sp);
+                if ("jpn".equals(lang)) {
+                    // 给对方看: the Japanese full screen and upright, read aloud, for showing the phone to staff
+                    View show = ui.circleButton(nie.translator.rtranslator.R.drawable.tt_zoom_in, ui.accent, 44,
+                            "给对方看（大字）", v -> {
+                                android.content.Intent i = new android.content.Intent(ConversationActivity.this, PhraseBookActivity.PhraseShowActivity.class);
+                                i.putExtra("ja", spoken);
+                                i.putExtra("zh", source == null ? "" : source);
+                                startActivity(i);
+                            });
+                    LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(sp);
+                    bubble.addView(show, shp);
+                }
                 LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 bp.setMargins(0, ui.dp(4), 0, ui.dp(6));
                 log.addView(bubble, bp);
@@ -263,7 +278,7 @@ public class ConversationActivity extends Activity {
 
     private void askSlower() {
         String ja = "すみません、ゆっくり話してください。";
-        jaSide.add(ja, true);
+        jaSide.add(ja, true, "请慢一点说");
         zhSide.add("你说：请慢一点说", false);
         say(ja, "jpn");
     }
@@ -424,7 +439,7 @@ public class ConversationActivity extends Activity {
             final String translation = out.trim();
             main.post(() -> {
                 Side other = fromChinese ? jaSide : zhSide;
-                other.add(translation, true);
+                other.add(translation, true, fromChinese ? heard : null);
                 status.setText(String.format(java.util.Locale.US, "完成（%.1f 秒）", ms / 1000.0));
                 if (fromChinese) lastJapaneseSaid = translation; else lastChineseSaid = translation;
                 // don't read it aloud over a turn that has already started: the microphone would hear it

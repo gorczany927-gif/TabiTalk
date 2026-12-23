@@ -15,6 +15,9 @@ import java.util.List;
 public class ListenEngineTest {
     static final int SR = 16000, FRAME = 512;
     static final short A = 3000, B = 4000, C = 5000;
+    /** What the fake recogniser "hears" for each sentence: Japanese-length text, so LanguageCheck leaves it alone. */
+    static final String WA = "あいうえおかきくけこ", WB = "さしすせそたちつてと", WC = "なにぬねのはひふへほ";
+    static String word(char c) { return c == 'A' ? WA : c == 'B' ? WB : WC; }
 
     /** Recognises which "sentences" (constant levels) a piece holds. */
     static final class FakeAsr implements ListenEngine.Recognizer {
@@ -30,7 +33,7 @@ public class ListenEngineTest {
                 char c = s == A ? 'A' : s == B ? 'B' : s == C ? 'C' : 0;
                 run = c == last ? run + 1 : 1;
                 last = c;
-                if (c != 0 && run == SR / 4 && out.indexOf(String.valueOf(c)) < 0) out.append(c);
+                if (c != 0 && run == SR / 4 && out.indexOf(word(c)) < 0) out.append(word(c));
             }
             return out.toString();
         }
@@ -87,7 +90,7 @@ public class ListenEngineTest {
         assertTrue("finished", e.awaitIdle(60_000));
         String got = texts(e);
         assertEquals("asr " + asrStall + " mt " + mtStall + " keep " + keepEverything + ": " + got,
-                "A=译A B=译B C=译C", got);
+                WA + "=译" + WA + " " + WB + "=译" + WB + " " + WC + "=译" + WC, got);
         assertEquals(0, e.stats.lostMs.get());
         e.shutdown();
     }
@@ -104,8 +107,8 @@ public class ListenEngineTest {
         speak(e, 4);
         assertTrue(e.awaitIdle(60_000));
         ListenEngine.Row a = e.rows.get(0), b = e.rows.get(1);
-        assertEquals("A", a.japanese);
-        assertEquals("B", b.japanese);
+        assertEquals(WA, a.japanese);
+        assertEquals(WB, b.japanese);
         assertTrue("B recognised before A's translation finished", b.recognisedAt < a.translatedAt);
         e.shutdown();
     }
@@ -121,6 +124,36 @@ public class ListenEngineTest {
         assertTrue(heard < 3 || e.stats.lostMs.get() == 0);
         if (heard < 3) assertTrue("lost time reported", e.stats.lostMs.get() > 0);
         e.shutdown();
+    }
+
+    /** An English announcement read as 「はい」 by the Japanese recogniser. */
+    static final class EnglishAsr implements ListenEngine.Recognizer {
+        @Override public String recognize(float[] a) { return a.length > SR ? "はい" : ""; }
+        @Override public boolean inventsTextInNoise() { return false; }
+    }
+
+    @Test
+    public void englishIsLabelledOrTranslatedNotReadAsJapanese() throws Exception {
+        // no multilingual recogniser: labelled, not translated as 「是的」
+        ListenEngine e = engine(new EnglishAsr(), new FakeMt(0), true);
+        e.start(1);
+        speak(e, 4);
+        assertTrue(e.awaitIdle(60_000));
+        for (ListenEngine.Row r : e.rows) { assertEquals("?", r.language); assertTrue(r.chinese, r.chinese.contains("英语")); }
+        assertTrue(e.stats.otherLanguage.get() > 0);
+        e.shutdown();
+        // with one: the English text is translated from English and labelled
+        ListenEngine f = engine(new EnglishAsr(), new ListenEngine.Translator() {
+            @Override public String translate(String ja) { return "日译" + ja; }
+            @Override public String translate(String t, String lang) { return lang + "译" + t; }
+        }, true);
+        f.setSecondOpinion(a -> new String[]{"en", "Please stand behind the yellow line."});
+        f.start(1);
+        speak(f, 4);
+        assertTrue(f.awaitIdle(60_000));
+        assertFalse(f.rows.isEmpty());
+        for (ListenEngine.Row r : f.rows) assertEquals("（英语广播）en译Please stand behind the yellow line.", r.chinese);
+        f.shutdown();
     }
 
     @Test

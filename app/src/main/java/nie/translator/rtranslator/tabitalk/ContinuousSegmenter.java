@@ -39,6 +39,8 @@ public final class ContinuousSegmenter {
     private int silenceRun, speechFrames, loudFrames;
     /** Detected-speech frames in the piece returned last (evidence that it holds real speech). */
     public int lastVoicedFrames;
+    /** Frames the detector heard a voice in, in the piece returned last (how long the talking was). */
+    public int lastSpeechFrames;
 
     public ContinuousSegmenter(int sampleRate, int frameSamples) {
         this.sampleRate = sampleRate;
@@ -108,6 +110,7 @@ public final class ContinuousSegmenter {
         List<short[]> head = new ArrayList<>(current.subList(0, at));
         int headLoud = loudFrames;   // approximate: the carried-over tail is mostly the pause
         lastVoicedFrames = headLoud;
+        lastSpeechFrames = speechFrames;
         current.subList(0, at).clear();
         speechFrames = 0;
         loudFrames = 0;

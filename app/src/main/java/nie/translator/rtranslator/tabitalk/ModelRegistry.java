@@ -91,6 +91,7 @@ public final class ModelRegistry {
                         break;
                     case CONVERSATION:
                         OcrService.get(app).release();
+                        if (!ListenService.state.running) SherpaAsr.chinese(app).releaseLanguageCheck();
                         break;
                     default:
                         break;

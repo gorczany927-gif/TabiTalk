@@ -147,11 +147,68 @@ public final class SherpaAsr {
         }
     }
 
+    @Nullable private OfflineRecognizer anyLanguage;
+
+    /**
+     * SenseVoice with its own language detection, for 收听 when the Japanese text doesn't fit the speech (an
+     * English announcement). Returns {language code, text} or null. Loaded the first time it is needed and
+     * freed with the other models. Only for the SenseVoice model.
+     */
+    @Nullable
+    public synchronized String[] recognizeAnyLanguage(float[] audio16k) {
+        if (!senseVoice || !isInstalled() || audio16k.length > 16000 * 28) return null;
+        try {
+            if (anyLanguage == null) {
+                long t0 = System.currentTimeMillis();
+                String d = dir.getAbsolutePath() + "/";
+                OfflineSenseVoiceModelConfig sv = new OfflineSenseVoiceModelConfig();
+                sv.setModel(d + "model.int8.onnx");
+                sv.setLanguage("auto");
+                sv.setUseInverseTextNormalization(true);
+                OfflineModelConfig mc = new OfflineModelConfig();
+                mc.setSenseVoice(sv);
+                mc.setTokens(d + "tokens.txt");
+                mc.setNumThreads(2);
+                mc.setProvider("cpu");
+                OfflineRecognizerConfig config = new OfflineRecognizerConfig();
+                config.setFeatConfig(new FeatureConfig());
+                config.setModelConfig(mc);
+                config.setDecodingMethod("greedy_search");
+                anyLanguage = new OfflineRecognizer(null, config);
+                ModelRegistry.loaded("lang_check", ModelRegistry.mb(dir), System.currentTimeMillis() - t0);
+            }
+            OfflineStream stream = anyLanguage.createStream();
+            try {
+                stream.acceptWaveform(audio16k, 16000);
+                anyLanguage.decode(stream);
+                OfflineRecognizerResult res = anyLanguage.getResult(stream);
+                if (res == null || res.getText() == null) return null;
+                String lang = res.getLang() == null ? "" : res.getLang().replace("<|", "").replace("|>", "").trim();
+                return new String[]{lang, res.getText().trim()};
+            } finally {
+                stream.release();
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "language check failed", t);
+            return null;
+        }
+    }
+
+    /** Frees only the language-check copy (used by 收听) and keeps the main model. */
+    public void releaseLanguageCheck() {
+        new Thread(() -> {
+            synchronized (SherpaAsr.this) {
+                if (anyLanguage != null) { anyLanguage.release(); anyLanguage = null; ModelRegistry.unloaded("lang_check"); }
+            }
+        }, "tabitalk-asr-release").start();
+    }
+
     /** Frees the model when memory is low; it reloads on the next use. */
     public void releaseIfIdle() {
         new Thread(() -> {
             synchronized (SherpaAsr.this) {
                 if (recognizer != null) { recognizer.release(); recognizer = null; ModelRegistry.unloaded(senseVoice ? "zh_asr" : "ja_asr"); }
+                if (anyLanguage != null) { anyLanguage.release(); anyLanguage = null; ModelRegistry.unloaded("lang_check"); }
             }
         }, "tabitalk-asr-release").start();
     }

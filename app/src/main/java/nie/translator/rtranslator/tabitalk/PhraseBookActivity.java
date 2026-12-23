@@ -138,18 +138,25 @@ public class PhraseBookActivity extends Activity {
             root.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
             TextView big = new TextView(this);
             big.setText(ja);
-            big.setTextSize(TypedValue.COMPLEX_UNIT_SP, 46);
+            big.setTextSize(TypedValue.COMPLEX_UNIT_SP, ja != null && ja.length() > 40 ? 30 : ja != null && ja.length() > 18 ? 38 : 46);
             big.setTypeface(Typeface.DEFAULT_BOLD);
             big.setTextColor(ui.foreground);
             big.setGravity(Gravity.CENTER);
             root.addView(big);
-            TextView kana = ui.text(getIntent().getStringExtra("kana"), 24, false);
-            kana.setGravity(Gravity.CENTER);
-            kana.setPadding(0, ui.dp(16), 0, ui.dp(8));
-            root.addView(kana);
-            TextView zh = ui.text("中文：" + getIntent().getStringExtra("zh"), 22, false);
-            zh.setGravity(Gravity.CENTER);
-            root.addView(zh);
+            String k = getIntent().getStringExtra("kana");
+            if (k != null && !k.isEmpty()) {
+                TextView kana = ui.text(k, 24, false);
+                kana.setGravity(Gravity.CENTER);
+                kana.setPadding(0, ui.dp(16), 0, ui.dp(8));
+                root.addView(kana);
+            }
+            String z = getIntent().getStringExtra("zh");
+            if (z != null && !z.isEmpty()) {
+                TextView zh = ui.text("中文：" + z, 22, false);
+                zh.setGravity(Gravity.CENTER);
+                zh.setPadding(0, ui.dp(12), 0, 0);
+                root.addView(zh);
+            }
             Button again = ui.filledButton("再读一遍", v -> speak());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.topMargin = ui.dp(32);
@@ -158,7 +165,11 @@ public class PhraseBookActivity extends Activity {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(lp);
             cp.topMargin = ui.dp(12);
             root.addView(close, cp);
-            setContentView(root);
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setFillViewport(true);
+            sv.setBackgroundColor(ui.background);
+            sv.addView(root, new android.widget.ScrollView.LayoutParams(android.widget.ScrollView.LayoutParams.MATCH_PARENT, android.widget.ScrollView.LayoutParams.MATCH_PARENT));
+            setContentView(sv);
             tts = new TTS(this, new TTS.InitListener() {
                 @Override public void onInit() { ready = true; runOnUiThread(PhraseShowActivity.this::speak); }
                 @Override public void onError(int reason) { }

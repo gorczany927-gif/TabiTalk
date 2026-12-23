@@ -149,7 +149,13 @@ public class ListenService extends Service {
             }
             @Override public boolean inventsTextInNoise() { return !better; }
         };
-        ListenEngine.Translator mt = ja -> new AppTranslator(g).translate(ja, "jpn", "zho");
+        ListenEngine.Translator mt = new ListenEngine.Translator() {
+            @Override public String translate(String ja) throws Exception { return new AppTranslator(g).translate(ja, "jpn", "zho"); }
+            @Override public String translate(String text, String lang) throws Exception {
+                // the second opinion heard English: HY-MT translates English too
+                return "en".equals(lang) ? new AppTranslator(g).translate(text, "eng", "zho") : translate(text);
+            }
+        };
         ListenEngine.Listener ui = new ListenEngine.Listener() {
             @Override public void changed() {
                 ListenEngine e = engine;
@@ -165,7 +171,12 @@ public class ListenService extends Service {
                 if (state.speakChinese && row.chinese != null) speakChinese(row.chinese);
             }
         };
-        return new ListenEngine(SAMPLE_RATE, FRAME, pipe, f -> vad != null && vad.isSpeech(f), asr, mt, ui);
+        ListenEngine e = new ListenEngine(SAMPLE_RATE, FRAME, pipe, f -> vad != null && vad.isSpeech(f), asr, mt, ui);
+        // English announcements: the downloaded Chinese recogniser (SenseVoice) also knows English and says which
+        // language it heard; without it such speech is labelled instead of translated as Japanese
+        SherpaAsr multi = SherpaAsr.chinese(this);
+        if (better && multi.isInstalled() && "SenseVoice".equals(multi.engineName())) e.setSecondOpinion(multi::recognizeAnyLanguage);
+        return e;
     }
 
     private void startAsForeground() {

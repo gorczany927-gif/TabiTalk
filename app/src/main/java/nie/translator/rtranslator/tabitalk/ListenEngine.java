@@ -55,6 +55,14 @@ public final class ListenEngine {
     /** Japanese → Chinese. Called on the translation thread only. */
     public interface Translator {
         String translate(String japanese) throws Exception;
+        /** Another language the second opinion heard ("en"); by default treated as Japanese. */
+        default String translate(String text, String lang) throws Exception { return translate(text); }
+    }
+
+    /** A multilingual recogniser asked when the Japanese text doesn't fit the speech (see LanguageCheck). */
+    public interface SecondOpinion {
+        /** @return {language code, text}, or null when it can't run */
+        String[] recognize(float[] audio16k) throws Exception;
     }
 
     /** UI side; called from worker threads. */
@@ -70,6 +78,8 @@ public final class ListenEngine {
         public final long startSample, endSample;
         public final long wallTimeMs;     // when the piece started, for the clock on screen
         public volatile String japanese;
+        /** "ja", or the language the second opinion heard ("en"); "?" when it isn't Japanese and nothing could tell */
+        public volatile String language = "ja";
         public volatile String chinese;   // null while translating
         public volatile long recognisedAt, translatedAt;
         Row(int session, int id, long startSample, long endSample, long wallTimeMs) {
@@ -82,19 +92,20 @@ public final class ListenEngine {
         public final AtomicInteger pieces = new AtomicInteger(), recognised = new AtomicInteger(), empty = new AtomicInteger(),
                 filtered = new AtomicInteger(), failed = new AtomicInteger(), translated = new AtomicInteger(),
                 framesHighWater = new AtomicInteger(), asrHighWater = new AtomicInteger(), mtHighWater = new AtomicInteger(),
-                partials = new AtomicInteger(), staleDropped = new AtomicInteger();
+                partials = new AtomicInteger(), staleDropped = new AtomicInteger(), otherLanguage = new AtomicInteger();
         public final AtomicLong lostMs = new AtomicLong(), maxAsrWaitMs = new AtomicLong();
 
         public String summary() {
             return "段 " + pieces + "，识别 " + recognised + "，空 " + empty + "，过滤 " + filtered + "，出错 " + failed
                     + "，翻译 " + translated + "，丢失 " + lostMs + " ms，录音队列最高 " + framesHighWater
                     + " 帧，识别队列最高 " + asrHighWater + "，翻译队列最高 " + mtHighWater
-                    + "，识别最长等待 " + maxAsrWaitMs + " ms";
+                    + "，识别最长等待 " + maxAsrWaitMs + " ms，非日语 " + otherLanguage;
         }
     }
 
     static final class Piece {
         final int session, id, voicedMs;
+        int speechMs;
         final long start, end, wall, queuedAt;
         final float[] audio;
         Piece(int session, int id, long start, long end, long wall, int voicedMs, float[] audio) {
@@ -116,6 +127,10 @@ public final class ListenEngine {
     private final Recognizer asr;
     private final Translator mt;
     private final Listener listener;
+    private volatile SecondOpinion second;   // may be null
+
+    /** Set before start(); null when no multilingual recogniser is downloaded. */
+    public void setSecondOpinion(SecondOpinion s) { second = s; }
     private final LinkedBlockingDeque<short[]> frames = new LinkedBlockingDeque<>();
     private final LinkedBlockingDeque<Piece> asrQueue = new LinkedBlockingDeque<>();
     private final ExecutorService asrThread = Executors.newSingleThreadExecutor(r -> new Thread(r, "tabitalk-listen-asr"));
@@ -211,6 +226,7 @@ public final class ListenEngine {
         long start = end - audio.length;
         int voicedMs = pipe.lastPieceVoicedMs(sampleRate);
         Piece p = new Piece(session, nextId++, start, end, sessionStartWall + start * 1000 / sampleRate, voicedMs, audio);
+        p.speechMs = pipe.lastPieceSpeechMs(sampleRate);
         stats.pieces.incrementAndGet();
         partial = "";
         asrQueue.offerLast(p);
@@ -246,6 +262,33 @@ public final class ListenEngine {
             stats.recognised.incrementAndGet();
             Row row = new Row(p.session, p.id, p.start, p.end, p.wall);
             row.japanese = text;
+            int sm = Math.max(p.speechMs, p.voicedMs);
+            double speechSec = (sm > 0 ? sm : p.audio.length * 1000L / sampleRate) / 1000.0;
+            // Whisper is told the language and has its own detector; ReazonSpeech only knows Japanese
+            if (!asr.inventsTextInNoise() && LanguageCheck.suspicious(text, speechSec)) {
+                SecondOpinion so = second;
+                String[] other = null;
+                if (so != null) {
+                    try { other = so.recognize(p.audio); } catch (InterruptedException e) { return; } catch (Throwable ignored) { }
+                    if (p.session != session) return;
+                }
+                if (other != null && other[1] != null && !other[1].trim().isEmpty()) {
+                    String lang = other[0] == null ? "" : other[0];
+                    String t2 = other[1].trim();
+                    if (lang.equals("ja")) {
+                        // the Japanese recogniser stopped halfway: keep the longer reading
+                        if (LanguageCheck.length(t2) >= LanguageCheck.length(text) + 4) row.japanese = t2;
+                    } else if (lang.equals("en")) {
+                        // only English is taken: in noise SenseVoice now and then calls garbled Japanese Korean
+                        row.language = lang;
+                        row.japanese = t2;
+                        stats.otherLanguage.incrementAndGet();
+                    }
+                } else if (LanguageCheck.probablyForeign(text, speechSec)) {
+                    row.language = "?";
+                    stats.otherLanguage.incrementAndGet();
+                }
+            }
             row.recognisedAt = System.currentTimeMillis();
             synchronized (rows) {
                 int i = rows.size();
@@ -267,15 +310,23 @@ public final class ListenEngine {
         try {
             if (row.session != session) return;
             String zh;
+            if ("?".equals(row.language)) {
+                // not Japanese: label it rather than translate a Japanese reading of it
+                row.chinese = LanguageCheck.label(null);
+                row.translatedAt = System.currentTimeMillis();
+                stats.translated.incrementAndGet();
+                return;
+            }
             try {
-                zh = mt.translate(row.japanese);
+                zh = "ja".equals(row.language) ? mt.translate(row.japanese) : mt.translate(row.japanese, row.language);
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
                 zh = null;
             }
             if (row.session != session) return;
-            row.chinese = zh == null || zh.trim().isEmpty() ? "（没译出来）" : zh.trim();
+            row.chinese = zh == null || zh.trim().isEmpty() ? "（没译出来）"
+                    : ("ja".equals(row.language) ? "" : LanguageCheck.label(row.language)) + zh.trim();
             row.translatedAt = System.currentTimeMillis();
             stats.translated.incrementAndGet();
             if (zh != null && !zh.trim().isEmpty()) listener.translated(row);

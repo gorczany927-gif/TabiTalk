@@ -85,6 +85,12 @@ public final class ListenPipeline {
         return (int) (f * (long) segmenter.frameSamples * 1000 / sampleRate);
     }
 
+    /** How long the detector heard talking in the piece returned last (ms). */
+    public int lastPieceSpeechMs(int sampleRate) {
+        int f = keepEverything ? continuous.lastSpeechFrames : segmenter.lastVoicedFrames;
+        return (int) (f * (long) segmenter.frameSamples * 1000 / sampleRate);
+    }
+
     public long samplesIn() {
         return samplesIn;
     }
