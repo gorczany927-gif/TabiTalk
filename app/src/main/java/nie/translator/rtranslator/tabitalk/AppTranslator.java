@@ -76,6 +76,38 @@ final class AppTranslator implements TranslationBatch.Engine {
     public String translate(String text, String from, String to) throws InterruptedException {
         String fixed = fixedTranslation(global, text, from, to);
         if (fixed != null) return fixed;
+        long t0 = System.currentTimeMillis();
+        String out = model(text, from, to);
+        if (out != null && isJa(from)) {
+            // Critical facts: every number of the source must be in the Chinese. If one is missing, translate
+            // again without dictionary hints; if it is still missing, say so instead of hiding it.
+            java.util.List<String> missing = missingNumbers(text, out);
+            if (!missing.isEmpty()) {
+                nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor = text;
+                String again;
+                try {
+                    again = model(text, from, to);
+                } finally {
+                    nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor = null;
+                }
+                if (again != null && missingNumbers(text, again).size() < missing.size()) out = again;
+                missing = missingNumbers(text, out);
+                if (!missing.isEmpty()) out = out + "（没把握：原文里的数字 " + String.join("、", missing) + "）";
+            }
+        }
+        Timings.record(isJa(from) ? "mt_ja_zh" : "mt_zh_ja", System.currentTimeMillis() - t0);
+        return out;
+    }
+
+    /** Numbers in the Japanese (kanji numbers before counters included) that the Chinese does not contain. */
+    static java.util.List<String> missingNumbers(String japanese, String chinese) {
+        String src = nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.kanjiNumbersToDigits(japanese);
+        String facts = DeviceTestScoring.digitsOf(src).replace(' ', ';');
+        return DeviceTestScoring.missingFacts(facts, chinese);
+    }
+
+    @Nullable
+    private String model(String text, String from, String to) throws InterruptedException {
         Translator translator = global.getTranslator();
         global.ensureEngineStarted();
         for (int i = 0; translator == null && i < 60 && global.getTranslatorError() == null; i++) {  // loading: wait a little

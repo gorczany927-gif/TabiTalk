@@ -33,7 +33,57 @@ env:
   BC_VERSION: "1.87"
 
 jobs:
+  # Critical facts: the translation model (HY-MT1.5-1.8B int8, the same file the phone downloads) runs the
+  # trip test sets through the app's own prompts (ci/MtPlan). Every price, time, platform, quantity, allergen and
+  # negation must survive, zh→ja must be polite with no Simplified-only characters. The build waits for this job.
+  mt-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Cache the translation model
+        id: hymt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hymt
+          key: hymt-onnxmodelsenhancer-v1.0.0-beta-0278e3c7
+      - name: Download the translation model
+        if: steps.hymt-cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/hymt"
+          curl -sSfL --retry 4 -o "$RUNNER_TEMP/hymt.zip" https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/HY-MT.zip
+          unzip -q "$RUNNER_TEMP/hymt.zip" -d "$RUNNER_TEMP/hymt"
+          rm "$RUNNER_TEMP/hymt.zip"
+      - name: Critical facts (gate) and held-out report
+        env:
+          HYMT_DIR: ${{ runner.temp }}/hymt/HY-MT
+        run: |
+          set -e
+          cd "$HYMT_DIR"
+          echo "0d8f440b285b68e8a8645def1994e5a90e907adcba011002e56c7bd6316fea36  model_int8_final.onnx" | sha256sum -c -
+          echo "0278e3c752f1379ed6a628c8b6c7e2e15a7f348e82b0c51da0ca3a2e21b7b9f1  model_int8_final.onnx.data" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          pip install -q onnxruntime==1.20.1 tokenizers==0.22.1 numpy==2.2.6
+          mkdir -p "$RUNNER_TEMP/cls"
+          S=app/src/main/java/nie/translator/rtranslator
+          javac -encoding UTF-8 -nowarn -d "$RUNNER_TEMP/cls" -cp "$RUNNER_TEMP/cls" $S/tabitalk/MenuDictionary.java $S/tabitalk/PhraseTable.java $S/tabitalk/PhraseBook.java \
+            $S/voice_translation/neural_networks/translation/TravelGlossary.java ci/MtPlan.java
+          plan() { java -Dstdout.encoding=UTF-8 -cp "$RUNNER_TEMP/cls" MtPlan app/src/main/assets "ci/mt_testset/$1.tsv" "$2" > "$RUNNER_TEMP/$1.plan"; }
+          plan critical ja; plan zh_ja zh; plan critical_heldout ja
+          set +e
+          python ci/bench3/score_mt.py "$RUNNER_TEMP/critical.plan" ja gate | tee "$RUNNER_TEMP/critical.log"; a=${PIPESTATUS[0]}
+          python ci/bench3/score_mt.py "$RUNNER_TEMP/zh_ja.plan" zh gate | tee "$RUNNER_TEMP/zh_ja.log"; b=${PIPESTATUS[0]}
+          python ci/bench3/score_mt.py "$RUNNER_TEMP/critical_heldout.plan" ja | tee "$RUNNER_TEMP/heldout.log"
+          { echo "### 关键信息检查（翻译模型）"; echo '```'; tail -n 1 "$RUNNER_TEMP/critical.log"; tail -n 1 "$RUNNER_TEMP/zh_ja.log";
+            echo "held-out (report only): $(tail -n 1 "$RUNNER_TEMP/heldout.log")"; grep -h "^BAD" "$RUNNER_TEMP"/*.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$a" != "0" ] || [ "$b" != "0" ]; then echo "::error title=关键信息检查没通过::有价格、时间、站台、数量、过敏原或否定没翻对，见 Summary"; exit 1; fi
+
   build:
+    needs: mt-gate
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:

@@ -1,5 +1,0 @@
--nowarn
--d
-/tmp/de
-app/src/main/java/nie/translator/rtranslator/tabitalk/MenuDictionary.java
-/tmp/DictEval.java

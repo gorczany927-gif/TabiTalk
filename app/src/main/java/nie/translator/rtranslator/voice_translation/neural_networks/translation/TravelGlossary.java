@@ -49,6 +49,12 @@ public final class TravelGlossary {
             {"取り皿", "小碟子"},
             {"お通し", "餐前小菜（收费）"},
             {"食券", "餐券"},
+            {"卵", "鸡蛋"},          // allergens: single characters are not hinted from the menu dictionary
+            {"のぞみ", "希望号"},
+            {"ひかり", "光号"},
+            {"こだま", "回声号"},
+            {"止まり", "（终点站）"},
+            {"指定席", "对号座（指定席）"},
             {"定食", "套餐"},
             {"単品", "单点"},
             {"大盛り", "大份"},
@@ -110,6 +116,9 @@ public final class TravelGlossary {
 
     /** Chinese term → Japanese rendering, for what a Chinese traveller typically says. */
     static final String[][] ZH_TO_JA = {
+            {"我们两个人", "2人です"},
+            {"香菜", "パクチー"},
+            {"站台", "ホーム"},
             {"结账", "お会計"},
             {"买单", "お会計"},
             {"打包", "持ち帰り"},
@@ -144,6 +153,51 @@ public final class TravelGlossary {
 
     static boolean isJapanese(String code) {
         return code != null && (code.startsWith("ja") || code.startsWith("jpn"));
+    }
+
+    /** Set by AppTranslator to retry one sentence without hints (when a hint made the model drop a number). */
+    public static volatile String noHintsFor;
+
+    private static final java.util.regex.Pattern DIGITS_BEFORE = java.util.regex.Pattern.compile("([0-9０-９]+)$");
+
+    /**
+     * 「2番線」 with the hint 番線→号站台 came out as 号站台 without the 2: a hint on a counter is given with the
+     * number in front, 2番線 → 2号站台, for every number that stands right before it.
+     */
+    static List<String[]> withNumbers(String text, List<String[]> terms) {
+        List<String[]> out = new ArrayList<>();
+        for (String[] t : terms) {
+            List<String[]> expanded = new ArrayList<>();
+            for (int i = text.indexOf(t[0]); i >= 0; i = text.indexOf(t[0], i + 1)) {
+                java.util.regex.Matcher m = DIGITS_BEFORE.matcher(text.substring(0, i));
+                if (m.find() && !t[1].isEmpty() && !Character.isDigit(t[1].charAt(0))) {
+                    String[] e = {m.group(1) + t[0], m.group(1) + t[1]};
+                    boolean dup = false;
+                    for (String[] x : expanded) if (x[0].equals(e[0])) dup = true;
+                    if (!dup) expanded.add(e);
+                }
+            }
+            if (expanded.isEmpty()) out.add(t); else out.addAll(expanded);
+        }
+        return out.size() > 6 ? out.subList(0, 6) : out;
+    }
+
+    private static final java.util.regex.Pattern TERMINUS = java.util.regex.Pattern.compile("([\\p{IsHan}\\p{IsKatakana}ー]+)止まり");
+
+    /**
+     * Hints built from a pattern rather than a word: 「京都止まり」 (the train ends at Kyoto) came out as
+     * "stops at Kyoto", so it is given as 开往京都（京都是终点站）.
+     */
+    static List<String[]> withPatterns(String text, List<String[]> terms) {
+        List<String[]> out = new ArrayList<>();
+        java.util.regex.Matcher m = TERMINUS.matcher(text);
+        while (m.find()) {
+            String place = m.group(1);
+            out.add(new String[]{place + "止まり", "开往" + place + "（" + place + "是终点站）"});
+        }
+        if (out.isEmpty()) return terms;
+        for (String[] t : terms) if (!t[0].equals("止まり") && out.size() < 6) out.add(t);
+        return out;
     }
 
     /** Returns the glossary entries whose source term appears in {@code text}, longest terms first, no duplicates. */
@@ -258,12 +312,17 @@ public final class TravelGlossary {
         }
         // "中文" alone makes HY-MT sometimes answer in both scripts ("營業時間 /营业时间")
         if (isSimplifiedChinese(tgtLanguage)) tgtLangZhName = "简体中文";
-        List<String[]> terms = termsFor(text, srcLanguage, tgtLanguage);
+        // a traveller speaks to staff: polite です/ます form (「我的护照丢了」 came out as なくなってしまった)
+        if (isChinese(srcLanguage) && isJapanese(tgtLanguage)) tgtLangZhName = tgtLangZhName + "（用です・ます礼貌体）";
+        String skip = noHintsFor;
+        List<String[]> terms = skip != null && skip.contains(text) ? new ArrayList<>() : termsFor(text, srcLanguage, tgtLanguage);
         if (isJapanese(srcLanguage)) {
             // numbers inside a dictionary term (「お一人様一点限り」) keep their kanji, so the term still matches
             java.util.List<String> keep = new java.util.ArrayList<>();
             for (String[] t : terms) keep.add(t[0]);
             text = kanjiNumbersToDigits(text, keep);
+            terms = withNumbers(text, terms);
+            if (skip == null || !skip.contains(text)) terms = withPatterns(text, terms);
         }
         if (terms.isEmpty()) {
             return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;
