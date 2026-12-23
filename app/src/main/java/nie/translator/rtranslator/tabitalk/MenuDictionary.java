@@ -311,6 +311,32 @@ public final class MenuDictionary {
         return new Hit(words.get(best) + p.extra, best, true);
     }
 
+    /**
+     * Characters no recognition model we ship can read, with what they come out as instead. 𩸽 (hokke) is in
+     * none of the PP-OCR or NDLOCR alphabets and reads as 縦 (measured on ci/testset2 r-images, 2026-12-20).
+     * Add a pair only with such evidence.
+     */
+    static final String[][] UNREADABLE = {{"𩸽", "縦"}};
+
+    /**
+     * A menu line that only makes sense with an unreadable character put back: 縦の開き → 𩸽の開き → 远东多线鱼干.
+     * The whole line must then be a dictionary word or built from dictionary words (that is the menu context),
+     * so 縦書き stays 縦書き. The answer says it is a guess.
+     */
+    public Hit guessUnreadable(String line) {
+        Parts p = split(line);
+        if (p.core.isEmpty() || words.containsKey(p.core)) return null;
+        for (String[] u : UNREADABLE) {
+            for (int i = 0; i < p.core.length(); i++) {
+                if (u[1].indexOf(p.core.charAt(i)) < 0) continue;
+                String cand = p.core.substring(0, i) + u[0] + p.core.substring(i + 1);
+                String z = exact(cand);
+                if (z != null) return new Hit(z + p.extra + "（推测：有个字看不清，可能是「" + cand + "」）", cand, true);
+            }
+        }
+        return null;
+    }
+
     static int distance(String a, String b) {
         int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
         for (int j = 0; j <= b.length(); j++) prev[j] = j;

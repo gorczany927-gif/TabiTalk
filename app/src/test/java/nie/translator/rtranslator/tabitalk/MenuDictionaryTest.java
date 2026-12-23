@@ -2,6 +2,7 @@ package nie.translator.rtranslator.tabitalk;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -114,5 +115,15 @@ public class MenuDictionaryTest {
         boolean hasTanShio = false;
         for (String[] x : e) if (x[0].equals("タン塩")) hasTanShio = true;
         assertTrue(hasTanShio);
+    }
+    @Test
+    public void unreadableFishIsGuessedOnlyInMenuContext() throws Exception {
+        MenuDictionary d = dictOrLoad();
+        MenuDictionary.Hit h = d.guessUnreadable("縦の開き");
+        assertNotNull(h);
+        assertEquals("𩸽の開き", h.japanese);
+        assertTrue(h.chinese, h.chinese.contains("推测") && h.chinese.contains("多线鱼"));
+        assertNull(d.guessUnreadable("縦書き"));         // not a dish: left for the model
+        assertNull(d.guessUnreadable("ポテトフライ"));   // nothing to guess
     }
 }

@@ -49,6 +49,11 @@ public final class MenuEngine implements TranslationBatch.Engine {
         }
         MenuDictionary.Parts p = MenuDictionary.split(text);
         if (p.core.isEmpty()) return text.trim();
+        MenuDictionary.Hit guess = dict.guessUnreadable(text);   // 縦の開き: a fish name no model can read
+        if (guess != null) {
+            synchronized (this) { dictionaryHits++; }
+            return guess.chinese;
+        }
         synchronized (this) { modelCalls++; }
         String out = model.translate(p.core, from, to);
         if (out == null) return null;
@@ -60,6 +65,7 @@ public final class MenuEngine implements TranslationBatch.Engine {
     /** Dictionary only, for text the camera could not read clearly: no guessing by the model. */
     public String dictionaryOnly(String text) {
         MenuDictionary.Hit hit = dict.lookup(text, true);
+        if (hit == null) hit = dict.guessUnreadable(text);
         return hit == null ? null : hit.chinese;
     }
 

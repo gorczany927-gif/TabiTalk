@@ -105,7 +105,7 @@ public class ListenActivity extends Activity {
         bar.addView(startStop, lp);
         bar.addView(speakToggle, new LinearLayout.LayoutParams(lp));
         root.addView(bar);
-        TextView tip = ui.text("提示：要“朗读中文”请戴耳机，不然手机会听到自己的声音。", 18, false);
+        TextView tip = ui.text("提示：人多或离得远（比如隔着房间听电视、旁边有人说话）时，把手机拿近说话的人或喇叭，会准很多。要“朗读中文”请戴耳机，不然手机会听到自己的声音。", 18, false);
         root.addView(tip);
         if (Battery.restricted(this)) {
             TextView battery = ui.text("锁屏后也要继续收听？点这里关掉旅日通的省电限制（华为手机：在“启动管理”里把旅日通改成手动管理）。", 18, false);
@@ -167,6 +167,16 @@ public class ListenActivity extends Activity {
                         android.content.SharedPreferences p = getSharedPreferences("tabitalk_listen_ratings", MODE_PRIVATE);
                         String k = "r" + which;
                         p.edit().putInt(k, p.getInt(k, 0) + 1).apply();
+                    }
+                    if (which == 1 || which == 2) {
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("下次可以这样试")
+                                .setMessage("1. 把手机拿到离说话的人或喇叭 1 米以内。\n"
+                                        + "2. 旁边有人聊天、隔着房间听电视时最难听清，尽量靠近声音来源。\n"
+                                        + "3. 在「离线准备」里下载「日语语音识别（高精度）」，比原来的识别准一倍左右。\n"
+                                        + "4. 锁屏后也要听：把旅日通的省电限制关掉。")
+                                .setPositiveButton("知道了", null)
+                                .show();
                     }
                 })
                 .show();
