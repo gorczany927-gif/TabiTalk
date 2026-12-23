@@ -67,7 +67,7 @@ jobs:
           echo "0d8f440b285b68e8a8645def1994e5a90e907adcba011002e56c7bd6316fea36  model_int8_final.onnx" | sha256sum -c -
           echo "0278e3c752f1379ed6a628c8b6c7e2e15a7f348e82b0c51da0ca3a2e21b7b9f1  model_int8_final.onnx.data" | sha256sum -c -
           cd "$GITHUB_WORKSPACE"
-          pip install -q onnxruntime==1.20.1 tokenizers==0.22.1 numpy==2.2.6
+          pip install -q onnxruntime==1.32.0 tokenizers==0.22.1 numpy
           mkdir -p "$RUNNER_TEMP/cls"
           S=app/src/main/java/nie/translator/rtranslator
           javac -encoding UTF-8 -nowarn -d "$RUNNER_TEMP/cls" -cp "$RUNNER_TEMP/cls" $S/tabitalk/MenuDictionary.java $S/tabitalk/PhraseTable.java $S/tabitalk/PhraseBook.java \
@@ -80,7 +80,7 @@ jobs:
           python ci/bench3/score_mt.py "$RUNNER_TEMP/critical_heldout.plan" ja | tee "$RUNNER_TEMP/heldout.log"
           { echo "### 关键信息检查（翻译模型）"; echo '```'; tail -n 1 "$RUNNER_TEMP/critical.log"; tail -n 1 "$RUNNER_TEMP/zh_ja.log";
             echo "held-out (report only): $(tail -n 1 "$RUNNER_TEMP/heldout.log")"; grep -h "^BAD" "$RUNNER_TEMP"/*.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$a" != "0" ] || [ "$b" != "0" ]; then echo "::error title=关键信息检查没通过::有价格、时间、站台、数量、过敏原或否定没翻对，见 Summary"; exit 1; fi
+          if [ "$a" != "0" ] || [ "$b" != "0" ]; then echo "::error title=关键信息检查没通过::有价格、时间、站台、数量、过敏原或否定没翻对（或检查程序没跑完），见 Summary 和日志"; exit 1; fi
 
   build:
     needs: mt-gate
