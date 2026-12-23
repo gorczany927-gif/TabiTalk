@@ -62,10 +62,52 @@ public final class DeviceTestScoring {
         return editDistance(t, h) / (double) t.codePointCount(0, t.length());
     }
 
+    private static final java.util.regex.Pattern CN_NUMBER = java.util.regex.Pattern.compile("[零〇一二两三四五六七八九十百千]+");
+    private static final java.util.regex.Pattern PM_CLOCK = java.util.regex.Pattern.compile("(下午|晚上|傍晚)([0-9]{1,2})(点|時|时)");
+
+    /**
+     * Writes Chinese numbers as digits (「三次」→3次, 「两片」→2片) and an afternoon clock time as 24-hour
+     * (「下午6点」→18点), so "1日3回" kept as 一日三次 counts as kept. Words like 一些 or 第一 stay.
+     */
+    static String numbersAsDigits(String s) {
+        java.util.regex.Matcher m = CN_NUMBER.matcher(s);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String w = m.group();
+            boolean before = m.end() < s.length() && "次片个回号点时分岁位元日年月周天张杯人名枚粒包瓶层楼站".indexOf(s.charAt(m.end())) >= 0;
+            long v = before ? parseCn(w) : -1;
+            m.appendReplacement(sb, v >= 0 ? Long.toString(v) : w);
+        }
+        m.appendTail(sb);
+        java.util.regex.Matcher pm = PM_CLOCK.matcher(sb.toString());
+        StringBuffer out = new StringBuffer();
+        while (pm.find()) {
+            int h = Integer.parseInt(pm.group(2));
+            pm.appendReplacement(out, (h >= 1 && h <= 11 ? (h + 12) : h) + pm.group(3));
+        }
+        pm.appendTail(out);
+        return out.toString();
+    }
+
+    static long parseCn(String w) {
+        long total = 0, cur = 0;
+        for (char c : w.toCharArray()) {
+            int d = "零一二三四五六七八九".indexOf(c);
+            if (c == '〇') d = 0;
+            if (c == '两') d = 2;
+            if (d >= 0) { cur = cur * 10 + d; continue; }
+            int unit = c == '十' ? 10 : c == '百' ? 100 : c == '千' ? 1000 : 0;
+            if (unit == 0) return -1;
+            total += (cur == 0 ? 1 : cur) * unit;
+            cur = 0;
+        }
+        return total + cur;
+    }
+
     /** Digits only, for comparing numbers: "1,050円" and "1050日元" both give "1050". */
     static String digitsOf(String s) {
         StringBuilder sb = new StringBuilder();
-        String n = norm(s);
+        String n = norm(numbersAsDigits(s));
         for (int i = 0; i < n.length(); i++) {
             char c = n.charAt(i);
             if (c >= '0' && c <= '9') sb.append(c);
@@ -82,7 +124,7 @@ public final class DeviceTestScoring {
     public static List<String> missingFacts(String facts, String output) {
         List<String> missing = new ArrayList<>();
         if (facts == null || facts.trim().isEmpty()) return missing;
-        String out = norm(output).replace(",", "");
+        String out = norm(numbersAsDigits(output)).replace(",", "");
         List<String> outNumbers = new ArrayList<>();
         for (String d : digitsOf(output.replace(",", "").replace("，", "")).split(" ")) if (!d.isEmpty()) outNumbers.add(d);
         for (String fact : facts.split(";")) {

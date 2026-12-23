@@ -50,4 +50,13 @@ public class DeviceTestScoringTest {
         for (long i = 1; i <= 100; i++) Timings.record("ocr", i);
         assertTrue(Timings.summary().contains("t_ocr=100/50/95ms"));
     }
+
+    @Test
+    public void chineseNumbersAndAfternoonTimesCount() {
+        assertTrue(DeviceTestScoring.missingFacts("3;2;饭后", "请一日三次，饭后服用两片。").isEmpty());
+        assertTrue(DeviceTestScoring.missingFacts("18", "今日下午6点打烊。").isEmpty());
+        assertTrue(DeviceTestScoring.missingFacts("30", "打烊前三十分钟").isEmpty());
+        assertEquals(Collections.singletonList("3"), DeviceTestScoring.missingFacts("3", "请一日两次"));
+        assertEquals("一些", DeviceTestScoring.numbersAsDigits("一些"));
+    }
 }

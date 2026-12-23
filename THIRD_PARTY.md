@@ -60,6 +60,12 @@ RTranslator's author.
 | [ReazonSpeech k2 v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2) (Zipformer transducer, int8 files of sherpa-onnx's `sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`); downloaded from an identical, checksum-verified copy in release `models-v1` | Japanese speech recognition (对话, 收听, 自检) when downloaded | Apache-2.0 |
 | [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunAudioLLM, Alibaba), int8, packaged by sherpa-onnx as `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17`; downloaded from an identical, checksum-verified copy in release `models-v1` | Chinese speech recognition (对话, 自检) when downloaded | [FunASR Model Open Source License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) (free use with attribution; model name kept) |
 
+## Speech clips bundled for 实机测试 (assets/devicetest/asr, about 6 MB)
+- 20 clips from [FLEURS](https://huggingface.co/datasets/google/fleurs) Japanese and Mandarin test sets
+  (Google, CC BY 4.0), held-out sentences (odd sentence ids), some mixed with generated café or station noise by
+  `ci/bench3/make_audio_bench.py`. Changed: trimmed, mixed with noise, converted to 16-bit WAV. Their
+  transcripts are in `assets/devicetest/asr/asr.tsv`.
+
 ## Speech test data (used only in tests, not shipped)
 - [FLEURS](https://huggingface.co/datasets/google/fleurs) Japanese and Mandarin test sets (CC BY 4.0), read speech
   mixed with other FLEURS voices and noise, used to compare speech recognisers (`ci` notes in NOTES.md).
@@ -74,3 +80,6 @@ RTranslator's author.
   lines, rare kanji, mixed kana, katakana, prices) with IPAGothic (IPA Font License 1.0, not shipped) and the
   same OFL fonts. Used to measure photo reading. Not used to build the dictionary; its four paragraph failures
   led to two general layout rules (「…の上」 continues a sentence, line-final 「てす」 is 「です」).
+- `ci/bench3`: the round-3 bench is generated on a computer from FLEURS (CC BY 4.0) with noise, music, clatter and
+  room reverberation made in code; short replies are spoken by the sherpa-onnx Supertonic Japanese voice
+  (synthetic). Nothing from it is shipped except the 20 clips above.

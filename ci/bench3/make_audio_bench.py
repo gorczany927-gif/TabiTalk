@@ -45,7 +45,7 @@ def room_ir(rt60):
     ir = nrng.standard_normal(n) * np.exp(-6.9 * t / rt60); ir[0] = 4.0
     return ir / np.sqrt(np.sum(ir ** 2))
 def pa(x):      # station announcement: horn speaker + big hall
-    y = band(x, 400, 3800, 3); y = np.tanh(y * 3 / (np.max(np.abs(y)) + 1e-9))
+    y = band(x, 400, 3800, 3); y = np.tanh(y * 1.2 / (np.max(np.abs(y)) + 1e-9))   # mild horn compression
     return np.convolve(y, room_ir(1.2))[:len(x)]
 def babble(n, pool, k=10):
     b = np.zeros(n)
@@ -84,12 +84,12 @@ def say(text):
         x = resample_poly(x, SR, a.sample_rate)
     return x
 
-def scene(name, targets, *, chan, level, gap=(.3, .8), bg=None, side=None, side_rel=-4, floor=-64):
+def scene(name, targets, *, chan, level, gap=(.3, .8), bg=None, side=None, side_rel=-4, floor=-64, length=0):
     """targets: list of (audio, text). side: list of (audio, text) background talkers placed in the gaps and over speech."""
     t = 1.0; segs = []; truth = []
     for a, txt in targets:
         segs.append((t, a)); truth.append((t, t + len(a) / SR, txt, "target")); t += len(a) / SR + rng.uniform(*gap)
-    n = int((t + 1.0) * SR); x = np.zeros(n)
+    n = int((max(t, length) + 1.0) * SR); x = np.zeros(n)
     for s, a in segs:
         y = chan(a) if chan else a; i = int(s * SR); x[i:i + len(y)] += y[:n - i]
     x = at(x, level) if np.any(x) else x
@@ -120,15 +120,15 @@ scene("laptop_1m", pick(JA_H, 12), chan=laptop, level=-40)
 scene("quiet_far", pick(JA_H, 10), chan=laptop, level=-52, floor=-68)
 scene("tv_side_talkers", pick(JA_H, 10), chan=tv, level=-44,
       side=[(load(p), t) for _, p, t in rng.sample(ZH_H, 3) + rng.sample(JA_D, 3)], side_rel=-3, bg=[("babble", -14)])
-scene("station_pa", pick(JA_H, 8), chan=pa, level=-38, bg=[("babble", -8)])
+scene("station_pa", pick(JA_H, 8), chan=pa, level=-38, bg=[("babble", -14)])
 scene("restaurant", pick(JA_H, 10), chan=None, level=-30, gap=(.4, 1.2), bg=[("babble", -10), ("clatter", -12)])
 two = pick(JA_H, 14)
 scene("rapid_handoff", two, chan=None, level=-26, gap=(.25, .35))
 SHORT = ["はい。", "えっ？", "結構です。", "ありがとうございました。", "いいえ。", "大丈夫です。", "すみません。", "お願いします。",
          "三つです。", "いりません。", "はい、そうです。", "ちょっと待ってください。"]
 scene("short_replies", [(say(s), s) for s in SHORT], chan=None, level=-28, gap=(1.0, 2.0), bg=[("clatter", -16)])
-scene("music_only", [], chan=None, level=-40, bg=[("music", -2)])
-scene("crowd_only", [], chan=None, level=-40, bg=[("babble", 0), ("clatter", -6)])
+scene("music_only", [], chan=None, level=-40, bg=[("music", -2)], length=60)
+scene("crowd_only", [], chan=None, level=-40, bg=[("babble", 0), ("clatter", -6)], length=60)
 
 # --- conversation turns (held-out): 60 ja + 30 zh, café / street / station, 10 / 5 / 0 dB ---
 def conv(lang, pool, k):

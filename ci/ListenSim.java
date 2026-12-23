@@ -67,7 +67,8 @@ public class ListenSim {
             if (System.getProperty("maxGain") != null) pipe.gain.maxGain = Float.parseFloat(System.getProperty("maxGain"));
             LoudnessGate oldGate = new LoudnessGate(Math.max(8, 4 * SR / FRAME));   // v1.0.1..v1.0.10 behaviour
             VadSegmenter oldSeg = new VadSegmenter(SR, FRAME);
-            List<float[]> pieces = new ArrayList<>(); List<Double> starts = new ArrayList<>();
+            List<float[]> pieces = new ArrayList<>(); List<Double> starts = new ArrayList<>(), spans = new ArrayList<>();
+            long prevEnd = 0;   // continuous mode: pieces follow each other (silence inside them is trimmed)
             double levelSum = 0; int levelN = 0;
             long samplesIn = 0;
             for (int off = 0; off + FRAME <= pcm.length; off += FRAME) {
@@ -84,17 +85,29 @@ public class ListenSim {
                     level = pipe.level();
                 }
                 levelSum += level; levelN++;
-                if (piece != null) { pieces.add(piece); starts.add(samplesIn / (double) SR - piece.length / (double) SR); }
+                if (piece != null) {
+                    pieces.add(piece);
+                    if (!old && pipe.keepEverything) {
+                        long end = pipe.lastPieceEnd();
+                        starts.add(prevEnd / (double) SR); spans.add((end - prevEnd) / (double) SR); prevEnd = end;
+                    } else {
+                        starts.add(samplesIn / (double) SR - piece.length / (double) SR); spans.add(piece.length / (double) SR);
+                    }
+                }
             }
             float[] last = old ? oldSeg.flush() : pipe.flush();
-            if (last != null) { pieces.add(last); starts.add(samplesIn / (double) SR - last.length / (double) SR); }
+            if (last != null) {
+                pieces.add(last);
+                if (!old && pipe.keepEverything) { starts.add(prevEnd / (double) SR); spans.add((samplesIn - prevEnd) / (double) SR); }
+                else { starts.add(samplesIn / (double) SR - last.length / (double) SR); spans.add(last.length / (double) SR); }
+            }
             try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(out.resolve(name + ".pieces.tsv")))) {
                 for (int i = 0; i < pieces.size(); i++) {
                     Path f = out.resolve(name + "_" + i + ".f32");
                     ByteBuffer bb = ByteBuffer.allocate(pieces.get(i).length * 4).order(ByteOrder.LITTLE_ENDIAN);
                     for (float v : pieces.get(i)) bb.putFloat(v);
                     Files.write(f, bb.array());
-                    w.printf(Locale.ROOT, "%s\t%.2f\t%.2f%n", f.getFileName(), starts.get(i), pieces.get(i).length / (double) SR);
+                    w.printf(Locale.ROOT, "%s\t%.2f\t%.2f%n", f.getFileName(), starts.get(i), spans.get(i));
                 }
             }
             System.out.printf(Locale.ROOT, "%s %s: %d pieces, average level bar %.0f%%%n", a[3], name, pieces.size(), 100 * levelSum / levelN);
