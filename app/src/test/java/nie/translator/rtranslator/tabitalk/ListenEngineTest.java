@@ -59,6 +59,11 @@ public class ListenEngineTest {
 
     /** silence 0.5 s, A 2 s, silence 1 s, B 2 s, silence 1 s, C 2 s, silence 1.5 s; fed in real time / speed */
     static void speak(ListenEngine e, int speedup) throws InterruptedException {
+        speakOnce(e, speedup);
+        e.finishInput();
+    }
+
+    static void speakOnce(ListenEngine e, int speedup) throws InterruptedException {
         int[][] script = {{0, 500}, {A, 2000}, {0, 1000}, {B, 2000}, {0, 1000}, {C, 2000}, {0, 1500}};
         long frameNs = FRAME * 1_000_000_000L / SR / speedup;
         long t = System.nanoTime();
@@ -73,7 +78,6 @@ public class ListenEngineTest {
                 if (wait > 0) Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
             }
         }
-        e.finishInput();
     }
 
     private static String texts(ListenEngine e) {
