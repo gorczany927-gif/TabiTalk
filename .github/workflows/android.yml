@@ -143,6 +143,19 @@ jobs:
           set -e
           { echo "### 拍照识字：没见过的段落、生僻字、片假名"; echo '```'; grep -v "^Removing" "$W/eval2.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" != "0" ]; then echo "::error title=段落和生僻字测试没通过::见上面的结果和 ocr-overlays 附件"; fi
+          [ "$rc" = "0" ] || exit $rc
+          # Trip scenes (ci/testset3): train boards, drugstore labels, price tags, hotel and park notices.
+          # Every number (time, platform, car, dose, price, height) must be read exactly.
+          mkdir -p "$W/out3"
+          set +e
+          java -Dnumbers.all=true -Ddet.maxSide=2400 -Drec2="$W/m/rec2.onnx" -Drec2.dict=app/src/main/assets/ocr/ppocrv6_small_dict.txt \
+            -Dndl30="$W/m/ndl30.onnx" -Dndl50="$W/m/ndl50.onnx" -Dndl.charset=app/src/main/assets/ocr/ndlmoji_charset.txt -Dndl.all=true \
+            -Dstdout.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" OcrEval "$W/m/det.onnx" "$W/m/rec.onnx" \
+            app/src/main/assets/ocr/ppocrv5_dict.txt ci/testset3/imgs "$W/out3" 0.90 0.95 | tee "$W/eval3.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          { echo "### 拍照识字：车站、药店、商店、酒店、乐园（数字必须全对）"; echo '```'; grep -v "^Removing" "$W/eval3.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" != "0" ]; then echo "::error title=旅行场景照片里的数字没读对::见 Summary"; fi
           exit $rc
 
       - name: Short staff questions in noise (对话 capture + ReazonSpeech)

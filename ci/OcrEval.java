@@ -53,6 +53,7 @@ public class OcrEval {
         }
         int items = 0, read = 0, separate = 0, paras = 0, parasOk = 0;
         long strictLen = 0, strictEdits = 0; int strictExact = 0, strictN = 0;
+        int numItems = 0, numKept = 0; StringBuilder numMisses = new StringBuilder();
         long totalMs = 0;
         StringBuilder report = new StringBuilder();
         List<Path> images = new ArrayList<>();
@@ -119,6 +120,13 @@ public class OcrEval {
                     strictLen += wantRaw.codePointCount(0, wantRaw.length());
                     strictEdits += editDistance(wantRaw, gotRaw);
                     if (wantRaw.equals(gotRaw)) strictExact++;
+                    // critical facts: every number of the line (times, prices, platforms, doses) read exactly
+                    String wantNums = numbers(norm(t[1]));
+                    if (!wantNums.isEmpty()) {
+                        numItems++;
+                        String gotNums = best >= 0 ? numbers(norm(blocks.get(best).text())) : "";
+                        if (gotNums.contains(wantNums)) numKept++; else numMisses.append(' ').append(base).append(':').append(wantNums).append('≠').append(gotNums);
+                    }
                     strictN++;
                     if (t[0].equals("para")) {
                         paras++;
@@ -165,16 +173,31 @@ public class OcrEval {
         System.out.printf(Locale.ROOT, "STRICT code-point CER %.1f%% (%d edits / %d chars), exact %d/%d%n",
                 100.0 * strictEdits / Math.max(1, strictLen), strictEdits, strictLen, strictExact, strictN);
         report.append(String.format(Locale.ROOT, "STRICT code-point CER %.1f%%, exact %d/%d%n", 100.0 * strictEdits / Math.max(1, strictLen), strictExact, strictN));
+        String numLine = String.format(Locale.ROOT, "NUMBERS kept %d/%d%s", numKept, numItems, numMisses);
+        System.out.println(numLine);
+        report.append(numLine).append('\n');
         double rr = items == 0 ? 1 : (double) read / items, sr = read == 0 ? 1 : (double) separate / read;
         String sum = String.format(Locale.ROOT, "TOTAL read %d/%d (%.0f%%), own block %d/%d (%.0f%%), paragraphs %d/%d, %d ms for %d images",
                 read, items, rr * 100, separate, read, sr * 100, parasOk, paras, totalMs, images.size());
         System.out.println(sum);
         report.append(sum).append('\n');
         Files.write(out.resolve("summary.txt"), report.toString().getBytes(StandardCharsets.UTF_8));
+        if (Boolean.getBoolean("numbers.all") && numKept < numItems) {
+            System.out.println("FAILED: a number was misread");
+            System.exit(1);
+        }
         if (rr < minRead || sr < minSep || parasOk < paras) {
             System.out.println("FAILED: below minimum (read " + minRead + ", own block " + minSep + ", all paragraphs)");
             System.exit(1);
         }
+    }
+
+    /** The numbers of a line, in order: "14:33 22番線" → "14:33 22". */
+    static String numbers(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+(?:[.,:]\\d+)*").matcher(s);
+        StringBuilder b = new StringBuilder();
+        while (m.find()) { if (b.length() > 0) b.append(' '); b.append(m.group()); }
+        return b.toString();
     }
 
     /** Levenshtein distance over code points. */
