@@ -164,6 +164,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
     @Override
     public void onCreate() {
         super.onCreate();
+        nie.translator.rtranslator.tabitalk.CrashLog.install(this);
         // TabiTalk: no network except model downloads the user starts. DJL (tokenizer library) would
         // otherwise probe the cloud-metadata address for its telemetry, and may fetch native files.
         System.setProperty("OPT_OUT_TRACKING", "true");

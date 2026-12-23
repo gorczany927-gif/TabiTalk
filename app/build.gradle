@@ -49,6 +49,7 @@ android {
         // upstream RTranslator: versionName '3.0.0-beta2', versionCode 27
         versionName tabiVersionName
         versionCode ciRunNumber
+        buildConfigField "String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(7)}\""
         // TabiTalk: the UI is Simplified Chinese only (the default values/ strings are Chinese)
         resourceConfigurations += ['zh-rCN']
         minSdkVersion 28

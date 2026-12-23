@@ -40,6 +40,10 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         JapaneseVoice.get(this).preload();  // so the first Japanese sentence in 对话 starts quickly
+        new Thread(() -> {
+            String crash = CrashLog.unseen(this);
+            if (crash != null) runOnUiThread(() -> showLastExit(crash));
+        }, "tabitalk-lastexit").start();
         boolean voice = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_VOICE);
         boolean ocr = ModelCatalog.isInstalled(this, ModelCatalog.OCR);
         boolean asr = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_ASR)
@@ -90,6 +94,7 @@ public class HomeActivity extends Activity {
         prepValue = findValue(prepRow);
         ui.addRow(prep, R.drawable.tt_activity, ui.green, "一键自检", "出问题时用", null,
                 v -> startActivity(new Intent(this, SelfCheckActivity.class)));
+        ui.addRow(prep, R.drawable.tt_scan_text, ui.orange, "现在就能做的测试", "在国内先试一试", null, v -> showSelfTestGuide());
         ui.addRow(prep, R.drawable.tt_settings, ui.gray, "设置", null, null,
                 v -> startActivity(new Intent(this, SettingsActivity.class)));
         root.addView(prep);
@@ -99,6 +104,33 @@ public class HomeActivity extends Activity {
         hint.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         hint.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
         root.addView(hint);
+    }
+
+    private void showLastExit(String raw) {
+        if (isFinishing()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("上次异常退出")
+                .setMessage(CrashLog.explain(raw) + "\n\n可以点“复制”，把记录粘贴给开发者（不含你说的话和拍的照片）。")
+                .setPositiveButton("复制", (d, w) -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("旅日通异常记录", "schema=tabitalk-exit-1\n" + raw));
+                    android.widget.Toast.makeText(this, "已复制", android.widget.Toast.LENGTH_SHORT).show();
+                    CrashLog.markSeen(this);
+                })
+                .setNegativeButton("知道了", (d, w) -> CrashLog.markSeen(this))
+                .show();
+    }
+
+    private void showSelfTestGuide() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("现在就能做的测试")
+                .setMessage("不用去日本，在国内就能先试：\n\n"
+                        + "1. 拍日本包装：进口零食、饮料、日本化妆品或药品的包装，或者日料店的菜单。用“拍照翻译”拍，结果下面每段可以点 ✓（对）、✗（错）、?（看不懂）。\n\n"
+                        + "2. 听电脑外放：用电脑或电视放日语视频，手机放在 1 米外和 3 米外各试一次“收听”，感觉是“大部分听到了”“漏了一些”还是“基本没听到”。\n\n"
+                        + "3. 保存对照图：拍照结果页点“保存对照图”，图会存进相册，开发者要时再发。\n\n"
+                        + "4. 设置 → 一键自检 → “实机测试”，跑完点“复制诊断报告”，粘贴给开发者。")
+                .setPositiveButton("好的", null)
+                .show();
     }
 
     /** The value label of a row made by {@link TabiUi#addRow} (the text view right before the chevron). */

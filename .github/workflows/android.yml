@@ -15,7 +15,8 @@ name: Android APK
 
 on:
   push:
-    branches: [ main ]
+    # dev/** branches build and test only (no release), so work can be checked without publishing
+    branches: [ main, 'dev/**' ]
     paths-ignore: [ 'ci/mirror-models.txt', '.github/workflows/mirror-models.yml' ]
   workflow_dispatch:
 
@@ -232,7 +233,7 @@ jobs:
           exit 1
 
       - name: Publish GitHub Release (latest)
-        if: steps.signing.outputs.mode != 'none'
+        if: steps.signing.outputs.mode != 'none' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

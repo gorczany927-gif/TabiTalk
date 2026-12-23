@@ -247,12 +247,23 @@ public class ListenService extends Service {
         int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord rec;
         try {
-            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+            rec = new AudioRecord(MicChoice.source(this), SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SAMPLE_RATE * 2 * 4));
         } catch (SecurityException e) {
             setStatus("没有麦克风权限，收听用不了。");
             main.post(this::stopSelf);
             return;
+        }
+        if (rec.getState() != AudioRecord.STATE_INITIALIZED && MicChoice.source(this) != MediaRecorder.AudioSource.VOICE_RECOGNITION) {
+            rec.release();     // the source chosen by 实机测试 failed: fall back to the Android default for speech
+            try {
+                rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SAMPLE_RATE * 2 * 4));
+            } catch (SecurityException e) {
+                setStatus("没有麦克风权限，收听用不了。");
+                main.post(this::stopSelf);
+                return;
+            }
         }
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
             setStatus("麦克风被占用：请关掉其他在录音的应用（包括“对话”），再点开始。");

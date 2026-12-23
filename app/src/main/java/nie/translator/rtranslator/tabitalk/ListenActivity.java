@@ -125,6 +125,7 @@ public class ListenActivity extends Activity {
     private void toggle() {
         if (ListenService.state.running) {
             ListenService.stop(this);
+            askHowMuchHeard();
             return;
         }
         List<String> need = new ArrayList<>();
@@ -147,6 +148,26 @@ public class ListenActivity extends Activity {
         } else {
             status.setText("没有麦克风权限，收听用不了。可以在手机“设置 → 应用 → 旅日通 → 权限”里打开麦克风。");
         }
+    }
+
+    /** Only counts are kept: they tell the developer how 收听 does on this phone in real rooms. */
+    private void askHowMuchHeard() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("这次大概听到了多少？")
+                .setItems(new String[]{"大部分听到了", "漏了一些", "基本没听到", "不评"}, (d, which) -> {
+                    if (which < 3) {
+                        android.content.SharedPreferences p = getSharedPreferences("tabitalk_listen_ratings", MODE_PRIVATE);
+                        String k = "r" + which;
+                        p.edit().putInt(k, p.getInt(k, 0) + 1).apply();
+                    }
+                })
+                .show();
+    }
+
+    static String ratingSummary(android.content.Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("tabitalk_listen_ratings", MODE_PRIVATE);
+        int a = p.getInt("r0", 0), b = p.getInt("r1", 0), n = p.getInt("r2", 0);
+        return a + b + n == 0 ? "" : "listen_rating=most:" + a + ",some_missed:" + b + ",none:" + n;
     }
 
     private void toggleSpeak() {

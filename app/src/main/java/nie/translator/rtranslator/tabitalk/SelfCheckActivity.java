@@ -116,12 +116,68 @@ public class SelfCheckActivity extends Activity {
         buttons.addView(copyButton, rp);
         root.addView(buttons);
 
+        LinearLayout buttons2 = new LinearLayout(this);
+        buttons2.setOrientation(LinearLayout.HORIZONTAL);
+        buttons2.setPadding(0, 0, 0, ui.dp(12));
+        deviceTestButton = ui.mediumButton("实机测试（约 5 分钟）", v -> startDeviceTest());
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.setMarginEnd(ui.dp(6));
+        buttons2.addView(deviceTestButton, lp2);
+        LinearLayout.LayoutParams rp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        rp2.setMarginStart(ui.dp(6));
+        buttons2.addView(ui.mediumButton("复制诊断报告", v -> copyDiagnostics()), rp2);
+        root.addView(buttons2);
+        TextView devIntro = ui.text("实机测试会用内置的图片、句子和录音测这台手机，期间会用喇叭放几句日语并录音（只在手机里打分，不保存录音）。可以开飞行模式，手机平放在桌上，别动它。", 16, false);
+        devIntro.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(8));
+        root.addView(devIntro);
+
         LinearLayout box = ui.group();
         logView = ui.text("点“开始自检”。", 18, true);
         logView.setTextIsSelectable(true);
         logView.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
         box.addView(logView);
         root.addView(box);
+    }
+
+    private Button deviceTestButton;
+    private boolean deviceTestMode;
+    private static final int REQUEST_MIC = 41;
+
+    private void startDeviceTest() {
+        if (running) return;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "测收音要用麦克风：录音只在手机里打分，不会保存", Toast.LENGTH_LONG).show();
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQUEST_MIC);
+            return;
+        }
+        deviceTestMode = true;
+        start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_MIC) {   // run either way; without the mic the loopback step is skipped
+            deviceTestMode = true;
+            start();
+        }
+    }
+
+    private void copyDiagnostics() {
+        new Thread(() -> {
+            String text;
+            try {
+                text = DiagnosticReport.build(this);
+            } catch (Throwable t) {
+                text = "schema=tabitalk-diag-2\nerror=" + t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+            final String report = text;
+            main.post(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("旅日通诊断报告", report));
+                Toast.makeText(this, "诊断报告已复制（" + report.length() + " 字），可以粘贴给开发者", Toast.LENGTH_LONG).show();
+            });
+        }, "tabitalk-diag").start();
     }
 
     private void start() {
@@ -136,7 +192,7 @@ public class SelfCheckActivity extends Activity {
 
     private void runChecks() {
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
-        report = new SelfCheckReport("旅日通 自检报告 v" + versionName() + "  " + time);
+        report = new SelfCheckReport((deviceTestMode ? "旅日通 实机测试报告 v" : "旅日通 自检报告 v") + versionName() + "  " + time);
         try {
             checkDevice();
             checkModels();
@@ -144,6 +200,10 @@ public class SelfCheckActivity extends Activity {
             checkVoiceRoundTrips();
             checkOcr();
             checkTts();
+            if (deviceTestMode) {
+                boolean mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                new DeviceTest(this, (Global) getApplication(), report, this::progress).run(mic);
+            }
         } catch (Throwable t) {
             report.add("自检程序出错", SelfCheckReport.Status.FAIL, -1, t.getClass().getSimpleName() + ": " + t.getMessage());
         }
@@ -152,6 +212,7 @@ public class SelfCheckActivity extends Activity {
             running = false;
             startButton.setEnabled(true);
             copyButton.setEnabled(true);
+            deviceTestMode = false;
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
     }

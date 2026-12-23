@@ -137,7 +137,7 @@ public class PhotoTranslateActivity extends Activity {
         bar.addView(barButton("相册", v -> pickPhoto()));
         toggle = barButton("看原文", v -> toggleLabels());
         bar.addView(toggle);
-        bar.addView(barButton("复制全部", v -> copyAll()));
+        bar.addView(barButton("更多", v -> moreMenu()));
         root.addView(bar);
 
         status = ui.text("拍一张菜单、招牌或告示，我会把日文翻成中文贴在原文上。", 18, false);
@@ -333,6 +333,49 @@ public class PhotoTranslateActivity extends Activity {
         toggle.setText(show ? "看原文" : "看译文");
     }
 
+    private void moreMenu() {
+        new AlertDialog.Builder(this)
+                .setItems(new String[]{"复制全部原文和译文", "保存对照图到相册"}, (d, which) -> {
+                    if (which == 0) copyAll(); else saveOverlay();
+                })
+                .show();
+    }
+
+    /** Saves what is on screen (photo, boxes and Chinese) to the gallery, only when the owner taps it. */
+    private void saveOverlay() {
+        if (overlay.getLabels().isEmpty() || overlay.getWidth() == 0) {
+            Toast.makeText(this, "还没有翻译结果", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, "这台手机的系统版本太旧，保存不了，可以直接截屏", Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(overlay.getWidth(), overlay.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+        canvas.drawColor(ui.card);
+        overlay.draw(canvas);
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "旅日通对照图_" + System.currentTimeMillis() + ".jpg");
+                cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/旅日通");
+                android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (java.io.OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        ok = out != null && bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out);
+                    }
+                }
+            } catch (Throwable t) {
+                ok = false;
+            }
+            final boolean saved = ok;
+            main.post(() -> Toast.makeText(this, saved ? "已保存到相册的“旅日通”文件夹" : "保存失败，可以直接截屏", Toast.LENGTH_LONG).show());
+        }, "tabitalk-save").start();
+    }
+
     private void copyAll() {
         List<PhotoOverlayView.Label> labels = overlay.getLabels();
         if (labels.isEmpty()) {
@@ -375,6 +418,22 @@ public class PhotoTranslateActivity extends Activity {
         row.addView(sayJa, lp);
         row.addView(sayZh, new LinearLayout.LayoutParams(lp));
         box.addView(row);
+        TextView ask = ui.text("这段翻得对吗？（只记次数，帮开发者改进）", 16, false);
+        ask.setPadding(0, ui.dp(14), 0, ui.dp(4));
+        box.addView(ask);
+        LinearLayout rate = new LinearLayout(this);
+        rate.setGravity(Gravity.CENTER);
+        String[] marks = {"✓ 对", "✗ 错", "? 看不懂"};
+        for (int i = 0; i < marks.length; i++) {
+            final int kind = i;
+            Button b = ui.smallButton(marks[i]);
+            b.setOnClickListener(v -> {
+                PhotoRatings.add(this, kind);
+                Toast.makeText(this, "记下了", Toast.LENGTH_SHORT).show();
+            });
+            rate.addView(b, new LinearLayout.LayoutParams(lp));
+        }
+        box.addView(rate);
         new AlertDialog.Builder(this).setView(box).setPositiveButton("关闭", null).show();
     }
 
