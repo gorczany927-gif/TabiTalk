@@ -79,6 +79,7 @@ public final class OcrService {
                 }
             }
             Log.i(TAG, "OCR loaded in " + (System.currentTimeMillis() - t0) + " ms");
+            ModelRegistry.loaded("ocr", ModelRegistry.mb(dir, plus, ja), System.currentTimeMillis() - t0);
         }
         return engine;
     }
@@ -88,6 +89,7 @@ public final class OcrService {
         if (engine != null) {
             engine.close();
             engine = null;
+            ModelRegistry.unloaded("ocr");
         }
     }
 

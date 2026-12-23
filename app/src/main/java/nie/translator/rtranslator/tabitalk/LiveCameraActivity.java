@@ -99,6 +99,7 @@ public class LiveCameraActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ModelRegistry.focus(this, ModelRegistry.Screen.LIVE);
         ui = new TabiUi(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         FrameLayout root = new FrameLayout(this);

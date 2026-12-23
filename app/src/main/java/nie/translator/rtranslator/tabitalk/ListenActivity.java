@@ -67,6 +67,7 @@ public class ListenActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ModelRegistry.focus(this, ModelRegistry.Screen.LISTEN);
         SherpaAsr.japanese(this).preload();
         ui = new TabiUi(this);
         ui.applyWindow(this);
@@ -106,6 +107,13 @@ public class ListenActivity extends Activity {
         root.addView(bar);
         TextView tip = ui.text("提示：要“朗读中文”请戴耳机，不然手机会听到自己的声音。", 18, false);
         root.addView(tip);
+        if (Battery.restricted(this)) {
+            TextView battery = ui.text("锁屏后也要继续收听？点这里关掉旅日通的省电限制（华为手机：在“启动管理”里把旅日通改成手动管理）。", 18, false);
+            battery.setTextColor(ui.accent);
+            battery.setPadding(0, ui.dp(8), 0, 0);
+            battery.setOnClickListener(v -> Battery.openSettings(this));
+            root.addView(battery);
+        }
         setContentView(root);
     }
 

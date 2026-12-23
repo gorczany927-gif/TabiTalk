@@ -126,6 +126,7 @@ public class ConversationActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ModelRegistry.focus(this, ModelRegistry.Screen.CONVERSATION);
         SherpaAsr.japanese(this).preload();
         SherpaAsr.chinese(this).preload();
         ui = new TabiUi(this);

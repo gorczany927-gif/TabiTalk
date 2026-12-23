@@ -27,6 +27,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
@@ -244,68 +245,112 @@ public class ListenService extends Service {
     private void audioLoop() {
         sessionStart = System.currentTimeMillis();
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
-        int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        AudioRecord rec;
-        try {
-            rec = new AudioRecord(MicChoice.source(this), SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SAMPLE_RATE * 2 * 4));
-        } catch (SecurityException e) {
-            setStatus("没有麦克风权限，收听用不了。");
-            main.post(this::stopSelf);
-            return;
-        }
-        if (rec.getState() != AudioRecord.STATE_INITIALIZED && MicChoice.source(this) != MediaRecorder.AudioSource.VOICE_RECOGNITION) {
-            rec.release();     // the source chosen by 实机测试 failed: fall back to the Android default for speech
-            try {
-                rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SAMPLE_RATE * 2 * 4));
-            } catch (SecurityException e) {
-                setStatus("没有麦克风权限，收听用不了。");
-                main.post(this::stopSelf);
-                return;
-            }
-        }
-        if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
-            setStatus("麦克风被占用：请关掉其他在录音的应用（包括“对话”），再点开始。");
-            main.post(this::stopSelf);
-            return;
-        }
-        rec.startRecording();
-        if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-            setStatus("麦克风被占用：请关掉其他在录音的应用（包括“对话”），再点开始。");
-            rec.release();
-            main.post(this::stopSelf);
-            return;
-        }
+        AudioRecord rec = openRecorder(true);
+        if (rec == null) return;
         setStatus("正在听…");
         ListenEngine e = engine;
+        int recoveries = 0;
+        long lastSilencedCheck = 0;
+        boolean silenced = false;
         try {
-            outer:
             while (!stop && e != null) {
                 short[] frame = new short[FRAME];
                 int n = 0;
+                boolean broken = false;
                 while (n < FRAME && !stop) {
                     int r = rec.read(frame, n, FRAME - n);
-                    if (r < 0) {
-                        setStatus("录音中断了，请再点“开始收听”。");
-                        main.post(this::stopSelf);
-                        break outer;
-                    }
-                    if (r == 0) break;
+                    if (r < 0) { broken = true; break; }      // e.g. a phone call or a Bluetooth headset took the mic
+                    if (r == 0) { Thread.sleep(5); continue; }
                     n += r;
                 }
+                if (broken) {
+                    try { rec.stop(); } catch (Throwable ignored) { }
+                    rec.release();
+                    rec = null;
+                    if (++recoveries > 30) {
+                        setStatus("麦克风一直被占用，收听停了。挂断电话或关掉在录音的应用后，再点“开始收听”。");
+                        main.post(this::stopSelf);
+                        return;
+                    }
+                    setStatus("录音被打断了（可能是来电、耳机切换或别的应用在用麦克风），正在恢复…");
+                    Thread.sleep(1000);
+                    rec = openRecorder(false);
+                    if (rec == null) continue;
+                    setStatus("正在听…");
+                    continue;
+                }
                 if (n < FRAME) continue;
+                long now = System.currentTimeMillis();
+                if (Build.VERSION.SDK_INT >= 29 && now - lastSilencedCheck > 2000) {
+                    lastSilencedCheck = now;
+                    boolean s = isSilenced(rec);
+                    if (s != silenced) {
+                        silenced = s;
+                        setStatus(s ? "别的应用（比如通话）正在用麦克风，收听暂时听不到声音。" : "正在听…");
+                    }
+                }
                 state.level = AutoGain.levelOf(frame);
                 state.hearingSpeech = e.pipeline().inSpeech();
                 e.offerFrame(frame);
             }
+        } catch (InterruptedException ignored) {
         } catch (Throwable t) {
             Log.e(TAG, "audio", t);
             setStatus("录音出错了：" + t.getClass().getSimpleName());
         } finally {
-            try { rec.stop(); } catch (Throwable ignored) { }
+            if (rec != null) {
+                try { rec.stop(); } catch (Throwable ignored) { }
+                rec.release();
+            }
+        }
+    }
+
+    /** Opens the microphone chosen by 实机测试, else VOICE_RECOGNITION. On the first try a failure stops 收听. */
+    @Nullable
+    private AudioRecord openRecorder(boolean first) {
+        int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        int[] sources = MicChoice.source(this) == MediaRecorder.AudioSource.VOICE_RECOGNITION
+                ? new int[]{MediaRecorder.AudioSource.VOICE_RECOGNITION}
+                : new int[]{MicChoice.source(this), MediaRecorder.AudioSource.VOICE_RECOGNITION};
+        for (int source : sources) {
+            AudioRecord rec;
+            try {
+                rec = new AudioRecord(source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SAMPLE_RATE * 2 * 4));
+            } catch (SecurityException e) {
+                setStatus("没有麦克风权限，收听用不了。");
+                main.post(this::stopSelf);
+                return null;
+            } catch (Throwable t) {
+                continue;
+            }
+            if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); continue; }
+            try {
+                rec.startRecording();
+            } catch (Throwable t) {
+                rec.release();
+                continue;
+            }
+            if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) return rec;
             rec.release();
         }
+        if (first) {
+            setStatus("麦克风被占用：请关掉其他在录音的应用（包括“对话”），再点开始。");
+            main.post(this::stopSelf);
+        }
+        return null;
+    }
+
+    /** True when Android is feeding us silence because another app (a call) has the microphone. */
+    private boolean isSilenced(AudioRecord rec) {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            for (android.media.AudioRecordingConfiguration c : am.getActiveRecordingConfigurations()) {
+                if (c.getClientAudioSessionId() == rec.getAudioSessionId()) return c.isClientSilenced();
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     private void speakChinese(String text) {

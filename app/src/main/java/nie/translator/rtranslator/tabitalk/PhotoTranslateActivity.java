@@ -119,6 +119,7 @@ public class PhotoTranslateActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ModelRegistry.focus(this, ModelRegistry.Screen.PHOTO);
         ui = new TabiUi(this);
         ui.applyWindow(this);
         LinearLayout root = ui.column();

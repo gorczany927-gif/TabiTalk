@@ -420,6 +420,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
 
     public void initializeTranslator(@Nullable Translator.GeneralListener initListener){
         translatorInitializing = true;
+        final long mtLoadStart = System.currentTimeMillis();
         // translator initialization
         translator = new Translator(this, getTranslationMode(), isUseMozillaForVoiceTranslation(), isUseTatoeba(), isUseTranslationDictionaries(), new Translator.GeneralListener() {
             @Override
@@ -430,6 +431,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
                     translatorInitializing = false;
                     listener = initEngineListener;
                 }
+                nie.translator.rtranslator.tabitalk.ModelRegistry.loaded("mt", -1, System.currentTimeMillis() - mtLoadStart);
                 if (listener != null) listener.onTranslatorInitialized();
                 if(initListener != null) initListener.onSuccess();
             }
@@ -450,9 +452,11 @@ public class Global extends Application implements DefaultLifecycleObserver {
 
     public void initializeSpeechRecognizer(@Nullable NeuralNetworkApi.InitListener initListener){
         speechRecognizerInitializing = true;
+        final long asrLoadStart = System.currentTimeMillis();
         speechRecognizer = new Recognizer(Global.this, true, new NeuralNetworkApi.InitListener() {
             @Override
             public void onInitializationFinished() {
+                nie.translator.rtranslator.tabitalk.ModelRegistry.loaded("whisper", -1, System.currentTimeMillis() - asrLoadStart);
                 InitEngineListener listener;
                 synchronized (initEngineListenerLock) {
                     speechRecognizerInitialized = true;

@@ -98,6 +98,7 @@ public final class JapaneseVoice {
             config.setModel(model);
             tts = new OfflineTts(null, config);
             Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, speakers " + tts.numSpeakers());
+            ModelRegistry.loaded("ja_voice", ModelRegistry.mb(new java.io.File(d)), System.currentTimeMillis() - t0);
         }
         return tts;
     }
@@ -267,6 +268,7 @@ public final class JapaneseVoice {
                 if (tts != null && track == null) {
                     tts.release();
                     tts = null;
+                    ModelRegistry.unloaded("ja_voice");
                 }
             }
         });

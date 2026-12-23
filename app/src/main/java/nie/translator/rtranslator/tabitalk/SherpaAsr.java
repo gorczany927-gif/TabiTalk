@@ -112,6 +112,7 @@ public final class SherpaAsr {
             config.setDecodingMethod("greedy_search");
             recognizer = new OfflineRecognizer(null, config);
             Log.i(TAG, engineName() + " loaded in " + (System.currentTimeMillis() - t0) + " ms");
+            ModelRegistry.loaded(senseVoice ? "zh_asr" : "ja_asr", ModelRegistry.mb(dir), System.currentTimeMillis() - t0);
         }
         return recognizer;
     }
@@ -150,7 +151,7 @@ public final class SherpaAsr {
     public void releaseIfIdle() {
         new Thread(() -> {
             synchronized (SherpaAsr.this) {
-                if (recognizer != null) { recognizer.release(); recognizer = null; }
+                if (recognizer != null) { recognizer.release(); recognizer = null; ModelRegistry.unloaded(senseVoice ? "zh_asr" : "ja_asr"); }
             }
         }, "tabitalk-asr-release").start();
     }

@@ -114,6 +114,7 @@ public final class DiagnosticReport {
         if (!heard.isEmpty()) sb.append(heard).append('\n');
         String listen = ListenService.state.counters;
         if (listen != null && !listen.isEmpty()) sb.append("listen=").append(listen.replace('\n', ' ')).append('\n');
+        sb.append(ModelRegistry.summary()).append('\n');
         sb.append(Timings.summary());
         String devTest = DeviceTestResult.last(context);
         if (!devTest.isEmpty()) sb.append(devTest);

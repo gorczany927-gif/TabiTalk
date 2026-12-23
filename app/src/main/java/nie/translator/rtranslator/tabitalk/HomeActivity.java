@@ -35,10 +35,15 @@ import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
 public class HomeActivity extends Activity {
     private TextView prepValue;
     private TextView hint;
+    private static boolean coldStartRecorded;
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (!coldStartRecorded) {   // tap on the icon → first usable screen
+            coldStartRecorded = true;
+            Timings.record("cold_start", android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis());
+        }
         JapaneseVoice.get(this).preload();  // so the first Japanese sentence in 对话 starts quickly
         new Thread(() -> {
             String crash = CrashLog.unseen(this);
@@ -94,6 +99,8 @@ public class HomeActivity extends Activity {
         prepValue = findValue(prepRow);
         ui.addRow(prep, R.drawable.tt_activity, ui.green, "一键自检", "出问题时用", null,
                 v -> startActivity(new Intent(this, SelfCheckActivity.class)));
+        ui.addRow(prep, R.drawable.tt_activity, ui.red, "出发检查", "出发前一晚，开飞行模式做一次", null,
+                v -> startActivity(new Intent(this, DepartureCheckActivity.class)));
         ui.addRow(prep, R.drawable.tt_scan_text, ui.orange, "现在就能做的测试", "在国内先试一试", null, v -> showSelfTestGuide());
         ui.addRow(prep, R.drawable.tt_settings, ui.gray, "设置", null, null,
                 v -> startActivity(new Intent(this, SettingsActivity.class)));
