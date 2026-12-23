@@ -23,6 +23,7 @@ public class ListenSim {
         float[] ctx = new float[64];
         int speechRun, silenceRun; boolean speaking;
         Silero(String model) throws OrtException { s = env.createSession(model, new OrtSession.SessionOptions()); }
+        void reset() { state = new float[2][1][128]; ctx = new float[64]; speechRun = silenceRun = 0; speaking = false; }
         public boolean isSpeech(short[] frame) {
             try {
                 float[] in = new float[64 + frame.length];

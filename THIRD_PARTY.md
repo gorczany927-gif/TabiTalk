@@ -83,3 +83,7 @@ RTranslator's author.
 - `ci/bench3`: the round-3 bench is generated on a computer from FLEURS (CC BY 4.0) with noise, music, clatter and
   room reverberation made in code; short replies are spoken by the sherpa-onnx Supertonic Japanese voice
   (synthetic). Nothing from it is shipped except the 20 clips above.
+- `ci/staffset`: 44 short staff questions spoken by the sherpa-onnx Supertonic Japanese voice (synthetic) and mixed
+  with generated café, street and station noise (FLEURS CC BY 4.0 voices in the babble), made by
+  `ci/bench3/make_staff_set.py`. Used only in CI. Silero VAD (MIT, github.com/snakers4/silero-vad) is downloaded
+  by CI with a pinned SHA-256 to run the same speech detector as the phone.
