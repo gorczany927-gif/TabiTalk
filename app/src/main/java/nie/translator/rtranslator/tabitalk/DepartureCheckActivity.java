@@ -88,7 +88,7 @@ public class DepartureCheckActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!lines.isEmpty() && !running) start();   // came back from a settings page: check again
+        if (fixPressed && !lines.isEmpty() && !running) { fixPressed = false; start(); }   // back from a fix: check again
     }
 
     private void start() {
@@ -117,7 +117,7 @@ public class DepartureCheckActivity extends Activity {
             if (!l.ok && l.required) bad++;
             String mark = l.ok ? "✅ " : (l.required ? "❌ " : "⚠️ ");
             View row = ui.addRow(list, 0, 0, mark + l.title, l.detail, l.fix != null && !l.ok ? l.fixLabel : null,
-                    l.fix != null && !l.ok ? v -> l.fix.run() : null);
+                    l.fix != null && !l.ok ? v -> { fixPressed = true; try { l.fix.run(); } catch (Throwable ignored) { } } : null);
             row.setContentDescription(mark + l.title);
         }
         summary.setText(bad == 0 ? "全部通过，可以出发了。" : bad + " 项需要处理：点红色那一行去修。");
@@ -173,10 +173,15 @@ public class DepartureCheckActivity extends Activity {
         // 6. storage
         long freeMb = new StatFs(getFilesDir().getPath()).getAvailableBytes() >> 20;
         out.add(new Line(freeMb >= 1024, true, "剩余空间 " + freeMb + " MB", freeMb >= 1024 ? "够用" : "不到 1 GB：拍照和存历史可能出错，请删掉一些照片或视频",
-                "打开存储设置", () -> startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))));
+                "打开存储设置", () -> {
+                    try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
+                    catch (Throwable t) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable ignored) { } }
+                }));
     }
 
     private Boolean sysJa;
+    /** A fix button was pressed: check again when the user comes back. */
+    private boolean fixPressed;
 
     /** Whether the phone's own text-to-speech has a Japanese voice (Huawei phones often have none). */
     private boolean systemHasJapaneseVoice() {

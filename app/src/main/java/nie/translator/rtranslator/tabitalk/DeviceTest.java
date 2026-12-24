@@ -379,11 +379,17 @@ public final class DeviceTest {
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); return null; }
         short[] pcm = new short[clip.length];
         for (int i = 0; i < clip.length; i++) pcm[i] = (short) Math.round(Math.max(-1, Math.min(1, clip[i])) * 32000);
-        AudioTrack track = new AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(new AudioFormat.Builder().setSampleRate(sr).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.length * 2).build();
-        track.write(pcm, 0, pcm.length);
+        AudioTrack track;
+        try {
+            track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(sr).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.length * 2).build();
+            track.write(pcm, 0, pcm.length);
+        } catch (Throwable t) {
+            rec.release();   // don't keep the microphone
+            return null;
+        }
         int total = (int) (sr * 0.4) + clip.length + sr / 2;
         short[] out = new short[total];
         int got = 0;

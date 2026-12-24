@@ -265,6 +265,18 @@ public class ListenService extends Service {
         boolean silenced = false;
         try {
             while (!stop && e != null) {
+                if (rec == null) {
+                    // the microphone was taken away (a call, a headset switch): try again every second, up to 30 s
+                    if (++recoveries > 30) {
+                        setStatus("麦克风一直被占用，收听停了。挂断电话或关掉在录音的应用后，再点“开始收听”。");
+                        main.post(this::stopSelf);
+                        return;
+                    }
+                    Thread.sleep(1000);
+                    rec = openRecorder(false);
+                    if (rec == null) continue;
+                    setStatus("正在听…");
+                }
                 short[] frame = new short[FRAME];
                 int n = 0;
                 boolean broken = false;
@@ -278,16 +290,7 @@ public class ListenService extends Service {
                     try { rec.stop(); } catch (Throwable ignored) { }
                     rec.release();
                     rec = null;
-                    if (++recoveries > 30) {
-                        setStatus("麦克风一直被占用，收听停了。挂断电话或关掉在录音的应用后，再点“开始收听”。");
-                        main.post(this::stopSelf);
-                        return;
-                    }
                     setStatus("录音被打断了（可能是来电、耳机切换或别的应用在用麦克风），正在恢复…");
-                    Thread.sleep(1000);
-                    rec = openRecorder(false);
-                    if (rec == null) continue;
-                    setStatus("正在听…");
                     continue;
                 }
                 if (n < FRAME) continue;
