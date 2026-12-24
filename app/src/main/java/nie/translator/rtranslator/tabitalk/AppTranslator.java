@@ -83,12 +83,12 @@ final class AppTranslator implements TranslationBatch.Engine {
             // again without dictionary hints; if it is still missing, say so instead of hiding it.
             java.util.List<String> missing = missingNumbers(text, out);
             if (!missing.isEmpty()) {
-                nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor = text;
+                nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor.add(text);
                 String again;
                 try {
                     again = model(text, from, to);
                 } finally {
-                    nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor = null;
+                    nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor.remove(text);
                 }
                 if (again != null && missingNumbers(text, again).size() < missing.size()) out = again;
                 missing = missingNumbers(text, out);
@@ -103,7 +103,10 @@ final class AppTranslator implements TranslationBatch.Engine {
     static java.util.List<String> missingNumbers(String japanese, String chinese) {
         String src = nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.kanjiNumbersToDigits(japanese);
         String facts = DeviceTestScoring.digitsOf(src).replace(' ', ';');
-        return DeviceTestScoring.missingFacts(facts, chinese);
+        java.util.List<String> missing = new java.util.ArrayList<>(DeviceTestScoring.missingFacts(facts, chinese));
+        // 一人 / 1人 / 一品 come out as 每人, 每位, 一种: a one in words is not a lost number
+        if (missing.contains("1") && chinese.matches("(?s).*[每一单].*")) missing.remove("1");
+        return missing;
     }
 
     @Nullable

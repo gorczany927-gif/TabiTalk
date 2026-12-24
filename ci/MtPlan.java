@@ -42,9 +42,9 @@ public class MtPlan {
                 out = "PROMPT\t" + TravelGlossary.buildHyUserPrompt(src, "zh", "ja", "日语", "Japanese");
             } else {
                 String withHints = TravelGlossary.buildHyUserPrompt(src, "ja", "zh", "中文", "Chinese");
-                TravelGlossary.noHintsFor = src;     // the prompt AppTranslator retries with when a number goes missing
+                TravelGlossary.noHintsFor.add(src);     // the prompt AppTranslator retries with when a number goes missing
                 String plain = TravelGlossary.buildHyUserPrompt(src, "ja", "zh", "中文", "Chinese");
-                TravelGlossary.noHintsFor = null;
+                TravelGlossary.noHintsFor.remove(src);
                 out = "PROMPT\t" + withHints.replace("\n", "\\n") + "\t" + plain;
             }
             System.out.println(src + "\t" + facts + "\t" + out.replace("\n", "\\n"));

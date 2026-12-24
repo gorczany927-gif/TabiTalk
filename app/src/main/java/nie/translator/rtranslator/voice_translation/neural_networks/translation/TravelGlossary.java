@@ -155,8 +155,11 @@ public final class TravelGlossary {
         return code != null && (code.startsWith("ja") || code.startsWith("jpn"));
     }
 
-    /** Set by AppTranslator to retry one sentence without hints (when a hint made the model drop a number). */
-    public static volatile String noHintsFor;
+    /**
+     * Sentences AppTranslator retries without hints (a hint made the model drop a number). A set, so retries on
+     * two screens at once don't undo each other; the prompt is built on the translator's own thread.
+     */
+    public static final java.util.Set<String> noHintsFor = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final java.util.regex.Pattern DIGITS_BEFORE = java.util.regex.Pattern.compile("([0-9０-９]+)$");
 
@@ -314,15 +317,16 @@ public final class TravelGlossary {
         if (isSimplifiedChinese(tgtLanguage)) tgtLangZhName = "简体中文";
         // a traveller speaks to staff: polite です/ます form (「我的护照丢了」 came out as なくなってしまった)
         if (isChinese(srcLanguage) && isJapanese(tgtLanguage)) tgtLangZhName = tgtLangZhName + "（用です・ます礼貌体）";
-        String skip = noHintsFor;
-        List<String[]> terms = skip != null && skip.contains(text) ? new ArrayList<>() : termsFor(text, srcLanguage, tgtLanguage);
+        boolean noHints = false;   // the translator may hand over one sentence of a longer text
+        for (String t : noHintsFor) if (t.contains(text)) { noHints = true; break; }
+        List<String[]> terms = noHints ? new ArrayList<>() : termsFor(text, srcLanguage, tgtLanguage);
         if (isJapanese(srcLanguage)) {
             // numbers inside a dictionary term (「お一人様一点限り」) keep their kanji, so the term still matches
             java.util.List<String> keep = new java.util.ArrayList<>();
             for (String[] t : terms) keep.add(t[0]);
             text = kanjiNumbersToDigits(text, keep);
             terms = withNumbers(text, terms);
-            if (skip == null || !skip.contains(text)) terms = withPatterns(text, terms);
+            if (!noHints) terms = withPatterns(text, terms);
         }
         if (terms.isEmpty()) {
             return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;

@@ -29,7 +29,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
         out = text.replace("\\n", "\n") if kind == "FIXED" else m.generate(text.replace("\\n", "\n"))
         if kind == "PROMPT" and len(parts) > 4:   # same as AppTranslator: numbers of the source must survive
             srcnum = set(digits(src))
-            lost = lambda o: [d for d in srcnum if d not in digits(o)]
+            lost = lambda o: [d for d in srcnum if d not in digits(o) and not (d == "1" and re.search("[每一单]", o))]   # as AppTranslator
             if lost(out):
                 again = m.generate(parts[4].replace("\\n", "\n")); retried = True
                 if len(lost(again)) < len(lost(out)): out = again

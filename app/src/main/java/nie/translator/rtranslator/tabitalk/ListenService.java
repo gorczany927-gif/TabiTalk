@@ -222,10 +222,12 @@ public class ListenService extends Service {
                     if (!e.awaitIdle(120_000)) Log.w(TAG, "stopped with work left: " + e.stats.summary());
                 } catch (InterruptedException ignored) {
                 } finally {
-                    state.waiting.set(0);
-                    state.partial = "";
-                    state.counters = e.stats.summary();
-                    changed();
+                    if (!state.running) {   // a new session may have started meanwhile: leave its numbers alone
+                        state.waiting.set(0);
+                        state.partial = "";
+                        state.counters = e.stats.summary();
+                        changed();
+                    }
                     saveSessionToHistory(e, start);
                     e.shutdown();
                 }
