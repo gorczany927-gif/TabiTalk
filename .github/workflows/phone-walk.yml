@@ -94,6 +94,7 @@ jobs:
       - name: Walk
         env: { GH_TOKEN: "${{ github.token }}", RUN_NAME: "${{ matrix.run.name }}" }
         run: |
+          set -o pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH" OUT="$RUNNER_TEMP/out"
           python3 -m pip install -q pillow
           mkdir -p "$OUT"; cp "$RUNNER_TEMP/boot.log" "$OUT/"

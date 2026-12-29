@@ -27,7 +27,9 @@ watch_log()
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
 t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
 if CUT:
-    part = lambda: int((sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT.zip.part") .strip().split() or ["0"])[0]) if ".part" in sh(f"ls /data/data/{PKG}/files/Translation 2>/dev/null") else 0
+    def part():
+        n = sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT.zip.part 2>/dev/null").strip()
+        return int(n) if n.isdigit() else 0
     end = time.time() + 900
     while part() < 500_000_000 and time.time() < end: time.sleep(0.5)
     net(False); time.sleep(8); had = part(); shot("第2步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
