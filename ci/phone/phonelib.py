@@ -143,7 +143,10 @@ def check(ok, name, detail=""):
 
 
 def crashes():
-    return adb("logcat", "-b", "crash", "-d", "-v", "time", timeout=30)
+    """Crashes of our app only: the emulator's own radio service dies now and then."""
+    raw = adb("logcat", "-b", "crash", "-d", "-v", "time", timeout=30)
+    pids = set(re.findall(r"\(\s*(\d+)\).*(?:" + re.escape(PKG) + "|rtranslator)", raw))
+    return "\n".join(l for l in raw.split("\n") if any(re.search(rf"\(\s*{p}\)", l) for p in pids))
 
 
 def focus():

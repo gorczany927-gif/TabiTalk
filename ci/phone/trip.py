@@ -27,12 +27,14 @@ watch_log()
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
 t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
 if CUT:
-    s = wait_for(r"0\.(0[4-9]|[12]\d?) / ", 240, 1, "step1"); log("cut at", s[-60:]); before = texts()
-    net(False); time.sleep(20); shot("第1步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
-    net(True); time.sleep(10)
-    s = wait_for("第 2 步", 900, 2, "step1"); check(s, "第 1 步下完自动进第 2 步", f"{time.time()-t0:.0f}s"); shot("第2步")
-    time.sleep(25); net(False); time.sleep(15); shot("第2步断网"); a = re.findall(r"([\d.]+) / ", texts()); net(True); time.sleep(25)
-    b = re.findall(r"([\d.]+) / ", texts()); check(a and b and float(b[0]) >= float(a[0]), "第 2 步断网后从断点接着下", f"{a} → {b}")
+    part = lambda: int((sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT.zip.part") .strip().split() or ["0"])[0]) if ".part" in sh(f"ls /data/data/{PKG}/files/Translation 2>/dev/null") else 0
+    end = time.time() + 900
+    while part() < 500_000_000 and time.time() < end: time.sleep(0.5)
+    net(False); time.sleep(8); had = part(); shot("第2步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
+    time.sleep(8); net(True); low = had
+    for _ in range(40): time.sleep(1); now = part(); low = min(low, now or had)
+    check(had > 400_000_000 and low >= had and (part() > had or part() == 0), "断网后从断点接着下，不从头来", f"{had // 1000000} MB → {part() // 1000000} MB")
+    shot("第2步-又连上")
 else:
     # the phone lies on the table with the screen off, as it would for a long download
     sh("input keyevent 223"); time.sleep(150); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2); a = texts(); shot("锁屏150秒后")
@@ -46,7 +48,7 @@ while time.time() - t1 < 2400 and "HomeActivity" not in focus():
 check("HomeActivity" in focus(), "下完自动进首页", f"{time.time()-t0:.0f}s"); time.sleep(3); shot("首页")
 tap("去下载"); time.sleep(1); shot("离线准备"); tap("全部下载")
 if CUT:
-    time.sleep(12); net(False); time.sleep(14); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
+    time.sleep(12); net(False); time.sleep(14); swipe_up(); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
 t1 = time.time()
 while time.time() - t1 < 1500:
     d = dump(); n = [x for x in d if x.text.startswith(("正在下载，还剩", "全部下载"))]

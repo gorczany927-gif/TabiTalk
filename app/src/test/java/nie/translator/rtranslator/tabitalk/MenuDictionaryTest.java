@@ -89,6 +89,15 @@ public class MenuDictionaryTest {
         assertEquals("特级牛五花", zh("特上カルビ"));
     }
 
+    /** Wrong or doubled words the real photographs brought up (ci/realset). */
+    @Test
+    public void realPhotoDishes() {
+        String[][] want = {{"野菜そば（大）", "蔬菜荞麦面（大份）"}, {"生ビール（中）", "生啤酒（中杯）"}, {"瓶ビール（中）", "瓶装啤酒（中瓶）"}, {"まぐろ中とろ", "金枪鱼中腹"},
+                {"まぐろ大とろ・中とろ", "金枪鱼大腹／金枪鱼中腹"}, {"濃厚豚骨魚介スープ", "浓厚猪骨鱼介汤"}, {"若鶏半身揚げ", "炸半只嫩鸡"}, {"塩ざんぎ", "盐味北海道炸鸡块"},
+                {"皮付きポテトフライ", "带皮炸薯条"}, {"生姜焼定食", "姜汁烧肉套餐"}, {"天ざるそば", "天妇罗配荞麦凉面"}, {"そら豆", "蚕豆"}};
+        for (String[] w : want) assertEquals(w[0], w[1], zh(w[0]));
+    }
+
     @Test
     public void oneMisreadCharacterIsFixed() {
         MenuDictionary.Hit h = dict.lookup("ボテトフライ", true);

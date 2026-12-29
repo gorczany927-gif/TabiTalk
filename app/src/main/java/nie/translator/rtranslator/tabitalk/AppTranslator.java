@@ -119,11 +119,14 @@ final class AppTranslator implements TranslationBatch.Engine {
         }
         if (translator == null) return null;
         final CountDownLatch done = new CountDownLatch(1);
-        final AtomicReference<String> result = new AtomicReference<>(null);
+        final AtomicReference<String> result = new AtomicReference<>(null), soFar = new AtomicReference<>(null);
+        final java.util.concurrent.atomic.AtomicLong lastWord = new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
         translator.translateQueued(text, new CustomLocale(global, from), new CustomLocale(global, to), 1,
                 Global.RTranslatorMode.WALKIE_TALKIE_MODE, new Translator.TranslateListener() {
                     @Override
                     public void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                        lastWord.set(System.currentTimeMillis());
+                        soFar.set(translatedText);
                         if (isFinal) {
                             result.set(translatedText);
                             done.countDown();
@@ -135,7 +138,15 @@ final class AppTranslator implements TranslationBatch.Engine {
                         done.countDown();
                     }
                 });
-        done.await(60, TimeUnit.SECONDS);
+        // a long notice on a slow phone takes more than a minute: wait as long as words keep coming, give up after a minute of silence
+        long started = System.currentTimeMillis();
+        while (!done.await(500, TimeUnit.MILLISECONDS)) {
+            long now = System.currentTimeMillis();
+            if (now - lastWord.get() > 60_000 || now - started > 300_000) {
+                String part = soFar.get();
+                return part == null || part.trim().isEmpty() ? null : part.trim() + "…（只译了一部分）";
+            }
+        }
         return result.get();
     }
 }
