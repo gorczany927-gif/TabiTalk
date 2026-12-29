@@ -255,6 +255,10 @@ lines with ≥ 90 % of the characters right. Kept: small pictures enlarged to 18
 (two that agree win), Chinese glyph forms → Japanese, 290m → 290円 on a price list, イ力 → イカ. Tried and dropped:
 reading every picture at two sizes (more lines lost than won), longer boxes (tuning half +13, held-out half −7).
 Handwriting and small print in a 1024 px picture stay hard.
+- `OcrLayout.joinSentences`: lines of a notice set with wide line spacing become one sentence before translation. A run of
+  lines is joined only when each break falls inside a sentence, the last line ends it, the text has sentence grammar and no
+  price, and the spacing is even. testset2 (dishes above a notice) caught two too greedy versions: keep it in the gate.
+- `ci/phone/update.py` stores the old version's user name directly; typing into that page fails on the emulator.
 
 ## Build and signing (CI)
 
