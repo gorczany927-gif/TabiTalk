@@ -1,0 +1,16 @@
+FAIL 应用启动  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 找不到按钮：^继续$|^下一步$|buttonConfirm
+FAIL 找不到按钮：buttonConfirm|^继续$|^下一步$
+FAIL 第一次下载完成  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 HomeActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 PhotoTranslateActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 LiveCameraActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 ListenActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 ConversationActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 PhraseBookActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 HistoryActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 OfflinePrepActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 SelfCheckActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+FAIL 打开 DepartureCheckActivity  com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+
+0/14 ok

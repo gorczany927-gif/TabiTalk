@@ -1,0 +1,241 @@
+--------- beginning of crash
+12-29 15:53:06.954 F/libc    ( 7164): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 7164 (om.tabitalk.app), pid 7164 (om.tabitalk.app)
+12-29 15:53:07.434 F/DEBUG   ( 7203): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:53:07.434 F/DEBUG   ( 7203): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:53:07.434 F/DEBUG   ( 7203): Revision: '0'
+12-29 15:53:07.434 F/DEBUG   ( 7203): ABI: 'x86_64'
+12-29 15:53:07.434 F/DEBUG   ( 7203): Timestamp: 2026-12-29 15:53:07.129311401+0000
+12-29 15:53:07.434 F/DEBUG   ( 7203): Process uptime: 2s
+12-29 15:53:07.434 F/DEBUG   ( 7203): Cmdline: com.tabitalk.app
+12-29 15:53:07.434 F/DEBUG   ( 7203): pid: 7164, tid: 7164, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:53:07.434 F/DEBUG   ( 7203): uid: 10192
+12-29 15:53:07.434 F/DEBUG   ( 7203): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:53:07.434 F/DEBUG   ( 7203): Cause: null pointer dereference
+12-29 15:53:07.434 F/DEBUG   ( 7203):     rax 00007ec6d70721f8  rbx 00007ec9fa991050  rcx 00007ec9f88c24fc  rdx 0000000000000002
+12-29 15:53:07.434 F/DEBUG   ( 7203):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:53:07.434 F/DEBUG   ( 7203):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:53:07.434 F/DEBUG   ( 7203):     rdi 00007ec9fa991050  rsi 00007ec6e6a22140
+12-29 15:53:07.434 F/DEBUG   ( 7203):     rbp 00007ec9fa991050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2227f
+12-29 15:53:07.434 F/DEBUG   ( 7203): 1 total frames
+12-29 15:53:07.434 F/DEBUG   ( 7203): backtrace:
+12-29 15:53:07.434 F/DEBUG   ( 7203):       #00 pc 000000000035627f  <anonymous:7ec6e66cc000>
+12-29 15:53:07.997 F/libc    ( 7218): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 7218 (om.tabitalk.app), pid 7218 (om.tabitalk.app)
+12-29 15:53:08.234 F/DEBUG   ( 7245): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:53:08.234 F/DEBUG   ( 7245): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:53:08.234 F/DEBUG   ( 7245): Revision: '0'
+12-29 15:53:08.234 F/DEBUG   ( 7245): ABI: 'x86_64'
+12-29 15:53:08.234 F/DEBUG   ( 7245): Timestamp: 2026-12-29 15:53:08.061360586+0000
+12-29 15:53:08.234 F/DEBUG   ( 7245): Process uptime: 2s
+12-29 15:53:08.234 F/DEBUG   ( 7245): Cmdline: com.tabitalk.app
+12-29 15:53:08.234 F/DEBUG   ( 7245): pid: 7218, tid: 7218, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:53:08.234 F/DEBUG   ( 7245): uid: 10192
+12-29 15:53:08.234 F/DEBUG   ( 7245): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:53:08.234 F/DEBUG   ( 7245): Cause: null pointer dereference
+12-29 15:53:08.234 F/DEBUG   ( 7245):     rax 00007ec6d62d01f8  rbx 00007ec9fa990050  rcx 00007ec9f88c24fc  rdx 0000000000000002
+12-29 15:53:08.235 F/DEBUG   ( 7245):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:53:08.235 F/DEBUG   ( 7245):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:53:08.235 F/DEBUG   ( 7245):     rdi 00007ec9fa990050  rsi 00007ec6e6a220e0
+12-29 15:53:08.235 F/DEBUG   ( 7245):     rbp 00007ec9fa990050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2221f
+12-29 15:53:08.235 F/DEBUG   ( 7245): 1 total frames
+12-29 15:53:08.235 F/DEBUG   ( 7245): backtrace:
+12-29 15:53:08.235 F/DEBUG   ( 7245):       #00 pc 000000000035621f  <anonymous:7ec6e66cc000>
+12-29 15:55:22.046 F/libc    ( 9400): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 9400 (om.tabitalk.app), pid 9400 (om.tabitalk.app)
+12-29 15:55:22.244 F/DEBUG   ( 9430): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:55:22.245 F/DEBUG   ( 9430): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:55:22.245 F/DEBUG   ( 9430): Revision: '0'
+12-29 15:55:22.245 F/DEBUG   ( 9430): ABI: 'x86_64'
+12-29 15:55:22.245 F/DEBUG   ( 9430): Timestamp: 2026-12-29 15:55:22.096443722+0000
+12-29 15:55:22.245 F/DEBUG   ( 9430): Process uptime: 2s
+12-29 15:55:22.245 F/DEBUG   ( 9430): Cmdline: com.tabitalk.app
+12-29 15:55:22.245 F/DEBUG   ( 9430): pid: 9400, tid: 9400, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:55:22.245 F/DEBUG   ( 9430): uid: 10192
+12-29 15:55:22.245 F/DEBUG   ( 9430): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:55:22.245 F/DEBUG   ( 9430): Cause: null pointer dereference
+12-29 15:55:22.245 F/DEBUG   ( 9430):     rax 00007ec6d663c1f8  rbx 00007ec9fa98f050  rcx 00007ec9f88c22bc  rdx 0000000000000002
+12-29 15:55:22.245 F/DEBUG   ( 9430):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:55:22.245 F/DEBUG   ( 9430):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:55:22.245 F/DEBUG   ( 9430):     rdi 00007ec9fa98f050  rsi 00007ec6e6a22210
+12-29 15:55:22.245 F/DEBUG   ( 9430):     rbp 00007ec9fa98f050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2234f
+12-29 15:55:22.245 F/DEBUG   ( 9430): 1 total frames
+12-29 15:55:22.245 F/DEBUG   ( 9430): backtrace:
+12-29 15:55:22.245 F/DEBUG   ( 9430):       #00 pc 000000000035634f  <anonymous:7ec6e66cc000>
+12-29 15:55:37.130 F/libc    ( 9576): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 9576 (om.tabitalk.app), pid 9576 (om.tabitalk.app)
+12-29 15:55:37.328 F/DEBUG   ( 9598): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:55:37.328 F/DEBUG   ( 9598): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:55:37.328 F/DEBUG   ( 9598): Revision: '0'
+12-29 15:55:37.328 F/DEBUG   ( 9598): ABI: 'x86_64'
+12-29 15:55:37.328 F/DEBUG   ( 9598): Timestamp: 2026-12-29 15:55:37.196300620+0000
+12-29 15:55:37.328 F/DEBUG   ( 9598): Process uptime: 2s
+12-29 15:55:37.328 F/DEBUG   ( 9598): Cmdline: com.tabitalk.app
+12-29 15:55:37.328 F/DEBUG   ( 9598): pid: 9576, tid: 9576, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:55:37.328 F/DEBUG   ( 9598): uid: 10192
+12-29 15:55:37.328 F/DEBUG   ( 9598): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:55:37.328 F/DEBUG   ( 9598): Cause: null pointer dereference
+12-29 15:55:37.328 F/DEBUG   ( 9598):     rax 00007ec6dbb2c1f8  rbx 00007ec9fa991050  rcx 00007ec9f89014fc  rdx 0000000000000002
+12-29 15:55:37.328 F/DEBUG   ( 9598):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:55:37.328 F/DEBUG   ( 9598):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:55:37.328 F/DEBUG   ( 9598):     rdi 00007ec9fa991050  rsi 00007ec6e6a22210
+12-29 15:55:37.328 F/DEBUG   ( 9598):     rbp 00007ec9fa991050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2234f
+12-29 15:55:37.328 F/DEBUG   ( 9598): 1 total frames
+12-29 15:55:37.328 F/DEBUG   ( 9598): backtrace:
+12-29 15:55:37.328 F/DEBUG   ( 9598):       #00 pc 000000000035634f  <anonymous:7ec6e66cc000>
+12-29 15:55:49.568 F/libc    ( 9698): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 9698 (om.tabitalk.app), pid 9698 (om.tabitalk.app)
+12-29 15:55:49.734 F/DEBUG   ( 9719): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:55:49.735 F/DEBUG   ( 9719): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:55:49.735 F/DEBUG   ( 9719): Revision: '0'
+12-29 15:55:49.735 F/DEBUG   ( 9719): ABI: 'x86_64'
+12-29 15:55:49.735 F/DEBUG   ( 9719): Timestamp: 2026-12-29 15:55:49.607329714+0000
+12-29 15:55:49.735 F/DEBUG   ( 9719): Process uptime: 1s
+12-29 15:55:49.735 F/DEBUG   ( 9719): Cmdline: com.tabitalk.app
+12-29 15:55:49.735 F/DEBUG   ( 9719): pid: 9698, tid: 9698, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:55:49.735 F/DEBUG   ( 9719): uid: 10192
+12-29 15:55:49.735 F/DEBUG   ( 9719): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:55:49.735 F/DEBUG   ( 9719): Cause: null pointer dereference
+12-29 15:55:49.735 F/DEBUG   ( 9719):     rax 00007ec6dcec31f8  rbx 00007ec9fa990050  rcx 00007ec9f890182c  rdx 0000000000000002
+12-29 15:55:49.735 F/DEBUG   ( 9719):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:55:49.735 F/DEBUG   ( 9719):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:55:49.735 F/DEBUG   ( 9719):     rdi 00007ec9fa990050  rsi 00007ec6e6a223d0
+12-29 15:55:49.735 F/DEBUG   ( 9719):     rbp 00007ec9fa990050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2250f
+12-29 15:55:49.736 F/DEBUG   ( 9719): 1 total frames
+12-29 15:55:49.736 F/DEBUG   ( 9719): backtrace:
+12-29 15:55:49.736 F/DEBUG   ( 9719):       #00 pc 000000000035650f  <anonymous:7ec6e66cc000>
+12-29 15:56:01.961 F/libc    ( 9817): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 9817 (om.tabitalk.app), pid 9817 (om.tabitalk.app)
+12-29 15:56:02.167 F/DEBUG   ( 9837): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:56:02.167 F/DEBUG   ( 9837): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:56:02.167 F/DEBUG   ( 9837): Revision: '0'
+12-29 15:56:02.167 F/DEBUG   ( 9837): ABI: 'x86_64'
+12-29 15:56:02.167 F/DEBUG   ( 9837): Timestamp: 2026-12-29 15:56:02.026054512+0000
+12-29 15:56:02.167 F/DEBUG   ( 9837): Process uptime: 2s
+12-29 15:56:02.167 F/DEBUG   ( 9837): Cmdline: com.tabitalk.app
+12-29 15:56:02.167 F/DEBUG   ( 9837): pid: 9817, tid: 9817, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:56:02.167 F/DEBUG   ( 9837): uid: 10192
+12-29 15:56:02.167 F/DEBUG   ( 9837): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:56:02.167 F/DEBUG   ( 9837): Cause: null pointer dereference
+12-29 15:56:02.167 F/DEBUG   ( 9837):     rax 00007ec6da0df1f8  rbx 00007ec9fa991050  rcx 00007ec9f89014fc  rdx 0000000000000002
+12-29 15:56:02.167 F/DEBUG   ( 9837):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:56:02.167 F/DEBUG   ( 9837):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:56:02.167 F/DEBUG   ( 9837):     rdi 00007ec9fa991050  rsi 00007ec6e6a223d0
+12-29 15:56:02.167 F/DEBUG   ( 9837):     rbp 00007ec9fa991050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2250f
+12-29 15:56:02.167 F/DEBUG   ( 9837): 1 total frames
+12-29 15:56:02.167 F/DEBUG   ( 9837): backtrace:
+12-29 15:56:02.167 F/DEBUG   ( 9837):       #00 pc 000000000035650f  <anonymous:7ec6e66cc000>
+12-29 15:56:14.438 F/libc    ( 9934): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 9934 (om.tabitalk.app), pid 9934 (om.tabitalk.app)
+12-29 15:56:14.610 F/DEBUG   ( 9955): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:56:14.610 F/DEBUG   ( 9955): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:56:14.610 F/DEBUG   ( 9955): Revision: '0'
+12-29 15:56:14.610 F/DEBUG   ( 9955): ABI: 'x86_64'
+12-29 15:56:14.610 F/DEBUG   ( 9955): Timestamp: 2026-12-29 15:56:14.472308055+0000
+12-29 15:56:14.610 F/DEBUG   ( 9955): Process uptime: 1s
+12-29 15:56:14.610 F/DEBUG   ( 9955): Cmdline: com.tabitalk.app
+12-29 15:56:14.610 F/DEBUG   ( 9955): pid: 9934, tid: 9934, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:56:14.610 F/DEBUG   ( 9955): uid: 10192
+12-29 15:56:14.610 F/DEBUG   ( 9955): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:56:14.610 F/DEBUG   ( 9955): Cause: null pointer dereference
+12-29 15:56:14.610 F/DEBUG   ( 9955):     rax 00007ec6d7e5d1f8  rbx 00007ec9fa990050  rcx 00007ec9f890152c  rdx 0000000000000002
+12-29 15:56:14.610 F/DEBUG   ( 9955):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:56:14.610 F/DEBUG   ( 9955):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:56:14.610 F/DEBUG   ( 9955):     rdi 00007ec9fa990050  rsi 00007ec6e6a22310
+12-29 15:56:14.610 F/DEBUG   ( 9955):     rbp 00007ec9fa990050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2244f
+12-29 15:56:14.610 F/DEBUG   ( 9955): 1 total frames
+12-29 15:56:14.610 F/DEBUG   ( 9955): backtrace:
+12-29 15:56:14.610 F/DEBUG   ( 9955):       #00 pc 000000000035644f  <anonymous:7ec6e66cc000>
+12-29 15:56:26.897 F/libc    (10044): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 10044 (om.tabitalk.app), pid 10044 (om.tabitalk.app)
+12-29 15:56:27.067 F/DEBUG   (10065): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:56:27.067 F/DEBUG   (10065): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:56:27.067 F/DEBUG   (10065): Revision: '0'
+12-29 15:56:27.067 F/DEBUG   (10065): ABI: 'x86_64'
+12-29 15:56:27.067 F/DEBUG   (10065): Timestamp: 2026-12-29 15:56:26.931900259+0000
+12-29 15:56:27.067 F/DEBUG   (10065): Process uptime: 2s
+12-29 15:56:27.067 F/DEBUG   (10065): Cmdline: com.tabitalk.app
+12-29 15:56:27.067 F/DEBUG   (10065): pid: 10044, tid: 10044, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:56:27.067 F/DEBUG   (10065): uid: 10192
+12-29 15:56:27.068 F/DEBUG   (10065): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:56:27.068 F/DEBUG   (10065): Cause: null pointer dereference
+12-29 15:56:27.068 F/DEBUG   (10065):     rax 00007ec6db0701f8  rbx 00007ec9fa990050  rcx 00007ec9f89016ec  rdx 0000000000000002
+12-29 15:56:27.068 F/DEBUG   (10065):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:56:27.068 F/DEBUG   (10065):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:56:27.068 F/DEBUG   (10065):     rdi 00007ec9fa990050  rsi 00007ec6e6a224d0
+12-29 15:56:27.068 F/DEBUG   (10065):     rbp 00007ec9fa990050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2260f
+12-29 15:56:27.068 F/DEBUG   (10065): 1 total frames
+12-29 15:56:27.068 F/DEBUG   (10065): backtrace:
+12-29 15:56:27.068 F/DEBUG   (10065):       #00 pc 000000000035660f  <anonymous:7ec6e66cc000>
+12-29 15:56:39.392 F/libc    (10149): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 10149 (om.tabitalk.app), pid 10149 (om.tabitalk.app)
+12-29 15:56:39.557 F/DEBUG   (10170): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:56:39.557 F/DEBUG   (10170): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:56:39.557 F/DEBUG   (10170): Revision: '0'
+12-29 15:56:39.557 F/DEBUG   (10170): ABI: 'x86_64'
+12-29 15:56:39.557 F/DEBUG   (10170): Timestamp: 2026-12-29 15:56:39.425112703+0000
+12-29 15:56:39.557 F/DEBUG   (10170): Process uptime: 2s
+12-29 15:56:39.557 F/DEBUG   (10170): Cmdline: com.tabitalk.app
+12-29 15:56:39.557 F/DEBUG   (10170): pid: 10149, tid: 10149, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:56:39.557 F/DEBUG   (10170): uid: 10192
+12-29 15:56:39.557 F/DEBUG   (10170): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:56:39.557 F/DEBUG   (10170): Cause: null pointer dereference
+12-29 15:56:39.557 F/DEBUG   (10170):     rax 00007ec6dc08d1f8  rbx 00007ec9fa990050  rcx 00007ec9f89012bc  rdx 0000000000000002
+12-29 15:56:39.557 F/DEBUG   (10170):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:56:39.557 F/DEBUG   (10170):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:56:39.557 F/DEBUG   (10170):     rdi 00007ec9fa990050  rsi 00007ec6e6a21e80
+12-29 15:56:39.557 F/DEBUG   (10170):     rbp 00007ec9fa990050  rsp 00007ffeaa3c8250  rip 00007ec6e6a21fbf
+12-29 15:56:39.557 F/DEBUG   (10170): 1 total frames
+12-29 15:56:39.557 F/DEBUG   (10170): backtrace:
+12-29 15:56:39.557 F/DEBUG   (10170):       #00 pc 0000000000355fbf  <anonymous:7ec6e66cc000>
+12-29 15:56:51.915 F/libc    (10268): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 10268 (om.tabitalk.app), pid 10268 (om.tabitalk.app)
+12-29 15:56:52.152 F/DEBUG   (10289): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:56:52.152 F/DEBUG   (10289): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:56:52.152 F/DEBUG   (10289): Revision: '0'
+12-29 15:56:52.152 F/DEBUG   (10289): ABI: 'x86_64'
+12-29 15:56:52.152 F/DEBUG   (10289): Timestamp: 2026-12-29 15:56:52.016809324+0000
+12-29 15:56:52.152 F/DEBUG   (10289): Process uptime: 2s
+12-29 15:56:52.152 F/DEBUG   (10289): Cmdline: com.tabitalk.app
+12-29 15:56:52.152 F/DEBUG   (10289): pid: 10268, tid: 10268, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:56:52.152 F/DEBUG   (10289): uid: 10192
+12-29 15:56:52.152 F/DEBUG   (10289): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:56:52.152 F/DEBUG   (10289): Cause: null pointer dereference
+12-29 15:56:52.152 F/DEBUG   (10289):     rax 00007ec6de8a31f8  rbx 00007ec9fa991050  rcx 00007ec9f890121c  rdx 0000000000000002
+12-29 15:56:52.152 F/DEBUG   (10289):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:56:52.152 F/DEBUG   (10289):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:56:52.152 F/DEBUG   (10289):     rdi 00007ec9fa991050  rsi 00007ec6e6a22140
+12-29 15:56:52.152 F/DEBUG   (10289):     rbp 00007ec9fa991050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2227f
+12-29 15:56:52.152 F/DEBUG   (10289): 1 total frames
+12-29 15:56:52.152 F/DEBUG   (10289): backtrace:
+12-29 15:56:52.152 F/DEBUG   (10289):       #00 pc 000000000035627f  <anonymous:7ec6e66cc000>
+12-29 15:57:08.387 F/libc    (10417): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 10417 (om.tabitalk.app), pid 10417 (om.tabitalk.app)
+12-29 15:57:08.612 F/DEBUG   (10439): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:57:08.612 F/DEBUG   (10439): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:57:08.612 F/DEBUG   (10439): Revision: '0'
+12-29 15:57:08.612 F/DEBUG   (10439): ABI: 'x86_64'
+12-29 15:57:08.612 F/DEBUG   (10439): Timestamp: 2026-12-29 15:57:08.469770275+0000
+12-29 15:57:08.612 F/DEBUG   (10439): Process uptime: 2s
+12-29 15:57:08.612 F/DEBUG   (10439): Cmdline: com.tabitalk.app
+12-29 15:57:08.612 F/DEBUG   (10439): pid: 10417, tid: 10417, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:57:08.613 F/DEBUG   (10439): uid: 10192
+12-29 15:57:08.613 F/DEBUG   (10439): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:57:08.613 F/DEBUG   (10439): Cause: null pointer dereference
+12-29 15:57:08.613 F/DEBUG   (10439):     rax 00007ec6d5ed21f8  rbx 00007ec9fa990050  rcx 00007ec9f88c24fc  rdx 0000000000000002
+12-29 15:57:08.613 F/DEBUG   (10439):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:57:08.613 F/DEBUG   (10439):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:57:08.613 F/DEBUG   (10439):     rdi 00007ec9fa990050  rsi 00007ec6e6a21f10
+12-29 15:57:08.613 F/DEBUG   (10439):     rbp 00007ec9fa990050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2204f
+12-29 15:57:08.613 F/DEBUG   (10439): 1 total frames
+12-29 15:57:08.613 F/DEBUG   (10439): backtrace:
+12-29 15:57:08.613 F/DEBUG   (10439):       #00 pc 000000000035604f  <anonymous:7ec6e66cc000>
+12-29 15:57:24.562 F/libc    (10559): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x8 in tid 10559 (om.tabitalk.app), pid 10559 (om.tabitalk.app)
+12-29 15:57:24.737 F/DEBUG   (10581): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 15:57:24.737 F/DEBUG   (10581): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+12-29 15:57:24.737 F/DEBUG   (10581): Revision: '0'
+12-29 15:57:24.737 F/DEBUG   (10581): ABI: 'x86_64'
+12-29 15:57:24.737 F/DEBUG   (10581): Timestamp: 2026-12-29 15:57:24.601509328+0000
+12-29 15:57:24.737 F/DEBUG   (10581): Process uptime: 1s
+12-29 15:57:24.737 F/DEBUG   (10581): Cmdline: com.tabitalk.app
+12-29 15:57:24.737 F/DEBUG   (10581): pid: 10559, tid: 10559, name: om.tabitalk.app  >>> com.tabitalk.app <<<
+12-29 15:57:24.737 F/DEBUG   (10581): uid: 10192
+12-29 15:57:24.737 F/DEBUG   (10581): signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000008
+12-29 15:57:24.737 F/DEBUG   (10581): Cause: null pointer dereference
+12-29 15:57:24.737 F/DEBUG   (10581):     rax 00007ec6d9a3c1f8  rbx 00007ec9fa991050  rcx 00007ec9f88c252c  rdx 0000000000000002
+12-29 15:57:24.737 F/DEBUG   (10581):     r8  00007ec742685f01  r9  0000000000000001  r10 0000000000000000  r11 0000000000000078
+12-29 15:57:24.737 F/DEBUG   (10581):     r12 0000000000000000  r13 0000000000000000  r14 0000000000000000  r15 0000000000000000
+12-29 15:57:24.737 F/DEBUG   (10581):     rdi 00007ec9fa991050  rsi 00007ec6e6a22300
+12-29 15:57:24.737 F/DEBUG   (10581):     rbp 00007ec9fa991050  rsp 00007ffeaa3c8250  rip 00007ec6e6a2243f
+12-29 15:57:24.738 F/DEBUG   (10581): 1 total frames
+12-29 15:57:24.738 F/DEBUG   (10581): backtrace:
+12-29 15:57:24.738 F/DEBUG   (10581):       #00 pc 000000000035643f  <anonymous:7ec6e66cc000>

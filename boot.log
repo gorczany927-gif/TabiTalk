@@ -1,0 +1,44 @@
++ set -e
++ IMG='system-images;android-34;google_apis;x86_64'
++ export PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ yes
++ sdkmanager --licenses
++ for i in 1 2 3
++ sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools
++ break
++ export ANDROID_AVD_HOME=/home/runner/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.android/avd
++ mkdir -p /home/runner/.android/avd
++ echo no
++ avdmanager create avd -n phone -k 'system-images;android-34;google_apis;x86_64' --force
++ cat
++ timeout 600 adb wait-for-device
++ nohup emulator -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-audio -no-metrics
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
++ timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
++ set +e
++ adb root
++ sleep 4
++ adb wait-for-device
++ adb shell id
+uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0
++ adb shell settings put global window_animation_scale 0
++ adb shell settings put global transition_animation_scale 0
++ adb shell settings put global animator_duration_scale 0
++ adb shell settings put system screen_off_timeout 1800000
++ adb shell settings put system system_locales zh-CN
++ adb shell setprop persist.sys.locale zh-CN
++ adb shell setprop persist.sys.timezone Asia/Tokyo
++ timeout 60 adb shell 'stop; sleep 1; start'
++ sleep 15
++ adb wait-for-device
++ timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
++ sleep 10
++ adb shell input keyevent 82
++ adb shell wm size
+Physical size: 1200x2640
++ adb shell getprop ro.product.cpu.abilist
+x86_64,arm64-v8a
++ exit 0

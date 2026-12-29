@@ -1,0 +1,18 @@
+15:53:05 abis x86_64,arm64-v8a sdk 34 MemTotal:        6074332 kB
+MemFree:          429812 kB
+
+15:53:17 FAIL 应用启动 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:53:44 FAIL 找不到按钮：^继续$|^下一步$|buttonConfirm 
+15:55:02 FAIL 找不到按钮：buttonConfirm|^继续$|^下一步$ 
+15:55:12 dl 2         Chrome 电话 Gmail Google 旅日通 Maps 日历 设置 时钟 通讯录 TMoble 文件 相册 相机 信息 云端硬盘 YouTube YT Music   YouTube 设置 相册 Gmail      搜索应用、网站等       
+15:55:19 FAIL 第一次下载完成 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:55:29 FAIL 打开 HomeActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:55:44 FAIL 打开 PhotoTranslateActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:55:57 FAIL 打开 LiveCameraActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:56:09 FAIL 打开 ListenActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:56:22 FAIL 打开 ConversationActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:56:34 FAIL 打开 PhraseBookActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:56:47 FAIL 打开 HistoryActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:56:59 FAIL 打开 OfflinePrepActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:57:16 FAIL 打开 SelfCheckActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
+15:57:32 FAIL 打开 DepartureCheckActivity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity
