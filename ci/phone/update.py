@@ -40,7 +40,20 @@ for _ in range(3):
     tap("^应用$", optional=True); time.sleep(8); shot("旧版-选好模型")
 shot("旧版-首页"); log(focus())
 # the old version rewrites this page all the time, so its texts can't be read: tap by position, wait by the files
-start("tabitalk.OfflinePrepActivity"); time.sleep(2); sh("input tap 600 802"); t0 = time.time(); calm = 0
+def tap_blue():
+    """Taps the wide blue button (全部下载), wherever it is on the screen."""
+    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binary=True))).convert("RGB")
+    rows = [y for y in range(200, im.height - 200, 10) if sum(b > 200 and r < 60 for r, g, b in (im.getpixel((x, y)) for x in range(100, im.width - 100, 20))) > 30]
+    if rows: sh(f"input tap {im.width // 4} {rows[len(rows) // 2]}")
+    return bool(rows)
+
+
+from PIL import Image
+start("tabitalk.OfflinePrepActivity"); time.sleep(2); hit = tap_blue()
+for _ in range(8):
+    if hit: break
+    swipe_up(); hit = tap_blue()
+time.sleep(10); log("全部下载 tapped:", hit, sh(f"ls {F}/tabitalk").split()); check(hit, "旧版：点到“全部下载”"); t0 = time.time(); calm = 0
 while time.time() - t0 < 1200 and calm < 3:
     d = sh(f"ls {F}/tabitalk").split(); time.sleep(6)
     calm = calm + 1 if sum(x.startswith(("asr-", "ocr-", "tts-")) and "." not in x for x in d) >= 6 and not sh(f"find {F}/tabitalk -name '*.part' -o -name '*.download'").strip() else 0
