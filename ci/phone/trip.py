@@ -32,7 +32,7 @@ if CUT:
         return int(n) if n.isdigit() else 0
     end = time.time() + 900
     while part() < 500_000_000 and time.time() < end: time.sleep(0.5)
-    net(False); time.sleep(8); had = part(); shot("第2步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
+    net(False); wait_for("自动接着下", 40, 3, "cut"); had = part(); shot("第2步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
     time.sleep(8); net(True); low = had
     for _ in range(40): time.sleep(1); now = part(); low = min(low, now or had)
     check(had > 400_000_000 and low >= had and (part() > had or part() == 0), "断网后从断点接着下，不从头来", f"{had // 1000000} MB → {part() // 1000000} MB")
