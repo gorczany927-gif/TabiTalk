@@ -282,6 +282,21 @@ public final class MenuDictionary {
             }
             if (zh != null) return new Hit(zh.toString(), normalize(t), false);
         }
+        // "そば・うどん": a choice of two; both words stay apart
+        if (t.indexOf('・') > 0 || t.indexOf('･') > 0) {
+            Parts whole = split(t);
+            String[] choice = t.split("[・･]");
+            if (words.get(whole.core) == null && choice.length >= 2 && choice.length <= 5) {
+                StringBuilder zh = new StringBuilder();
+                for (String c : choice) {
+                    Hit h = c.trim().length() >= 2 ? lookupOne(c, false) : null;
+                    if (h == null) { zh = null; break; }
+                    if (zh.length() > 0) zh.append('／');
+                    zh.append(plain(h.chinese));
+                }
+                if (zh != null) return new Hit(zh.toString(), normalize(t), false);
+            }
+        }
         return lookupOne(line, allowFix);
     }
 
@@ -299,6 +314,8 @@ public final class MenuDictionary {
         if (p.core.isEmpty()) return null;
         String z = exact(p.core);
         if (z != null) return new Hit(z + p.extra, p.core, false);
+        String same = lookalike(p.core);
+        if (same != null) return new Hit(exact(same) + p.extra, same, true);
         if (!allowFix || p.core.length() < 4) return null;
         String best = null;
         for (String k : keys) {
@@ -309,6 +326,76 @@ public final class MenuDictionary {
         }
         if (best == null) return null;
         return new Hit(words.get(best) + p.extra, best, true);
+    }
+
+    /**
+     * Characters that real photos show being taken for each other because they look alike at small sizes:
+     * 丼 read as 井 (ticket machines), a lost or added dakuten (そば → そは), kanji for katakana (力レー, 夕レ, ー as 一).
+     */
+    private static final String[] LOOKALIKE = {"井丼", "はばぱ", "ひびぴ", "ふぶぷ", "へべぺヘベペ", "ほぼぽ", "ハバパ八", "ヒビピ", "フブプ", "ホボポ",
+            "かが", "きぎ", "くぐ", "けげ", "こご", "さざ", "しじ", "すず", "せぜ", "そぞ", "ただ", "てで", "とど",
+            "カガ力", "キギ", "クグ", "ケゲ", "コゴ", "サザ", "シジツ", "スズ", "セゼ", "ソゾン", "タダ夕", "テデ", "トド卜", "ニ二", "ロ口", "エ工", "ー一-"};
+
+    /**
+     * The one dictionary reading of a line whose characters look like the ones that were read, or null. The line as
+     * read must be unknown, the changed line must be known as a whole, and no second meaning may fit.
+     */
+    String lookalike(String core) {
+        int n = core.length();
+        if (n < 2 || n > 20) return null;
+        List<Integer> at = new ArrayList<>();
+        List<String> choices = new ArrayList<>();
+        for (int i = 0; i < n; i++) for (String set : LOOKALIKE) if (set.indexOf(core.charAt(i)) >= 0) { at.add(i); choices.add(set); break; }
+        for (int changes = 1; changes <= 2; changes++) {           // one character changed; only then two
+            String found = null, meaning = null;
+            for (int a = 0; a < at.size(); a++) {
+                for (int b = changes == 1 ? a : a + 1; b < (changes == 1 ? a + 1 : at.size()); b++) {
+                    for (char x : choices.get(a).toCharArray()) for (char y : changes == 1 ? new char[]{0} : choices.get(b).toCharArray()) {
+                        char[] c = core.toCharArray();
+                        if (x == c[at.get(a)] || changes == 2 && y == c[at.get(b)]) continue;
+                        c[at.get(a)] = x;
+                        if (changes == 2) c[at.get(b)] = y;
+                        String cand = new String(c), z = known(cand);
+                        if (z == null) continue;
+                        if (meaning != null && !meaning.equals(z)) return null;
+                        found = cand;
+                        meaning = z;
+                    }
+                }
+            }
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** A dictionary word, or a line made only of dictionary words of two or more characters (one-letter pieces fit anything). */
+    private String known(String core) {
+        String w = words.get(core);
+        if (w != null) return w;
+        if (core.length() < 4) return null;
+        String z = compose(core);
+        return z != null && !composedOfShortPieces(core) ? z : null;
+    }
+
+    private boolean composedOfShortPieces(String core) {
+        // true when no split into dictionary words of 2+ characters (particles allowed) exists
+        int n = core.length();
+        boolean[] ok = new boolean[n + 1];
+        ok[0] = true;
+        for (int i = 0; i < n; i++) {
+            if (!ok[i]) continue;
+            if (i > 0 && PARTICLES.indexOf(core.charAt(i)) >= 0) ok[i + 1] = true;
+            if (core.charAt(i) == '丼') ok[i + 1] = i > 0;
+            for (int len = 2; len <= Math.min(maxKeyLength, n - i); len++) if (words.containsKey(core.substring(i, i + len))) ok[i + len] = true;
+        }
+        return !ok[n];
+    }
+
+    private static final Pattern WELL_FOR_BOWL = Pattern.compile("(?<=[ぁ-んァ-ヶー牛豚鶏親子玉卵肉鮮火鰻鯛鮪])井(?=$|[^ぁ-ん一-龠]|セット|定食|大盛|並|特|弁当)|(?<=天)井(?=セット|定食|そば|うどん|・|\\d)");
+
+    /** Puts 丼 back where the camera read 井: 井 (a well) never follows a dish, 丼 (a rice bowl) does. 天井 (ceiling) stays. */
+    public static String fixReading(String text) {
+        return text.indexOf('井') < 0 ? text : WELL_FOR_BOWL.matcher(text).replaceAll("丼");
     }
 
     /**

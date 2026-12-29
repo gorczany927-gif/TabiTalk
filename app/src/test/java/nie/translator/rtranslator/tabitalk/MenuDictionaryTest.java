@@ -95,7 +95,8 @@ public class MenuDictionaryTest {
         assertEquals("炸薯条", h.chinese);
         assertTrue(h.corrected);
         assertEquals("ポテトフライ", h.japanese);
-        assertNull(dict.lookup("ボテトフライ", false));
+        assertEquals("炸薯条", dict.lookup("ボテトフライ", false).chinese);   // ボ and ポ look alike: fixed in clear text too
+        assertNull(dict.lookup("ポネトフライ", false));                    // ネ and テ do not
         assertNull(zh("塩ラー"));                 // too short to guess
         assertNull(zh("お客様へのお願い"));        // not a menu word
     }
@@ -125,5 +126,18 @@ public class MenuDictionaryTest {
         assertTrue(h.chinese, h.chinese.contains("推测") && h.chinese.contains("多线鱼"));
         assertNull(d.guessUnreadable("縦書き"));         // not a dish: left for the model
         assertNull(d.guessUnreadable("ポテトフライ"));   // nothing to guess
+    }
+
+    /** Real ticket-machine photo (2026-12-29): 丼 came out as 井, そば as そは. */
+    @Test
+    public void lookalikesFromRealPhotos() throws Exception {
+        MenuDictionary d = dictOrLoad();
+        assertEquals("かつ丼セット", MenuDictionary.fixReading("かつ井セット"));
+        assertEquals("ミニ親子丼セット", MenuDictionary.fixReading("ミニ親子井セット"));
+        for (String same : new String[]{"天井", "三井住友", "井の頭線", "松井", "吉祥寺・井の頭公園"}) assertEquals(same, MenuDictionary.fixReading(same));
+        assertEquals("荞麦面", d.lookup("そは", false).chinese);
+        assertEquals("咖喱", d.lookup("力レー", false).chinese);
+        assertEquals("荞麦面／乌冬面", d.lookup("そは・うどん", false).chinese);
+        for (String unknown : new String[]{"はい", "ここ", "縦書き", "三井"}) assertNull(unknown, d.lookup(unknown, false));
     }
 }

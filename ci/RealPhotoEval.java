@@ -46,7 +46,7 @@ public class RealPhotoEval {
                 List<OcrLayout.Block> blocks = OcrLayout.group(e.run(new RgbImage(bi.getWidth(), bi.getHeight(), px), null));
                 System.out.println(base + " " + blocks.size() + " blocks " + (System.currentTimeMillis() - t0) + " ms");
                 for (OcrLayout.Block b : blocks) {
-                    String t = b.text(), kind, label;
+                    String t = MenuDictionary.fixReading(b.text()), kind, label;
                     MenuDictionary.Hit h;
                     if (!b.needsTranslation()) { kind = "NONE"; label = t; }
                     else if (b.minConfidence() < 0.72f) {

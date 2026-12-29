@@ -97,7 +97,7 @@ public class PhotoTranslateActivity extends Activity {
         int blurry = 0;
         for (int i = 0; i < blocks.size(); i++) {
             OcrLayout.Block b = blocks.get(i);
-            String t = b.text();
+            String t = MenuDictionary.fixReading(b.text());
             if (b.needsTranslation() && b.minConfidence() < UNSURE_CONFIDENCE) {
                 String hit = engine.dictionaryOnly(t);
                 if (hit == null) blurry++;
@@ -286,7 +286,7 @@ public class PhotoTranslateActivity extends Activity {
                     return;
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
-                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
+                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, MenuDictionary.fixReading(b.text())));
                 main.post(() -> { if (myRun == runId) overlay.setLabels(labels); });
                 final int total = labels.size();
                 final int[] done = {0};

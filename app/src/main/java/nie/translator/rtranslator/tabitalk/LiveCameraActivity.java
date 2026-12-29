@@ -288,7 +288,7 @@ public class LiveCameraActivity extends ComponentActivity {
         List<OcrLayout.Block> blocks = OcrLayout.group(lines);
         if (myGen != generation) return;
         final List<PhotoOverlayView.Label> labels = new ArrayList<>();
-        for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, b.text()));
+        for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, MenuDictionary.fixReading(b.text())));
         final int w = frame.width, h = frame.height;
         main.post(() -> {
             overlay.setLabels(labels, w, h);
