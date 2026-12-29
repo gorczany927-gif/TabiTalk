@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: OUT="$RUNNER_TEMP/out" python3 "ci/photos/$(cat ci/photos/run.txt).py" 2>&1 | tee photo.log
+      - run: pip install -q pillow && OUT="$RUNNER_TEMP/out" python3 "ci/photos/$(cat ci/photos/run.txt).py" 2>&1 | tee photo.log
       - if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cp photo.log "$RUNNER_TEMP/out/"; cd "$RUNNER_TEMP/out"; git init -q; git checkout -q -b r; git add -A
+          python3 -c "import PIL" 2>/dev/null || true; cp photo.log "$RUNNER_TEMP/out/"; cd "$RUNNER_TEMP/out"; git init -q; git checkout -q -b r; git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "photos"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/photos"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/photos-$(cat "$GITHUB_WORKSPACE/ci/photos/run.txt")"
