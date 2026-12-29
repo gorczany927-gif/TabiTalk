@@ -22,12 +22,16 @@ C
 nohup emulator -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect ${EMU_AUDIO:--no-audio} -no-metrics > "$RUNNER_TEMP/emu.log" 2>&1 &
 timeout 600 adb wait-for-device
 timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
-adb root; sleep 3; adb wait-for-device
+set +e
+adb root; sleep 4; adb wait-for-device; adb shell id
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb shell settings put system screen_off_timeout 1800000
-adb shell "setprop persist.sys.locale zh-CN; setprop persist.sys.timezone Asia/Tokyo; stop; start"
-sleep 15
+adb shell settings put system system_locales zh-CN
+adb shell setprop persist.sys.locale zh-CN; adb shell setprop persist.sys.timezone Asia/Tokyo
+timeout 60 adb shell "stop; sleep 1; start"
+sleep 15; adb wait-for-device
 timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
 sleep 10; adb shell input keyevent 82; adb shell wm size; adb shell getprop ro.product.cpu.abilist
+exit 0

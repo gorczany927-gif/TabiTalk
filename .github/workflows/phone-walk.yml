@@ -33,7 +33,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup & 
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          bash ci/phone/boot.sh
+          bash -x ci/phone/boot.sh > "$RUNNER_TEMP/boot.log" 2>&1
       - name: Install the APK
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -51,7 +51,7 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          O="$RUNNER_TEMP/out"; mkdir -p "$O"; cp "$RUNNER_TEMP/emu.log" "$O/" 2>/dev/null || true
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"; cp "$RUNNER_TEMP/boot.log" "$O/"; cp "$RUNNER_TEMP/emu.log" "$O/" 2>/dev/null || true
           "$ANDROID_HOME/platform-tools/adb" pull /data/tombstones "$O/tombstones" >/dev/null 2>&1 || true
           find "$O" -size +8M -delete
           cd "$O" && git init -q && git checkout -q -b r && git add -A
