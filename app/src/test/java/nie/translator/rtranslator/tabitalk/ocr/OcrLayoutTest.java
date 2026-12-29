@@ -214,4 +214,40 @@ public class OcrLayoutTest {
         assertTrue(OcrLayout.hasJapanese("𩸽の開き"));
         assertEquals(4, OcrLayout.letters("𩸽の開き"));
     }
+
+    /** ci/realset/imgs/pork_notice.jpg and vertical_sink.jpg: wide line spacing, broken inside words. */
+    @Test
+    public void widelySpacedNoticeIsOneSentence() {
+        List<OcrEngine.Line> lines = new ArrayList<>();
+        String[] t = {"当店の豚肉は、", "富山県産とアメリ", "力産を販売してお", "りますので、安心", "してお召し上がり", "いただけます。"};
+        for (int i = 0; i < t.length; i++) lines.add(h(t[i], 100, 100 + 40 * i, 300, 122 + 40 * i));
+        assertEquals(Arrays.asList(String.join("", t)), texts(OcrLayout.group(lines)));
+        lines.clear();
+        String[] c = {"ここで", "魚をさばいたり", "釣り道具を", "洗ったり", "しないで下さい。"};
+        int[] len = {150, 300, 250, 200, 320};
+        for (int i = 0; i < c.length; i++) lines.add(v(c[i], 400 - 72 * i, 100, 442 - 72 * i, 100 + len[i]));
+        assertEquals(Arrays.asList(String.join("", c)), texts(OcrLayout.group(lines)));
+    }
+
+    /** Lists stay lists, whatever the spacing: no sentence, or a price in it. */
+    @Test
+    public void listsAreNotSentences() {
+        for (String[] t : new String[][]{{"もりそば", "ざるそば", "きつねうどん", "おにぎり"}, {"こだわりの", "とろける", "やわらかい", "お肉です"},
+                {"たこ焼き", "お好み焼き", "焼きそば", "ご注文をどうぞ"}, {"ラーメンに", "替え玉を 100円で", "追加できます"},
+                {"わらび餅ドリンク", "ペットを連れてのご入店はご遠慮ください"}, {"鰹のたたき", "アイスコーヒー", "ちくわの磯辺揚げ", "混雑時は相席をお願いする場合がございます"}}) {
+            List<OcrEngine.Line> lines = new ArrayList<>();
+            for (int i = 0; i < t.length; i++) lines.add(h(t[i], 100, 100 + 44 * i, 100 + 22 * t[i].length(), 122 + 44 * i));
+            assertEquals(Arrays.asList(t), texts(OcrLayout.group(lines)));
+        }
+    }
+
+    /** ci/testset2 z04: dishes, then a notice under them with narrower line spacing. */
+    @Test
+    public void noticeUnderDishesStaysApart() {
+        List<OcrEngine.Line> lines = new ArrayList<>();
+        String[] t = {"アイスコーヒー", "ちくわの磯辺揚げ", "混雑時は", "相席を", "お願いする場合がございます"};
+        int[] y = {74, 110, 167, 194, 221};
+        for (int i = 0; i < t.length; i++) lines.add(h(t[i], 20, y[i], 20 + 22 * t[i].length(), y[i] + 22));
+        assertEquals(Arrays.asList(t[0], t[1], t[2] + t[3] + t[4]), texts(OcrLayout.group(lines)));
+    }
 }

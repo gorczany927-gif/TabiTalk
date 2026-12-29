@@ -16,8 +16,6 @@
 
 package nie.translator.rtranslator.tabitalk.ocr;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -68,7 +66,7 @@ public final class JapaneseText {
     };
     private static final String[] TWIN = {"カ", "タ", "エ", "ロ", "ニ", "ト", "ー", "一", "ャ", "ュ", "ョ", "ェ"};
 
-    static String fixCharacters(String t) {
+    public static String fixCharacters(String t) {
         StringBuilder sb = null;
         for (int i = 0; i < t.length(); i++) {
             int k = CHINESE.indexOf(t.charAt(i));
@@ -87,16 +85,8 @@ public final class JapaneseText {
 
     private static boolean m(String t, String s) { return t.contains("税" + s); }
 
-    /** All lines of one photograph. A page with prices in 円 is a price list, there 290m is 290円; elsewhere 300m is a distance. */
-    public static List<OcrEngine.Line> fix(List<OcrEngine.Line> lines) {
-        int yen = 0;
-        for (OcrEngine.Line l : lines) if (YEN.matcher(l.text).find()) yen++;
-        List<OcrEngine.Line> out = new ArrayList<>(lines.size());
-        for (OcrEngine.Line l : lines) {
-            String t = fixCharacters(l.text);
-            if (yen >= 2) t = NOT_YEN.matcher(t).replaceAll("$1円");
-            out.add(t.equals(l.text) ? l : new OcrEngine.Line(l.box, t, l.confidence, l.vertical));
-        }
-        return out;
-    }
+    static boolean hasPrice(String t) { return YEN.matcher(t).find(); }
+
+    /** 290m → 290円; only for a page that is a price list. */
+    static String fixPrice(String t) { return NOT_YEN.matcher(t).replaceAll("$1円"); }
 }

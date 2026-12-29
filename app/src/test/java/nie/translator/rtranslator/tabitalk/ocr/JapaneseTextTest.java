@@ -15,7 +15,7 @@ public class JapaneseTextTest {
         List<OcrEngine.Line> l = new ArrayList<>();
         for (String s : in) l.add(new OcrEngine.Line(Quad.rect(0, 0, 10, 10), s, 0.9f, false));
         List<String> out = new ArrayList<>();
-        for (OcrEngine.Line x : JapaneseText.fix(l)) out.add(x.text);
+        for (OcrEngine.Line x : OcrEngine.fixJapanese(l)) out.add(x.text);
         return out;
     }
 

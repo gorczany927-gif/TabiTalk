@@ -146,11 +146,118 @@ public final class OcrLayout {
             }
             if (target == null) vBlocks.add(new Block(line)); else target.lines.add(line);
         }
-        blocks.addAll(hBlocks);
-        blocks.addAll(vBlocks);
+        blocks.addAll(joinSentences(hBlocks, false));
+        blocks.addAll(joinSentences(vBlocks, true));
         sortReadingOrder(blocks);
         return blocks;
     }
+
+    private static final Pattern PRICE = Pattern.compile("[¥￥円]");
+    private static final Pattern GRAMMAR = Pattern.compile("を|、|には|では|とは|ので|から|により|による|について|場合|ないで|ように");
+
+    /**
+     * Notices are often set with a full empty line between the lines, too far apart for the rules above
+     * (「当店の豚肉は、／富山県産とアメリ／カ産を販売してお／りますので、安心／してお召し上がり／いただけます。」), and line by line they
+     * translate into nonsense. A run of lines is one sentence when every line stops in the middle (kana at the break),
+     * the last one ends it, it has the small words only sentences have, and the lines sit evenly under each other.
+     */
+    static List<Block> joinSentences(List<Block> in, boolean vertical) {
+        List<Block> out = new ArrayList<>(in);
+        for (int start = 0; start < out.size(); start++) {
+            List<Block> chain = new ArrayList<>();
+            chain.add(out.get(start));
+            Block last = out.get(start);
+            double[] gaps = {Double.MAX_VALUE, -Double.MAX_VALUE};   // smallest and largest distance between lines, in letter heights
+            spread(gaps, last, vertical);
+            while (chain.size() < 12 && !endsSentence(lastLine(last).text)) {
+                Block next = null;
+                double nearest = Double.MAX_VALUE;
+                for (Block b : out) {
+                    if (chain.contains(b)) continue;
+                    double gap = sentenceGap(lastLine(last), b.lines.get(0), vertical);
+                    if (gap < nearest) { nearest = gap; next = b; }
+                }
+                if (next == null || !breaksInside(lastLine(last).text, next.lines.get(0).text)
+                        || startsWider(lastLine(last), next.lines.get(0), vertical)) break;
+                double[] more = gaps.clone();
+                note(more, nearest / size(lastLine(last), vertical));
+                spread(more, next, vertical);
+                if (more[1] - more[0] > 0.5) break;   // dishes above a notice: other spacing
+                gaps = more;
+                chain.add(next);
+                last = next;
+            }
+            if (chain.size() < 2 || !endsSentence(lastLine(last).text)) continue;
+            StringBuilder all = new StringBuilder();
+            for (Block b : chain) all.append(b.text());
+            if (!GRAMMAR.matcher(all).find() || PRICE.matcher(all).find()) continue;
+            Block whole = chain.get(0);
+            for (int i = 1; i < chain.size(); i++) { whole.lines.addAll(chain.get(i).lines); out.remove(chain.get(i)); }
+            start = -1;   // positions moved: look again from the first block
+        }
+        return out;
+    }
+
+    private static double size(OcrEngine.Line l, boolean vertical) { return vertical ? l.box.width() : l.box.height(); }
+
+    private static void note(double[] gaps, double gap) {
+        gaps[0] = Math.min(gaps[0], gap);
+        gaps[1] = Math.max(gaps[1], gap);
+    }
+
+    /** Adds the distances between the lines already joined in this block. */
+    private static void spread(double[] gaps, Block b, boolean vertical) {
+        for (int i = 1; i < b.lines.size(); i++) {
+            double gap = sentenceGap(b.lines.get(i - 1), b.lines.get(i), vertical);
+            if (gap < Double.MAX_VALUE) note(gaps, gap / size(b.lines.get(i - 1), vertical));
+        }
+    }
+
+    private static OcrEngine.Line lastLine(Block b) { return b.lines.get(b.lines.size() - 1); }
+
+    /** Distance from a line to the next one of the same paragraph; infinite when b cannot be the next line. */
+    private static double sentenceGap(OcrEngine.Line a, OcrEngine.Line b, boolean vertical) {
+        double ta = vertical ? a.box.width() : a.box.height(), tb = vertical ? b.box.width() : b.box.height(), t = Math.min(ta, tb);
+        if (tb > ta * 1.3 || tb < ta / 1.3) return Double.MAX_VALUE;
+        // measured along the text itself, so that a photo taken at an angle works too
+        double ux = a.box.x[1] - a.box.x[0], uy = a.box.y[1] - a.box.y[0], ul = Math.max(1e-6, Math.hypot(ux, uy));
+        double vx = a.box.x[3] - a.box.x[0], vy = a.box.y[3] - a.box.y[0], vl = Math.max(1e-6, Math.hypot(vx, vy));
+        ux /= ul; uy /= ul; vx /= vl; vy /= vl;
+        double dx = b.box.x[0] - a.box.x[0], dy = b.box.y[0] - a.box.y[0];
+        double gap = vertical ? -((b.box.x[1] - a.box.x[0]) * ux + (b.box.y[1] - a.box.y[0]) * uy)
+                : (b.box.x[0] - a.box.x[3]) * vx + (b.box.y[0] - a.box.y[3]) * vy;
+        if (gap < -0.35 * t || gap > 1.3 * t) return Double.MAX_VALUE;
+        double from = vertical ? dx * vx + dy * vy : dx * ux + dy * uy;
+        double cx = b.box.centerX() - a.box.centerX(), cy = b.box.centerY() - a.box.centerY();
+        double middle = vertical ? cx * vx + cy * vy : cx * ux + cy * uy;
+        return Math.abs(from) < 1.2 * t || Math.abs(middle) < t ? gap : Double.MAX_VALUE;
+    }
+
+    /**
+     * A line much longer than the one before it: the line before did not wrap, it is an item of its own
+     * (「鰹のたたき／混雑時は相席をお願いする場合がございます」), unless it stops at a particle.
+     */
+    private static boolean startsWider(OcrEngine.Line a, OcrEngine.Line b, boolean vertical) {
+        double la = vertical ? a.box.height() : a.box.width(), lb = vertical ? b.box.height() : b.box.width();
+        if (lb <= la * 1.25) return false;
+        String t = a.text.trim();
+        if (t.endsWith("たり")) return false;
+        for (String end : CONTINUING_ENDS) if (t.endsWith(end)) return false;
+        return true;
+    }
+
+    /** The line break falls inside a sentence: kana on one side of it, and the lower line is no new item. */
+    static boolean breaksInside(String above, String below) {
+        String a = above.trim(), b = below.trim();
+        if (a.isEmpty() || b.isEmpty() || !hasJapanese(a) || !hasJapanese(b)) return false;
+        if ("【［[■●・※★☆◆◇-－「『(（〈①②③④⑤⑥⑦⑧⑨".indexOf(b.charAt(0)) >= 0) return false;
+        if (endsSentence(a)) return false;
+        char x = a.charAt(a.length() - 1), y = b.charAt(0);
+        if (x == '、' || x == '，' || x >= 'ぁ' && x <= 'ん' || y >= 'ぁ' && y <= 'ん') return true;
+        return katakana(x) && (katakana(y) || "力夕工口二卜".indexOf(y) >= 0);   // アメリ／力産: the lone カ is read as a kanji
+    }
+
+    private static boolean katakana(char c) { return c >= 'ァ' && c <= 'ヺ' || c == 'ー'; }
 
     /**
      * Next line of the same paragraph: only when the line above is a long line that wrapped (at least
