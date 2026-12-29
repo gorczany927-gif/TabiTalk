@@ -235,7 +235,7 @@ public class DepartureCheckActivity extends Activity {
             long ms = System.currentTimeMillis() - t0;
             int found = 0;
             for (String w : new String[]{"醤油ラーメン", "味噌ラーメン", "生ビール", "お会計"}) if (all.indexOf(w) >= 0) found++;
-            return new Line(found >= 3, true, "拍照翻译", "认出 " + found + "/4 个菜名，用时 " + ms + " ms", null, null);
+            return new Line(found >= 3, true, "拍照翻译", "认出 " + found + "/4 个菜名，用时 " + seconds(ms), null, null);
         } catch (Throwable t) {
             return new Line(false, true, "拍照翻译", "出错：" + t.getClass().getSimpleName(), null, null);
         }
@@ -249,7 +249,7 @@ public class DepartureCheckActivity extends Activity {
             String b = tr.translate("这个多少钱？", "zho", "jpn");
             long ms = System.currentTimeMillis() - t0;
             boolean ok = a != null && (a.contains("厕所") || a.contains("洗手间") || a.contains("卫生间")) && b != null && b.contains("いくら");
-            return new Line(ok, true, "翻译", ok ? "日→中、中→日都正常，用时 " + ms + " ms" : "翻译结果不对：" + a + " / " + b, null, null);
+            return new Line(ok, true, "翻译", ok ? "日→中、中→日都正常，用时 " + seconds(ms) : "翻译结果不对：" + a + " / " + b, null, null);
         } catch (Throwable t) {
             return new Line(false, true, "翻译", "出错：" + t.getClass().getSimpleName(), null, null);
         }
@@ -265,7 +265,7 @@ public class DepartureCheckActivity extends Activity {
             String b = Asr.recognize(g, zh, "zho");
             long ms = System.currentTimeMillis() - t0;
             boolean ok = a != null && a.length() > 5 && b != null && b.length() > 3;
-            return new Line(ok, true, "语音识别", ok ? "日语、中文都听出来了，用时 " + ms + " ms" : "没听出来：请到“一键自检”看详情", null, null);
+            return new Line(ok, true, "语音识别", ok ? "日语、中文都听出来了，用时 " + seconds(ms) : "没听出来：请到“一键自检”看详情", null, null);
         } catch (Throwable t) {
             return new Line(false, true, "语音识别", "出错：" + t.getClass().getSimpleName(), null, null);
         }
@@ -288,4 +288,6 @@ public class DepartureCheckActivity extends Activity {
         boolean ok = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
         return new Line(ok, true, title, ok ? "已允许" : "还没允许：" + why, "去允许", () -> requestPermissions(new String[]{p}, 7));
     }
+
+    private static String seconds(long ms) { return String.format(java.util.Locale.ROOT, "%.1f 秒", ms / 1000.0); }
 }

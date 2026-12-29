@@ -17,10 +17,14 @@ watch_log()
 log("old", re.findall(r"version(?:Name|Code)=\S+", sh(f"dumpsys package {PKG}")))
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("旧版-第一次打开")
 tap("^继续$|^下一步$|buttonConfirm"); tap("cancel_button|^取消$|稍后", optional=True, scroll=False)
-tap("input_name", optional=True); sh("input text Lin"); back()
-n = find("checkBoxPrivacy")
-if n: sh("input tap %d %d" % n.center); time.sleep(1)
-tap("buttonConfirm|^继续$|^下一步$"); time.sleep(3)
+for _ in range(6):
+    nodes = dump(); e = [n for n in nodes if n.cls == "EditText"]
+    if not e: break
+    if "Lin" not in e[0].text:
+        sh("input tap %d %d" % e[0].center); time.sleep(2); sh("input text Lin"); time.sleep(1); sh("input keyevent 111"); time.sleep(1.5)
+    n = [x for x in dump() if x.cls == "CheckBox"]
+    if n and not n[0].checked: sh("input tap %d %d" % n[0].center); time.sleep(1)
+    tap("^继续$|^下一步$", scroll=False, optional=True); time.sleep(3); log("name page", e[0].text)
 shot("旧版-下载")
 t0 = time.time()
 while time.time() - t0 < 900 and not find("腾讯"): time.sleep(6)

@@ -134,19 +134,32 @@ public final class OcrEngine implements Closeable {
 
     /** Photographs whose longest side is below this are enlarged to it: small print is lost at its own size. */
     public int enlargeTo = 1800;
+    /** ...if their lines are lower than this many pixels; a cut-out with big letters is read as it is. */
+    public double smallPrint = 32;
 
     /** Photo mode: the thorough reading. */
     public List<Line> runPhoto(RgbImage img, Timing timing) throws OrtException {
         int side = Math.max(img.width, img.height);
         List<Line> lines;
-        if (side < enlargeTo && enlargeTo > 0) {
-            double k = (double) enlargeTo / side;
+        double lineHeight = side < enlargeTo ? thickness(detect(img)) : 0;
+        if (lineHeight > 0 && lineHeight < smallPrint) {
+            // the recognisers work on lines 48 pixels high: nothing is won beyond that
+            double k = Math.min((double) enlargeTo / side, REC_H / lineHeight);
             RgbImage big = img.resize((int) Math.round(img.width * k), (int) Math.round(img.height * k));
             double kx = (double) img.width / big.width, ky = (double) img.height / big.height;
             lines = new ArrayList<>();
             for (Line l : run(big, timing)) lines.add(new Line(scaled(l.box, kx, ky), l.text, l.confidence, l.vertical));
         } else lines = run(img, timing);
         return JapaneseText.fix(lines);
+    }
+
+    /** Middle value of the line heights (column widths for vertical text), in pixels. */
+    public static double thickness(List<Quad> boxes) {
+        if (boxes.isEmpty()) return 0;
+        double[] t = new double[boxes.size()];
+        for (int i = 0; i < t.length; i++) t[i] = Math.min(boxes.get(i).width(), boxes.get(i).height());
+        java.util.Arrays.sort(t);
+        return t[t.length / 2];
     }
 
     private static Quad scaled(Quad q, double kx, double ky) {
@@ -248,7 +261,8 @@ public final class OcrEngine implements Closeable {
         }
         for (int i = 0; i < n; i++) {
             CtcDecoder.Result a = results[i], b = second[i], c = ndl[i];
-            if (vote && b != null && c != null && a != null) {
+            boolean rare = c != null && c.confidence >= parseqMinConfidence && hasCharacterOutside(c.text, decoder);   // 鰊: the other two cannot say it
+            if (vote && !rare && b != null && c != null && a != null) {
                 // Three readings: two that agree are right far more often than the most confident one.
                 CtcDecoder.Result w = same(a, b) ? a : same(a, c) ? a : same(b, c) ? b : null;
                 if (w != null && !w.text.isEmpty()) {

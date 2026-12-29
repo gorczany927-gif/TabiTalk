@@ -272,7 +272,11 @@ public final class ListenEngine {
                     try { other = so.recognize(p.audio); } catch (InterruptedException e) { return; } catch (Throwable ignored) { }
                     if (p.session != session) return;
                 }
-                if (other != null && other[1] != null && !other[1].trim().isEmpty()) {
+                boolean nothing = other != null && other[1] != null && !other[1].trim().isEmpty() && LanguageCheck.length(other[1]) == 0;
+                if (nothing) {
+                    // the second recogniser heard only "。": with 「えっ」 or 「はい」 from the first it was a noise, not a sentence
+                    if (LanguageCheck.length(text) <= 2) { stats.recognised.decrementAndGet(); stats.filtered.incrementAndGet(); return; }
+                } else if (other != null && other[1] != null && !other[1].trim().isEmpty()) {
                     String lang = other[0] == null ? "" : other[0];
                     String t2 = other[1].trim();
                     if (lang.equals("ja")) {

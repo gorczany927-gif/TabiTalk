@@ -245,10 +245,29 @@ public final class MenuDictionary {
             } else if (modifiers.containsKey(piece) && !last) {
                 cur.append(modifiers.get(piece));   // at the end it stands for itself: 黒ごまアイス → 黑芝麻冰淇淋
             } else {
-                cur.append(plain(words.get(piece)));
+                append(cur, plain(words.get(piece)));
             }
         }
         return cur.toString();
+    }
+
+    /** まぐろ + 中とろ: 金枪鱼 + 金枪鱼中腹 is 金枪鱼中腹; …汤 + 汤 is one 汤. */
+    private static void append(StringBuilder cur, String next) {
+        String have = cur.toString();
+        for (int k = Math.min(have.length(), next.length()); k >= 1; k--) {
+            if (k < 2 && next.length() > 1) break;
+            if (have.endsWith(next.substring(0, k))) { cur.append(next, k, next.length()); return; }
+        }
+        cur.append(next);
+    }
+
+    private static final Pattern DRINK = Pattern.compile("酒|茶|咖啡|可乐|汁|牛奶|拿铁|水|苏打|柠檬|可可|奶昔|冰沙");
+
+    /** （大） after a drink is a large glass, after a dish a large helping. */
+    private static String size(String main, String note) {
+        String n = note.trim();
+        if (n.length() != 1 || "大中小".indexOf(n.charAt(0)) < 0) return null;
+        return n + (main.contains("瓶") ? "瓶" : DRINK.matcher(main).find() ? "杯" : "份");
     }
 
     /**
@@ -264,6 +283,8 @@ public final class MenuDictionary {
         Matcher b = BRACKETED.matcher(t);
         if (b.matches() && hasJapanese(b.group(2))) {
             Hit main = lookupOne(b.group(1), allowFix), note = lookupOne(b.group(2), false);
+            String size = main == null ? null : size(main.chinese, b.group(2));
+            if (size != null) return new Hit(main.chinese + "（" + size + "）", main.japanese, main.corrected);
             if (main != null && note != null) return new Hit(main.chinese + "（" + note.chinese + "）", main.japanese, main.corrected);
         }
         // "ラストオーダー 22時", "定休日 毎週水曜日": parts separated by spaces, each from the dictionary

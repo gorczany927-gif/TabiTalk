@@ -30,6 +30,8 @@ public class RealPhotoEval {
             if (System.getProperty("th") != null) e.post.thresh = Float.parseFloat(System.getProperty("th"));
             if (System.getProperty("clip") != null) e.post.unclipRatio = Float.parseFloat(System.getProperty("clip"));
             e.enlargeTo = Integer.getInteger("en", 1800);
+            e.smallPrint = Double.parseDouble(System.getProperty("small", "32"));
+            if (System.getProperty("thick") != null) { for (Path p : imgs) { BufferedImage b = ImageIO.read(p.toFile()); System.out.println(p.getFileName() + " " + Math.round(OcrEngine.thickness(e.detect(new RgbImage(b.getWidth(), b.getHeight(), b.getRGB(0, 0, b.getWidth(), b.getHeight(), null, 0, b.getWidth()))))));} return; }
             e.vote = !"0".equals(System.getProperty("vote"));
             e.voteBelow = Float.parseFloat(System.getProperty("vb", "0.995"));
             e.secondOpinionBelow = Float.parseFloat(System.getProperty("second", "0.85"));

@@ -160,6 +160,19 @@ public class ListenEngineTest {
         f.shutdown();
     }
 
+    /** Seen on the emulated phone: a humming microphone gave 「えっ」 and "." and the page showed "（英语广播）.". */
+    @Test
+    public void aFullStopIsNotAnEnglishAnnouncement() throws Exception {
+        ListenEngine e = engine(new EnglishAsr(), new FakeMt(0), true);
+        e.setSecondOpinion(a -> new String[]{"en", "."});
+        e.start(1);
+        speak(e, 4);
+        assertTrue(e.awaitIdle(60_000));
+        assertTrue(e.rows.isEmpty());
+        assertTrue(e.stats.filtered.get() > 0);
+        e.shutdown();
+    }
+
     @Test
     public void genuineThankYouIsKept() {
         assertFalse(ListenEngine.isNoise("ありがとうございました。", false, 0));        // ReazonSpeech/SenseVoice: never dropped

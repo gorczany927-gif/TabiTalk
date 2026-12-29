@@ -230,6 +230,32 @@ of the CI build; the workflow caches it with ccache.
   mobile models; server files stay mirrored in models-v1 but are not used.
 - Self-check now checks expected answers (sentences and both hard menus).
 
+## Round 4 — the real app on an emulated phone (2026-12-29)
+
+**How to see the app run.** `.github/workflows/phone-walk.yml` (branches `phone/**`) builds an x86_64 test APK from the
+same source, starts Android 12 in GitHub's runner, and `ci/phone/{empty,trip,update}.py` tap through it by the Chinese
+labels. Pictures, texts and logs land on the branch `ci-results/<name>`. The ARM APK cannot run there: the emulator's ARM
+translator crashes on the native libraries before any app code (Android 12 and 14); all arm64 libraries are byte-identical
+to v1.0.2, which ran on the owner's phone. x86_64 is never published.
+
+**What it found, and what no unit test had shown:**
+- `DownloaderService` is bound without `BIND_AUTO_CREATE`: `stopSelf()` ends it although a client is bound. A download
+  started from `onAllCompleted` or a retry after an error went to a dead service and nothing happened. Now `closing` marks
+  it, `DownloadManager.service()` lets go of it, the first start chains Whisper → HY-MT inside the service, and lost
+  connections are retried by the service (up to 60 times, 5–60 s apart).
+- PRDownloader started from zero after a lost connection (1.15 GB → 0.11 GB). Replaced by `ResumableDownloader` (Range,
+  `.part` file, one writer per file, wake lock while transferring).
+- `values-zh*` still held upstream's strings and won over our Chinese `values/` on a Chinese phone. All locale folders are
+  gone; `values/` is the only text.
+- `OfflinePrepActivity` rewrote every label twice a second.
+
+**Photographs.** `ci/realset`: 29 real photographs with the lines a traveller needs, written down by eye before any
+OCR ran, 14 for tuning and 15 held out. `ci/RealPhotoEval.java` runs the app's own reading, `ci/realset/score.py` counts
+lines with ≥ 90 % of the characters right. Kept: small pictures enlarged to 1800 px, three recognisers voting
+(two that agree win), Chinese glyph forms → Japanese, 290m → 290円 on a price list, イ力 → イカ. Tried and dropped:
+reading every picture at two sizes (more lines lost than won), longer boxes (tuning half +13, held-out half −7).
+Handwriting and small print in a 1024 px picture stay hard.
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:
@@ -271,4 +297,4 @@ Local build: `./gradlew assembleRelease` works without any of this (falls back t
    by free memory yet.
 4. Chinese offline TTS fallback (matcha-icefall-zh-en) not added: the owner's phone has a working
    offline Chinese system voice.
-5. Upstream model downloads (Whisper, HY-MT) still use upstream's downloader and mirrors.
+5. Whisper and HY-MT still come from upstream's GitHub releases only (no second source).
