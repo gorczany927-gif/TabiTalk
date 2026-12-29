@@ -1,0 +1,59 @@
+# Runs the real APK on an emulated Android 12 phone (x86_64 image that translates ARM code), taps through the app by
+# its Chinese labels and saves a picture of every step. Results go to the branch ci-results/<script>.
+name: Phone walk
+on:
+  push:
+    branches: [ 'phone/**' ]
+    paths: [ 'ci/phone/**', '.github/workflows/phone-walk.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { scripts: "${{ steps.s.outputs.scripts }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: s
+        run: echo "scripts=$(grep -v '^#' ci/phone/run.txt | jq -R -s -c 'split("\n")|map(select(length>0))')" >> "$GITHUB_OUTPUT"
+  walk:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { script: "${{ fromJson(needs.plan.outputs.scripts) }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup & 
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          bash ci/phone/boot.sh
+      - name: Install the APK
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          URL=$(cat ci/phone/apk-url.txt)
+          curl -sSfL --retry 4 -o app.apk "$URL"
+          "$ANDROID_HOME/platform-tools/adb" install -r -g app.apk 2>&1 | tail -2 || true
+          "$ANDROID_HOME/platform-tools/adb" shell pm list packages | grep tabitalk
+      - name: Walk
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH" OUT="$RUNNER_TEMP/out"
+          python3 -m pip install -q pillow
+          mkdir -p "$OUT"
+          timeout 6000 python3 "ci/phone/${{ matrix.script }}.py" 2>&1 | tee "$OUT/stdout.txt"
+      - name: Publish pictures and logs
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"; cp "$RUNNER_TEMP/emu.log" "$O/" 2>/dev/null || true
+          "$ANDROID_HOME/platform-tools/adb" pull /data/tombstones "$O/tombstones" >/dev/null 2>&1 || true
+          find "$O" -size +8M -delete
+          cd "$O" && git init -q && git checkout -q -b r && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "run ${GITHUB_RUN_ID} ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/${{ matrix.script }}"
