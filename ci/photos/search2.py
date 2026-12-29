@@ -6,25 +6,24 @@ Q = ["japanese menu", "izakaya menu", "japanese restaurant menu wall", "ramen ti
      "tokyo metro exit sign", "japan train departure board", "japan supermarket price", "japanese notice sign", "akihabara shop sign",
      "japanese warning sign", "onsen rules sign", "japan bus stop timetable", "japanese food package", "japanese convenience store",
      "japan restaurant sign board", "japan coin locker", "shrine sign japan", "japanese handwritten menu"]
-def get(u, binary=False, tries=4):
+def get(u, binary=False, tries=2):
     for i in range(tries):
         try:
-            r = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=40).read()
+            r = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=15).read()
             return r if binary else json.loads(r)
         except Exception as e:
-            print("retry", e, u[:110], flush=True); time.sleep(6 * (i + 1))
+            print("retry", e, u[:110], flush=True); time.sleep(3)
 rows, seen = [], set()
 for q in Q:
-    for src in ("flickr", "wikimedia"):
+    for src in ("wikimedia", "flickr"):
         d = get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(dict(q=q, license="by,by-sa,cc0,pdm", source=src, page_size=12, size="large")))
         time.sleep(3.5)
         for p in (d or {}).get("results", []):
             if p["id"] in seen or not p.get("url"): continue
             seen.add(p["id"])
-            t = get(p.get("thumbnail") or p["url"], True, 2)
+            t = get(p.get("thumbnail") or p["url"], True, 1)
             if not t: continue
             k = f"{len(rows):03d}"; open(f"{OUT}/{k}.jpg", "wb").write(t)
-            rows.append([k, q, src, (p.get("title") or "")[:80], p["license"] + " " + str(p.get("license_version")), (p.get("creator") or "")[:50], f'{p.get("width")}x{p.get("height")}', p["url"], p.get("foreign_landing_url") or ""])
-with open(f"{OUT}/index.tsv", "w", encoding="utf-8") as f:
-    for r in rows: f.write("\t".join(str(x).replace("\n", " ").replace("\t", " ") for x in r) + "\n")
+            rows.append([k, q, src, (p.get("title") or "")[:80], p["license"] + " " + str(p.get("license_version")), (p.get("creator") or "")[:50], f'{p.get("width")}x{p.get("height")}', p["url"], p.get("foreign_landing_url") or "", p["id"]])
+            open(f"{OUT}/index.tsv", "a", encoding="utf-8").write("\t".join(str(x).replace("\n", " ").replace("\t", " ") for x in rows[-1]) + "\n")
 print(len(rows))

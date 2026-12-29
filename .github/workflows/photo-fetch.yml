@@ -1,19 +1,21 @@
-# Fetches freely licensed real photos (Wikimedia Commons) for the photo-translation test set.
+# Fetches freely licensed real photos for the photo-translation test set. Results: branch ci-results/photos-<script>.
 name: Photo fetch
 on:
   push:
     branches: [ 'phone/**' ]
     paths: [ 'ci/photos/**', '.github/workflows/photo-fetch.yml' ]
 permissions: { contents: write }
+concurrency: { group: photos, cancel-in-progress: true }
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q pillow && OUT="$RUNNER_TEMP/out" python3 "ci/photos/$(cat ci/photos/run.txt).py" 2>&1 | tee photo.log
-      - if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          python3 -c "import PIL" 2>/dev/null || true; cp photo.log "$RUNNER_TEMP/out/"; cd "$RUNNER_TEMP/out"; git init -q; git checkout -q -b r; git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "photos"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/photos-$(cat "$GITHUB_WORKSPACE/ci/photos/run.txt")"
+          pip install -q pillow
+          export S=$(cat ci/photos/run.txt) OUT="$RUNNER_TEMP/out"; export RUN_NAME="photos-$S"; mkdir -p "$OUT"
+          ( while sleep 45; do bash ci/phone/publish.sh >/dev/null 2>&1; done ) &
+          timeout 2100 python3 "ci/photos/$S.py" 2>&1 | tee "$OUT/photo.log"
+          kill %1; bash ci/phone/publish.sh
