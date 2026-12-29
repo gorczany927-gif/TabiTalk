@@ -1,0 +1,19 @@
+# Fetches freely licensed real photos (Wikimedia Commons) for the photo-translation test set.
+name: Photo fetch
+on:
+  push:
+    branches: [ 'phone/**' ]
+    paths: [ 'ci/photos/**', '.github/workflows/photo-fetch.yml' ]
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: OUT="$RUNNER_TEMP/out" python3 "ci/photos/$(cat ci/photos/run.txt).py" 2>&1 | tee photo.log
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp photo.log "$RUNNER_TEMP/out/"; cd "$RUNNER_TEMP/out"; git init -q; git checkout -q -b r; git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "photos"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/photos"
