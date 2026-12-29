@@ -15,13 +15,13 @@ def get(u, binary=False, tries=2):
             print("retry", e, u[:110], flush=True); time.sleep(3)
 rows, seen = [], set()
 for q in Q:
-    for src in ("wikimedia", "flickr"):
-        d = get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(dict(q=q, license="by,by-sa,cc0,pdm", source=src, page_size=12, size="large")))
+    for src in ("flickr",):
+        d = get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(dict(q=q, license="by,by-sa,cc0,pdm", source=src, page_size=20)))
         time.sleep(3.5)
         for p in (d or {}).get("results", []):
             if p["id"] in seen or not p.get("url"): continue
             seen.add(p["id"])
-            t = get(p.get("thumbnail") or p["url"], True, 1)
+            t = get(p["url"], True, 1)
             if not t: continue
             k = f"{len(rows):03d}"; open(f"{OUT}/{k}.jpg", "wb").write(t)
             rows.append([k, q, src, (p.get("title") or "")[:80], p["license"] + " " + str(p.get("license_version")), (p.get("creator") or "")[:50], f'{p.get("width")}x{p.get("height")}', p["url"], p.get("foreign_landing_url") or "", p["id"]])
