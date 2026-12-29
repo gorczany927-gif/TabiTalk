@@ -48,7 +48,7 @@ while time.time() - t1 < 2400 and "HomeActivity" not in focus():
 check("HomeActivity" in focus(), "下完自动进首页", f"{time.time()-t0:.0f}s"); time.sleep(3); shot("首页")
 tap("去下载"); time.sleep(1); shot("离线准备"); tap("全部下载")
 if CUT:
-    time.sleep(12); net(False); time.sleep(14); swipe_up(); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
+    time.sleep(12); net(False); time.sleep(14); swipe_up(); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); swipe_down(); net(True)
 t1 = time.time()
 while time.time() - t1 < 1500:
     d = dump(); n = [x for x in d if x.text.startswith(("正在下载，还剩", "全部下载"))]
