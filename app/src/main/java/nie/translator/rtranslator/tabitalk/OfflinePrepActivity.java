@@ -187,6 +187,16 @@ public class OfflinePrepActivity extends Activity {
         return null;
     }
 
+    /** Same picture as the two upstream models: a green tick once the model is there. */
+    private void showInstalled(LinearLayout row, boolean installed) {
+        if (row == null || Boolean.valueOf(installed).equals(row.getTag())) return;
+        row.setTag(installed);
+        android.view.ViewGroup.LayoutParams lp = row.getChildAt(0).getLayoutParams();
+        row.removeViewAt(0);
+        row.addView(ui.iconTile(installed ? nie.translator.rtranslator.R.drawable.tt_check : nie.translator.rtranslator.R.drawable.tt_download,
+                installed ? ui.green : ui.orange, 32), 0, lp);
+    }
+
     private void refreshRows() {
         Job job = runningJob;
         boolean busy = job != null && !job.finished;
@@ -200,6 +210,7 @@ public class OfflinePrepActivity extends Activity {
             Button button = buttons.get(m.id);
             if (status == null || button == null) continue;
             boolean installed = ModelCatalog.isInstalled(this, m);
+            showInstalled((LinearLayout) button.getParent(), installed);
             if (busy && job.model == m) {
                 int pct = job.total > 0 ? (int) (job.done * 100 / job.total) : 0;
                 set(status, job.status + "  " + pct + "%（" + mb(job.done) + " / " + mb(job.total) + "）");

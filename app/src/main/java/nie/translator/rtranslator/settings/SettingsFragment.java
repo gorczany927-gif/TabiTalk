@@ -195,7 +195,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             beamSizePreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
                 @Override
                 public boolean onPreferenceClick(Preference preference) {
-                    Toast.makeText(global, "Cannot use beam search on HY MT", Toast.LENGTH_LONG).show();
+                    Toast.makeText(global, "混元模型用不了这个选项", Toast.LENGTH_LONG).show();
                     return false;
                 }
             });

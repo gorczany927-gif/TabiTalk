@@ -69,6 +69,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH" OUT="$RUNNER_TEMP/out" NEW="$GITHUB_WORKSPACE/new.apk"
           python3 -m pip install -q pillow; mkdir -p "$OUT"; cp "$RUNNER_TEMP/boot.log" "$OUT/"
           ( while sleep 75; do bash ci/phone/publish.sh >/dev/null 2>&1; done ) &
+          set -o pipefail
           timeout 5400 python3 ci/phone/update.py 2>&1 | tee "$OUT/stdout.txt"; kill %1 || true
       - name: Publish pictures and logs
         if: always()

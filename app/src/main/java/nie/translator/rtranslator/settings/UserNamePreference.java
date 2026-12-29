@@ -82,7 +82,7 @@ public class UserNamePreference extends Preference {
                 if (activity != null) {
 
                     if(global.getBluetoothCommunicator() != null) {
-                        Toast.makeText(context, "Exit Conversation mode to change name", Toast.LENGTH_SHORT).show(); //todo: convert text
+                        Toast.makeText(context, "请先退出对话，再改名字", Toast.LENGTH_SHORT).show(); //todo: convert text
                         return;
                     }
 

@@ -227,7 +227,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
                             saveFragment();
                             //fragment=paringFragment;
                         }else if(global.getBluetoothCommunicator().isBluetoothLeSupported()){
-                            Toast.makeText(global, "Error with Bluetooth, please restart the app", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(global, "蓝牙出错了，请关掉旅日通再打开", Toast.LENGTH_SHORT).show();
                         }else{
                             Toast.makeText(global, R.string.error_missing_bluetooth_le, Toast.LENGTH_LONG).show();
                         }

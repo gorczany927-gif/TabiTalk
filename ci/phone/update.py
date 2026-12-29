@@ -35,7 +35,9 @@ shot("旧版-HY-MT下完"); log(sh(f"ls -la {F}/Translation {F}/Translation/*")[
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(8)
 for _ in range(3):
     if "HomeActivity" in focus(): break
-    tap("继续|下一步|确认|完成|开始使用", optional=True); time.sleep(4)
+    d = dump(); q = find("腾讯", d); r = [n for n in d if n.cls == "RadioButton" and q and 0 <= q.b[1] - n.b[1] < 260]
+    if r: sh("input tap %d %d" % r[0].center); time.sleep(2)
+    tap("^应用$", optional=True); time.sleep(8); shot("旧版-选好模型")
 shot("旧版-首页"); log(focus())
 start("tabitalk.OfflinePrepActivity"); tap("全部下载"); t0 = time.time()
 while time.time() - t0 < 1200:

@@ -27,7 +27,9 @@ watch_log()
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
 t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
 if CUT:
-    part = lambda: int((sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT.zip.part") .strip().split() or ["0"])[0]) if ".part" in sh(f"ls /data/data/{PKG}/files/Translation 2>/dev/null") else 0
+    def part():
+        n = sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT.zip.part 2>/dev/null").strip()
+        return int(n) if n.isdigit() else 0
     end = time.time() + 900
     while part() < 500_000_000 and time.time() < end: time.sleep(0.5)
     net(False); time.sleep(8); had = part(); shot("第2步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
@@ -48,7 +50,7 @@ while time.time() - t1 < 2400 and "HomeActivity" not in focus():
 check("HomeActivity" in focus(), "下完自动进首页", f"{time.time()-t0:.0f}s"); time.sleep(3); shot("首页")
 tap("去下载"); time.sleep(1); shot("离线准备"); tap("全部下载")
 if CUT:
-    time.sleep(12); net(False); time.sleep(14); swipe_up(); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
+    time.sleep(12); net(False); time.sleep(14); swipe_up(); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); swipe_down(); net(True)
 t1 = time.time()
 while time.time() - t1 < 1500:
     d = dump(); n = [x for x in d if x.text.startswith(("正在下载，还剩", "全部下载"))]
@@ -85,6 +87,15 @@ for name, f in photos:
     back()
 start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
 if CUT:
+    # the user refuses camera and microphone: every page must stay open and say what to do
+    for p in ("CAMERA", "RECORD_AUDIO"): sh(f"pm revoke {PKG} android.permission.{p}")
+    for page, button, name in (("LiveCameraActivity", None, "实时取景"), ("PhotoTranslateActivity", "^拍照$", "拍照翻译"), ("ListenActivity", "开始收听", "收听"), ("ConversationActivity", "我说中文", "对话")):
+        start("tabitalk." + page); time.sleep(3)
+        if button: tap(button, scroll=False); time.sleep(3)
+        asked = find("permission_deny_button|permission_deny_and_dont_ask_again_button|^不允许$|^拒绝$"); shot(name + "-要权限")
+        if asked: sh("input tap %d %d" % asked.center); time.sleep(3)
+        shot(name + "-不给权限"); check(re.search("没有(相机|麦克风)权限", texts()), name + "：不给权限时说明怎么办", texts()[:120]); back()
+    for p in ("CAMERA", "RECORD_AUDIO"): sh(f"pm grant {PKG} android.permission.{p}")
     # Android throws the app away in the background: it must come back without a crash
     start("tabitalk.HomeActivity"); sh("input keyevent 3"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(2)
     log("killed", not alive()); sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(8); check("HomeActivity" in focus(), "被系统关掉后能重新打开", focus())
