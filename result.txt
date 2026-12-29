@@ -1,0 +1,14 @@
+OK   应用启动  com.tabitalk.app/nie.translator.rtranslator.access.AccessActivity
+OK   第一次下载完成  com.tabitalk.app/nie.translator.rtranslator.access.AccessActivity
+OK   打开 HomeActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.HomeActivity
+OK   打开 PhotoTranslateActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.PhotoTranslateActivity
+OK   打开 LiveCameraActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.LiveCameraActivity
+OK   打开 ListenActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.ListenActivity
+OK   打开 ConversationActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.ConversationActivity
+OK   打开 PhraseBookActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.PhraseBookActivity
+OK   打开 HistoryActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.HistoryActivity
+OK   打开 OfflinePrepActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.OfflinePrepActivity
+OK   打开 SelfCheckActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.SelfCheckActivity
+OK   打开 DepartureCheckActivity  com.tabitalk.app/nie.translator.rtranslator.tabitalk.DepartureCheckActivity
+
+12/12 ok

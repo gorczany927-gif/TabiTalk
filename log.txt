@@ -1,0 +1,16 @@
+15:53:38 abis x86_64,arm64-v8a sdk 31 MemTotal:        6068732 kB
+MemFree:         1221484 kB
+
+15:53:50 OK   应用启动 com.tabitalk.app/nie.translator.rtranslator.access.AccessActivity
+15:54:36 dl 2           输入您的数据 您的名字将显示给所有附近的设备，而您的个人资料照片仅显示在您已经进行过配对的设备上    用户昵称     请输入名字 0/18 要说话，RTranslator 使用系统默认的 TTS 引擎，要选择您喜欢的引擎，请点击下面的按钮 选择 TTS  我声明我已阅读 隐私政策 下一步 
+15:54:42 OK   第一次下载完成 com.tabitalk.app/nie.translator.rtranslator.access.AccessActivity
+15:54:49 OK   打开 HomeActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.HomeActivity
+15:55:02 OK   打开 PhotoTranslateActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.PhotoTranslateActivity
+15:55:10 OK   打开 LiveCameraActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.LiveCameraActivity
+15:55:17 OK   打开 ListenActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.ListenActivity
+15:55:26 OK   打开 ConversationActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.ConversationActivity
+15:55:34 OK   打开 PhraseBookActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.PhraseBookActivity
+15:55:41 OK   打开 HistoryActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.HistoryActivity
+15:56:50 OK   打开 OfflinePrepActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.OfflinePrepActivity
+15:58:03 OK   打开 SelfCheckActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.SelfCheckActivity
+15:58:15 OK   打开 DepartureCheckActivity com.tabitalk.app/nie.translator.rtranslator.tabitalk.DepartureCheckActivity
