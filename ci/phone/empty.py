@@ -4,6 +4,7 @@ SCREENS = [("HomeActivity", "首页", "去下载"), ("PhotoTranslateActivity", "
            ("ListenActivity", "收听", "开始收听"), ("ConversationActivity", "对话", "我说中文"), ("PhraseBookActivity", "常用语", "餐厅"),
            ("HistoryActivity", "历史", "还没有记录"), ("OfflinePrepActivity", "离线准备", "全部下载"), ("SelfCheckActivity", "一键自检", "开始自检"),
            ("DepartureCheckActivity", "出发检查", "开始检查")]
+watch_log()
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5)
 shot("第一次打开"); check(find("开始下载"), "第一次打开有“开始下载”")
 for a, name, need in SCREENS:

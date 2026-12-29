@@ -67,6 +67,16 @@ public class DownloadManager implements ServiceConnection {
         };
     }
 
+    /** The service we can talk to, or null: one that has stopped is let go here, so that the next call starts a new one. */
+    @Nullable
+    private DownloaderService service() {
+        if (downloaderService != null && downloaderService.closing) {
+            try { context.unbindService(this); } catch (IllegalArgumentException ignored) {}
+            downloaderService = null;
+        }
+        return downloaderService;
+    }
+
     /**
      * This method will start the download service (if there are downloads to resume) and resume all the unfinished downloads
      */
@@ -84,15 +94,15 @@ public class DownloadManager implements ServiceConnection {
 
     public void unsubscribe() {
         if(callback != null) {
-            if (downloaderService != null) {
+            if (service() != null) {
                 downloaderService.unregisterClient(serviceCallback);
             }
-            boolean shouldStopService = !areDownloadsRunning(false);
+            boolean shouldStopService = !areDownloadsRunning(false) && (downloaderService == null || !downloaderService.isWaitingToRetry());
             if(shouldStopService) {
                 stopAndUnbindService();
             }else{
                 //we just unbind from the service
-                context.unbindService(this);
+                try { context.unbindService(this); } catch (IllegalArgumentException ignored) {}
                 downloaderService = null;
             }
             this.callback = null;
@@ -101,11 +111,9 @@ public class DownloadManager implements ServiceConnection {
 
     public void startDownload(DownloadGroupInfo downloadGroup){
         DownloadGroupInfo downloadGroupCopy = downloadGroup.clone();
-        if(downloaderService == null && !downloadsToStart.contains(downloadGroup)){
-            downloadsToStart.add(downloadGroupCopy);
-            if(!DownloaderService.running){
-                startAndBindService();
-            }
+        if(service() == null){
+            if(!downloadsToStart.contains(downloadGroup)) downloadsToStart.add(downloadGroupCopy);
+            startAndBindService();
         }else if(downloaderService != null) {
             downloaderService.startDownload(downloadGroupCopy);
         }
@@ -137,11 +145,9 @@ public class DownloadManager implements ServiceConnection {
     }
 
     public boolean startAllDownloads() {
-        if(downloaderService == null && !shouldStartAllDownloads){
+        if(service() == null){
             shouldStartAllDownloads = true;
-            if(!DownloaderService.running){
-                startAndBindService();
-            }
+            startAndBindService();
         } else if(downloaderService != null) {
             downloaderService.startAllDownloads();
             return true;

@@ -62,6 +62,16 @@ public class DownloaderTools {
         return downloadGroupInfo.downloadsInfo.length;
     }
 
+    /** What is saved about this group (finished files, where it stopped), or the group itself when nothing is. */
+    public static DownloadGroupInfo savedOr(Context context, DownloadGroupInfo group){
+        for(DownloadGroupInfo saved : DownloadManager.getSavedDownloadStatus(context)) if(saved.equals(group)) return saved;
+        return group;
+    }
+
+    public static boolean isCompleted(Context context, DownloadGroupInfo group){
+        return savedOr(context, group).isAllDownloadCompleted();
+    }
+
     public static synchronized void updateDownloadGroupInfoPreference(Context context, DownloadGroupInfo downloadGroup){
         SharedPreferences sharedPreferences = context.getSharedPreferences("default", Context.MODE_PRIVATE);
         String downloadsStatusString = sharedPreferences.getString("downloadsStatus", "");
@@ -81,7 +91,7 @@ public class DownloaderTools {
         }
     }
 
-    public static void addDownloadGroupInfoPreference(Context context, DownloadGroupInfo downloadGroup){
+    public static synchronized void addDownloadGroupInfoPreference(Context context, DownloadGroupInfo downloadGroup){
         SharedPreferences sharedPreferences = context.getSharedPreferences("default", Context.MODE_PRIVATE);
         String downloadsStatusString = sharedPreferences.getString("downloadsStatus", "");
         ArrayList<DownloadGroupInfo> downloadGroupInfos = null;
@@ -103,7 +113,7 @@ public class DownloaderTools {
         }
     }
 
-    public static void deleteDownloadGroupInfoPreference(Context context, DownloadGroupInfo downloadGroup){
+    public static synchronized void deleteDownloadGroupInfoPreference(Context context, DownloadGroupInfo downloadGroup){
         SharedPreferences sharedPreferences = context.getSharedPreferences("default", Context.MODE_PRIVATE);
         String downloadsStatusString = sharedPreferences.getString("downloadsStatus", "");
         ArrayList<DownloadGroupInfo> downloadGroupInfos = null;

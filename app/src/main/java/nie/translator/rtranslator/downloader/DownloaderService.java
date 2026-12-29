@@ -38,6 +38,12 @@ public class DownloaderService extends Service {
     private int lastSummaryProgress = -1;
     private long lastSummaryUpdateTime = 0;
     public static boolean running = false;
+    /** Set the moment the service decides to stop: it is bound without BIND_AUTO_CREATE, so a client must not use it any more. */
+    volatile boolean closing = false;
+    private final android.os.Handler retryHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int retries = 0, waitingRetries = 0, lastRetryProgress = -1;
+    /** Seconds until the download that just failed starts again by itself; 0: it does not. */
+    public static int retrySeconds = 0;
     private int nextNotificationId = 2000;  //this will be incremented and used as a unique id for every downloader in this service instance, it will be used as unique id for the notifications
 
     public class LocalBinder extends Binder {
@@ -59,6 +65,8 @@ public class DownloaderService extends Service {
         downloaderCallback = new Downloader.ClientCallback() {
             @Override
             public void onProgress(DownloadGroupInfo downloadGroup, DownloadInfo download, int totalProgress, int progress, boolean unzipping, boolean testingIntegrity) {
+                if (progress > 0 && totalProgress != lastRetryProgress) retries = 0;
+                lastRetryProgress = totalProgress;
                 if(downloadGroup.getRunningDownload() != null) updateDownloadProgress(downloadGroup, downloadGroup.getRunningDownload().name, totalProgress, downloadGroup.getRunningDownloadIndex() == -1, unzipping, testingIntegrity);
                 notifyProgress(downloadGroup, download, totalProgress, progress, unzipping, testingIntegrity);
             }
@@ -88,6 +96,10 @@ public class DownloaderService extends Service {
             public void onAllCompleted(DownloadGroupInfo downloadGroup) {
                 updateDownloadGroupInfoPreference(downloadGroup);
                 notifyAllCompleted(downloadGroup);
+                // first start: the translation model follows at once, from here, so that it also happens with the screen off
+                Global global = (Global) getApplication();
+                if (global.isFirstStart() && downloadGroup.equals(global.getInitialDownloadInfo()) && !DownloaderTools.isCompleted(DownloaderService.this, global.getHyMtDownloadInfo()))
+                    startDownload(DownloaderTools.savedOr(DownloaderService.this, global.getHyMtDownloadInfo()));
                 int i = downloaders.indexOf(downloadGroup);
                 removeDownload(i);
             }
@@ -95,6 +107,18 @@ public class DownloaderService extends Service {
             @Override
             public void onError(DownloadGroupInfo downloadGroup, DownloadInfo download, int reason) {
                 updateDownloadGroupInfoPreference(downloadGroup);
+                if (reason == Downloader.GENERAL_ERROR && retries < 60) {
+                    // a slow, dropping network (a VPN) is normal here: carry on by itself from where it stopped
+                    retrySeconds = Math.min(60, 5 + 5 * retries++);
+                    waitingRetries++;
+                    notifyError(downloadGroup, download, reason);
+                    retryHandler.postDelayed(() -> {
+                        waitingRetries--;
+                        if (!closing && downloaders.indexOf(downloadGroup) != -1) startDownload(downloadGroup);
+                    }, retrySeconds * 1000L);
+                    return;
+                }
+                retrySeconds = 0;
                 notifyError(downloadGroup, download, reason);
                 int i = downloaders.indexOf(downloadGroup);
                 removeDownload(i);
@@ -176,6 +200,9 @@ public class DownloaderService extends Service {
     public IBinder onBind(Intent intent) {
         return binder;
     }
+
+    /** True between a lost connection and the automatic new attempt: stopping the service now would lose that attempt. */
+    boolean isWaitingToRetry() { return waitingRetries > 0; }
 
     public void registerClient(Downloader.ClientCallback client) {
         if (!clients.contains(client)) {
@@ -392,6 +419,8 @@ public class DownloaderService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        closing = true;
+        retryHandler.removeCallbacksAndMessages(null);
         running = false;
         downloaders.clear();
         clients.clear();
@@ -401,6 +430,7 @@ public class DownloaderService extends Service {
 
     private void checkAndStopService() {
         if (areAllDownloadsFinished()) {
+            closing = true;
             stopForeground(true);
             stopSelf();
         }

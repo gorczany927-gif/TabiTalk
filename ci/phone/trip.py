@@ -21,12 +21,13 @@ def wait_for(pat, secs, every=10, note=""):
     return ""
 
 
+watch_log()
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
 t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
-s = wait_for(r"0\.(0[5-9]|[1-4])", 240, 2, "step1"); before = texts()
+s = wait_for(r"0\.(0[4-9]|[12]\d?) / ", 240, 1, "step1"); log("cut at", s[-60:]); before = texts()
 net(False); time.sleep(20); shot("第1步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
 net(True); time.sleep(10)
-s = wait_for("第 2 步", 900, 5, "step1"); check(s, "第 1 步下完自动进第 2 步", f"{time.time()-t0:.0f}s"); shot("第2步")
+s = wait_for("第 2 步", 900, 2, "step1"); check(s, "第 1 步下完自动进第 2 步", f"{time.time()-t0:.0f}s"); shot("第2步")
 time.sleep(25); net(False); time.sleep(15); shot("第2步断网"); a = re.findall(r"([\d.]+) / ", texts()); net(True); time.sleep(25)
 b = re.findall(r"([\d.]+) / ", texts()); check(a and b and float(b[0]) >= float(a[0]), "第 2 步断网后从断点接着下", f"{a} → {b}")
 t1 = time.time()

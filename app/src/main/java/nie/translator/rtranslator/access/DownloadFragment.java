@@ -61,9 +61,7 @@ public class DownloadFragment extends Fragment {
     private TextView progressNumbersText;
     private DownloadManager.Callback downloadManagerCallback;
     private boolean guiStateRestored = false;
-    private boolean secondStep = false;
-    private int retries, lastProgress = -1;
-    private final Runnable retryLater = () -> { if (isAdded() && downloader != null) startAllDownloads(); };
+    private boolean secondStep = false, waitingToRetry = false;
 
     public DownloadFragment() {
         // Required empty public constructor
@@ -152,7 +150,8 @@ public class DownloadFragment extends Fragment {
                 }
                 secondStep = true;
                 showStep();
-                downloader.startDownload(new DownloadGroupInfo(DOWNLOAD_INFOS));
+                // normally the service has already gone on to the second part; this is for a page opened between the two
+                downloader.startDownload(DownloaderTools.savedOr(global, new DownloadGroupInfo(DOWNLOAD_INFOS)));
             }
 
             @Override
@@ -164,8 +163,7 @@ public class DownloadFragment extends Fragment {
             @Override
             public void onProgress(DownloadGroupInfo downloadGroup, DownloadInfo download, int totalProgress, int progress, boolean unzipping, boolean testingIntegrity) {
                 if (!downloadGroup.equals(new DownloadGroupInfo(DOWNLOAD_INFOS))) return;
-                if (progress > 0 && lastProgress != totalProgress) retries = 0;
-                lastProgress = totalProgress;
+                if (waitingToRetry) { waitingToRetry = false; setPauseButtonStatus(false); }
                 //update of progress bar
                 int progressNormalized = totalProgress * progressBar.getMax() / 100;
                 progressBar.setProgress(progressNormalized, true);
@@ -190,13 +188,11 @@ public class DownloadFragment extends Fragment {
 
             @Override
             public void onError(DownloadGroupInfo downloadGroup, DownloadInfo download, int reason) {
-                if (reason == nie.translator.rtranslator.downloader.Downloader.GENERAL_ERROR && retries < 30) {
-                    // a slow, dropping network (a VPN) is normal here: carry on by itself from where it stopped
-                    int wait = Math.min(60, 5 + 5 * retries++);
-                    progressDescriptionText.setText("网络断了，" + wait + " 秒后自动接着下（第 " + retries + " 次）");
+                if (reason == nie.translator.rtranslator.downloader.Downloader.GENERAL_ERROR && nie.translator.rtranslator.downloader.DownloaderService.retrySeconds > 0) {
+                    // the service starts it again by itself
+                    waitingToRetry = true;
+                    progressDescriptionText.setText("网络断了，" + nie.translator.rtranslator.downloader.DownloaderService.retrySeconds + " 秒后自动接着下");
                     setPauseButtonStatus(true);
-                    mainHandler.removeCallbacks(retryLater);
-                    mainHandler.postDelayed(retryLater, wait * 1000L);
                     return;
                 }
                 showDownloadError();
@@ -246,6 +242,10 @@ public class DownloadFragment extends Fragment {
         other.setVisibility(secondStep ? View.VISIBLE : View.GONE);
         other.setOnClickListener(x -> activity.startFragment(AccessActivity.MODEL_MANAGER, null));
         progressBar.setProgress(0);
+        progressDescriptionText.setText("正在连接…");
+        progressNumbersText.setText("");
+        retryButton.setVisibility(View.GONE);
+        downloadErrorText.setVisibility(View.GONE);
     }
 
     /** Everything is here: use the translation model that was just downloaded and open the app. */
@@ -300,7 +300,6 @@ public class DownloadFragment extends Fragment {
     public void onStop() {
         super.onStop();
         guiStateRestored = false;
-        mainHandler.removeCallbacks(retryLater);
         downloader.unsubscribe();
         //we cancel the storage warning (in this way when the user reopens the app the warning is shown only if the storage is still low)
         storageWarningText.setVisibility(View.GONE);

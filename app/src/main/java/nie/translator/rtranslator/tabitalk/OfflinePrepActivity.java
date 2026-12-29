@@ -72,6 +72,9 @@ public class OfflinePrepActivity extends Activity {
         }
     };
 
+    /** Only what changed: this page refreshes twice a second, and a screen that never rests costs battery and confuses screen readers. */
+    private static void set(TextView v, String t) { if (!t.contentEquals(v.getText())) v.setText(t); }
+
     static final class Job {
         final ModelCatalog.Model model;
         volatile long done;
@@ -199,18 +202,18 @@ public class OfflinePrepActivity extends Activity {
             boolean installed = ModelCatalog.isInstalled(this, m);
             if (busy && job.model == m) {
                 int pct = job.total > 0 ? (int) (job.done * 100 / job.total) : 0;
-                status.setText(job.status + "  " + pct + "%（" + mb(job.done) + " / " + mb(job.total) + "）");
-                button.setText("暂停");
+                set(status, job.status + "  " + pct + "%（" + mb(job.done) + " / " + mb(job.total) + "）");
+                set(button, "暂停");
             } else if (installed) {
-                status.setText("✅ 已安装，不需要联网。" + m.purpose);
-                button.setText("删除");
+                set(status, "✅ 已安装，不需要联网。" + m.purpose);
+                set(button, "删除");
             } else {
                 long partial = partialBytes(m);
                 String err = job != null && job.model == m && job.error != null ? "❌ " + job.error + "\n" : "";
                 boolean waiting;
                 synchronized (queue) { waiting = queue.contains(m); }
-                status.setText(err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "约 " + mb(m.sizeBytes()) + "。" + m.purpose));
-                button.setText(partial > 0 ? "继续" : "下载");
+                set(status, err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "约 " + mb(m.sizeBytes()) + "。" + m.purpose));
+                set(button, partial > 0 ? "继续" : "下载");
             }
         }
         long used = ModelInstaller.folderSize(getFilesDir());
@@ -220,8 +223,8 @@ public class OfflinePrepActivity extends Activity {
         boolean queued;
         synchronized (queue) { queued = !queue.isEmpty(); }
         all.setEnabled(!busy || !queued);
-        all.setText(busy ? "正在下载，还剩 " + mb(left) : "全部下载（" + mb(left) + "）");
-        storageText.setText("旅日通已用 " + mb(used) + "，手机剩余 " + mb(freeBytes()));
+        set(all, busy ? "正在下载，还剩 " + mb(left) : "全部下载（" + mb(left) + "）");
+        set(storageText, "旅日通已用 " + mb(used) + "，手机剩余 " + mb(freeBytes()));
     }
 
     private long partialBytes(ModelCatalog.Model m) {

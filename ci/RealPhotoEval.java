@@ -25,7 +25,10 @@ public class RealPhotoEval {
         Collections.sort(imgs);
         try (OcrEngine e = new OcrEngine(m + "PP-OCRv5_mobile_det.onnx", m + "PP-OCRv5_mobile_rec.onnx", new FileInputStream(as + "ocr/ppocrv5_dict.txt"), 4);
              PrintStream out = new PrintStream(new FileOutputStream(a[3]), true, "UTF-8")) {
-            e.maxSideLen = 2400;
+            e.maxSideLen = Integer.getInteger("det", 2400);
+            if (System.getProperty("box") != null) e.post.boxThresh = Float.parseFloat(System.getProperty("box"));
+            if (System.getProperty("th") != null) e.post.thresh = Float.parseFloat(System.getProperty("th"));
+            if (System.getProperty("clip") != null) e.post.unclipRatio = Float.parseFloat(System.getProperty("clip"));
             e.setSecondRecognizer(m + "PP-OCRv6_medium_rec.onnx", new FileInputStream(as + "ocr/ppocrv6_small_dict.txt"), 4);
             e.setParseq(new ParseqRecognizer(m + "parseq-ndl-24x256-30-tiny-499epoch-261124.onnx", m + "parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
                     new FileInputStream(as + "ocr/ndlmoji_charset.txt"), 4));
@@ -39,6 +42,15 @@ public class RealPhotoEval {
                     int w = (int) (bi.getWidth() * r), h = (int) (bi.getHeight() * r);
                     BufferedImage s = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
                     s.createGraphics().drawImage(bi.getScaledInstance(w, h, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
+                    bi = s;
+                }
+                int up = Integer.getInteger("up", 0);                    // what if small photos were enlarged first
+                if (Math.max(bi.getWidth(), bi.getHeight()) < up) {
+                    double r = (double) up / Math.max(bi.getWidth(), bi.getHeight());
+                    BufferedImage s = new BufferedImage((int) (bi.getWidth() * r), (int) (bi.getHeight() * r), BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g = s.createGraphics();
+                    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                    g.drawImage(bi, 0, 0, s.getWidth(), s.getHeight(), null);
                     bi = s;
                 }
                 int[] px = bi.getRGB(0, 0, bi.getWidth(), bi.getHeight(), null, 0, bi.getWidth());
