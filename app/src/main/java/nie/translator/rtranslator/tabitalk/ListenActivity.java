@@ -219,13 +219,14 @@ public class ListenActivity extends Activity {
         if (s.running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (s.status != null && !s.status.isEmpty()) {
-            String st = s.running ? s.status : "已停止。字幕已存进“历史”。";
+            String st = s.running ? s.status : s.lines == null || s.lines.isEmpty() ? "已停止。这次没有听到日语。" : "已停止。字幕已存进“历史”。";
             int waiting = s.waiting.get();
             if (s.running && waiting > 1) st += "（还有 " + (waiting - 1) + " 段排队识别，一句都不会丢）";
             status.setText(st);
         }
         String p = s.running ? s.partial : "";
-        partial.setText(p == null || p.isEmpty() ? "" : "正在听：" + p);
+        // in a quiet room the recogniser briefly guesses うん or えっ from the noise; not worth showing before it is confirmed
+        partial.setText(p == null || p.trim().length() <= 2 ? "" : "正在听：" + p);
         if (partial.getParent() != null) ((android.view.ViewGroup) partial.getParent()).removeView(partial);
         subtitles.addView(partial);
         boolean atBottom = scroll.getScrollY() + scroll.getHeight() >= subtitles.getHeight() - ui.dp(80);
