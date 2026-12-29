@@ -26,6 +26,14 @@ public class JapaneseTextTest {
         assertEquals("税込み 税抜き", JapaneseText.fixCharacters("税込み 税抜き"));
     }
 
+    @Test public void kanjiThatIsReallyKatakana() {
+        String[][] seen = {{"イ力揚げ", "イカ揚げ"}, {"富山県産とアメリ力産", "富山県産とアメリカ産"}, {"力レーライス", "カレーライス"}, {"工ビフライ", "エビフライ"}, {"マグ口", "マグロ"},
+                {"ラ一メン", "ラーメン"}, {"キリンー番搾り", "キリン一番搾り"}, {"チヤーシュー", "チャーシュー"}, {"キヤベツ", "キャベツ"}, {"ビールフエア", "ビールフェア"}, {"チ夕ン", "チタン"}};
+        for (String[] p : seen) assertEquals(p[1], JapaneseText.fixCharacters(p[0]));
+        for (String s : new String[]{"体力アップ", "協力", "夕食", "夕方", "工事中", "北口", "エレベーター", "東口", "二人", "一番", "ダイヤ", "タイヤ", "カフェ", "工場", "人工", "夕焼け", "一口カツ", "ハイパー", "入口", "協力ください"})
+            assertEquals(s, JapaneseText.fixCharacters(s));
+    }
+
     @Test public void japaneseTextIsLeftAlone() {
         for (String s : new String[]{"税務署", "免税", "當店", "稱名寺", "無料送迎バス時刻表", "東海道・山陽新幹線", "広島"}) assertEquals(s, JapaneseText.fixCharacters(s));
     }

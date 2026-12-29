@@ -50,6 +50,24 @@ public final class JapaneseText {
     /** a price whose 円 was read as something like it; three digits at least, so 5月 and 30A stay */
     private static final Pattern NOT_YEN = Pattern.compile("(?<![\\d.,])(\\d{3}|\\d,?\\d{3})(?:[mnAHMN月]|Fl|FI|P9|H9)(?=$|[\\s(（)）~～])");
 
+    private static final String KATA = "[ァ-ヺ]";
+    /** Kanji and katakana that look the same; the neighbours tell which it is. */
+    private static final Pattern[] TWINS = {
+            Pattern.compile("(?<=" + KATA + ")力|(?<![一-龠々ぁ-んァ-ヺー\\d])力(?=" + KATA + ")"),
+            Pattern.compile("(?<=" + KATA + ")夕|(?<![一-龠々ぁ-んァ-ヺー\\d])夕(?=" + KATA + ")"),
+            Pattern.compile("(?<=" + KATA + ")工(?![一-龠々])|(?<![一-龠々ぁ-んァ-ヺー\\d])工(?=" + KATA + ")"),
+            Pattern.compile("(?<=" + KATA + ")口(?=" + KATA + "|$)"),
+            Pattern.compile("(?<=" + KATA + ")二(?=" + KATA + ")"),
+            Pattern.compile("(?<=" + KATA + ")卜|卜(?=" + KATA + ")"),
+            Pattern.compile("(?<=" + KATA + ")一(?=" + KATA + ")"),
+            Pattern.compile("ー(?=番|人前|品料|切れ|部屋)"),
+            Pattern.compile("(?<=[キシチニヒミリギジヂビピ])ヤ(?=[ーンッベブ])"),
+            Pattern.compile("(?<=[キシチニヒミリギジヂビピ])ユ(?=[ーン])"),
+            Pattern.compile("(?<=[キシチニヒミリギジヂビピ])ヨ(?=[ーンッ])"),
+            Pattern.compile("(?<=フ)エ(?=ア|リ|ス)"),
+    };
+    private static final String[] TWIN = {"カ", "タ", "エ", "ロ", "ニ", "ト", "ー", "一", "ャ", "ュ", "ョ", "ェ"};
+
     static String fixCharacters(String t) {
         StringBuilder sb = null;
         for (int i = 0; i < t.length(); i++) {
@@ -59,6 +77,7 @@ public final class JapaneseText {
             sb.setCharAt(i, JAPANESE.charAt(k));
         }
         if (sb != null) t = sb.toString();
+        for (int i = 0; i < TWINS.length; i++) t = TWINS[i].matcher(t).replaceAll(TWIN[i]);
         if (t.indexOf('税') >= 0) {
             t = TAX_EXCLUDED.matcher(t).replaceAll(m(t, "抜き") ? "税抜き" : "税抜");
             t = TAX_INCLUDED.matcher(t).replaceAll(m(t, "込み") ? "税込み" : "税込");
