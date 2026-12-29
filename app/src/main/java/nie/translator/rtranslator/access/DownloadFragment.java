@@ -249,7 +249,9 @@ public class DownloadFragment extends Fragment {
     }
 
     /** Everything is here: use the translation model that was just downloaded and open the app. */
-    private void finishSetup() {
+    private void finishSetup() { finishSetup(global, activity); }
+
+    static void finishSetup(Global global, AccessActivity activity) {
         if (activity == null || activity.isFinishing()) return;
         global.chooseTranslationModel(nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.HY_MT);
         global.setFirstStart(false);

@@ -62,5 +62,9 @@ sh(f"mkdir -p {C}; cp /data/local/tmp/p.jpg {C}/p.jpg; chown -R $(stat -c %u:%g 
 start("tabitalk.PhotoTranslateActivity", f"--es image_file {C}/p.jpg"); t0 = time.time(); s = ""
 while time.time() - t0 < 300 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
 shot("新版-断网拍照"); check("完成：" in s, "新版：断网拍照翻译", (re.findall("完成：[^。]*", s) or [s[-80:]])[0])
+# downloads that ended while the app was closed, before the first start was finished: straight home, no expert page
+sh(f"am force-stop {PKG}"); P = f"/data/data/{PKG}/shared_prefs/default.xml"
+sh(f"""sed -i 's/name="firstStart" value="false"/name="firstStart" value="true"/' {P}"""); log("first start again:", sh(f"grep -c 'firstStart. value=.true' {P}").strip())
+sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(15); shot("新版-下载完才打开"); check("HomeActivity" in focus(), "模型在关着应用时下完：打开直接进首页", focus())
 check(not crashes().strip(), "没有闪退", crashes()[:400])
 finish()
