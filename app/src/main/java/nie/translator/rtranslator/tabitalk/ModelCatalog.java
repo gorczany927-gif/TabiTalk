@@ -76,7 +76,7 @@ public final class ModelCatalog {
      */
     public static final Model JAPANESE_VOICE = new Model(
             "tts-ja-supertonic3",
-            "日语朗读语音（离线）",
+            "日语朗读语音",
             "手机没有日语语音包时（比如华为手机），用它朗读日语。",
             new Part[]{new Part("sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
                     128_774_318L,
@@ -103,7 +103,7 @@ public final class ModelCatalog {
      */
     public static final Model OCR = new Model(
             "ocr-ppocrv5-mobile",
-            "拍照识字模型（PP-OCRv5）",
+            "拍照识字",
             "拍照翻译和实时取景用它认出图片里的日文。",
             new Part[]{
                     new Part("PP-OCRv5_mobile_det.onnx", 4_826_518L,
@@ -187,7 +187,7 @@ public final class ModelCatalog {
      */
     public static final Model OCR_PLUS = new Model(
             "ocr-ppocrv6-medium-rec",
-            "拍照识字增强（模糊照片）",
+            "拍照识字增强：模糊照片",
             "照片模糊、字很小时多认出一些字。",
             new Part[]{
                     new Part("PP-OCRv6_medium_rec.onnx", 76_554_979L,
@@ -209,7 +209,7 @@ public final class ModelCatalog {
      */
     public static final Model OCR_JA = new Model(
             "ocr-ndlocr-lite-parseq",
-            "日文识字增强（生僻字）",
+            "拍照识字增强：生僻字",
             "认出鯵、鰊、ヱ 这些别的模型认不出的字。",
             new Part[]{
                     new Part("parseq-ndl-24x256-30.onnx", 36_738_502L,

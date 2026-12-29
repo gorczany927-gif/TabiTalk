@@ -212,6 +212,7 @@
     <string name="description_fragment_download">第 1 步，共 2 步：正在下载语音识别和词典，约 0.4 GB。可以切到别的应用，下载会继续。</string>
     <string name="description_conversation">对话模式是 旅日通 的主要功能，它允许您实时翻译多个人之间的对话，为了更好的体验，建议将手机连接到蓝牙耳机，此外应用程序在后台运行和手机待机时也会继续工作（然而，一些手机在后台运行应用程序时可能会有性能问题）</string>
     <string name="description_walkie_talkie">对讲机模式是 旅日通 的次要功能，它不支持实时翻译，但只需要使用一部手机，它会自动检测并将语音从一种语言翻译成另一种语言，应用程序在后台运行和手机待机时也会继续工作</string>
+    <string name="description_fragment_download_2">第 2 步，共 2 步：正在下载中日翻译模型，约 1.8 GB。时间会比较长，可以切到别的应用，下载会继续。下完自动进入首页。</string>
     <string name="description_notice">第一次使用，要先下载两部分模型：\n\n1. 语音识别和词典，约 0.4 GB\n2. 中日翻译，约 1.8 GB\n\n请连 Wi-Fi，并留出 5 GB 以上的空间。中途断网没关系，会从断开的地方接着下。\n\n下载好以后，不联网也能用。你说的话和拍的照片只在手机里处理，不会上传。</string>
     <string name="description_download">正在下载 %1$s</string>
     <string name="description_transfer">正在将 %1$s 传输到内部存储器</string>

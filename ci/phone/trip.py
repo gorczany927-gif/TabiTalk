@@ -1,0 +1,87 @@
+"""One long walk of a new user: first download (with the network cut in the middle), all models, then airplane mode and every feature."""
+import subprocess
+from phonelib import *
+
+
+def net(on):
+    for x in ("wifi", "data"): sh(f"svc {x} {'enable' if on else 'disable'}")
+    log("network", on)
+
+
+def texts(): return " ".join(n.text for n in dump())
+
+
+def wait_for(pat, secs, every=10, note=""):
+    t0 = time.time(); last = ""
+    while time.time() - t0 < secs:
+        s = texts()
+        if re.search(pat, s): return s
+        if s != last: log(note, int(time.time() - t0), s[-170:].replace("\n", " ")); last = s
+        time.sleep(every)
+    return ""
+
+
+sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
+t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
+s = wait_for(r"0\.(0[5-9]|[1-4])", 240, 2, "step1"); before = texts()
+net(False); time.sleep(20); shot("第1步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
+net(True); time.sleep(10)
+s = wait_for("第 2 步", 900, 5, "step1"); check(s, "第 1 步下完自动进第 2 步", f"{time.time()-t0:.0f}s"); shot("第2步")
+time.sleep(25); net(False); time.sleep(15); shot("第2步断网"); a = re.findall(r"([\d.]+) / ", texts()); net(True); time.sleep(25)
+b = re.findall(r"([\d.]+) / ", texts()); check(a and b and float(b[0]) >= float(a[0]), "第 2 步断网后从断点接着下", f"{a} → {b}")
+t1 = time.time()
+while time.time() - t1 < 2400 and "HomeActivity" not in focus():
+    log("step2", int(time.time() - t1), texts()[-120:].replace("\n", " ")); time.sleep(20)
+check("HomeActivity" in focus(), "下完自动进首页", f"{time.time()-t0:.0f}s"); time.sleep(3); shot("首页")
+tap("去下载"); time.sleep(1); shot("离线准备"); tap("全部下载")
+time.sleep(12); net(False); time.sleep(14); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
+t1 = time.time()
+while time.time() - t1 < 1500:
+    n = [x for x in dump() if x.text.startswith(("正在下载，还剩", "全部下载"))]
+    if not n: break
+    log("prep", n[0].text); time.sleep(12)
+check(time.time() - t1 < 1500, "全部模型下完", f"{time.time()-t1:.0f}s"); shot("离线准备完成")
+sh(f"cd /data/data/{PKG}/files && du -sh . tabitalk/*"); log(sh(f"du -sh /data/data/{PKG}/files /data/data/{PKG}/files/tabitalk/*"))
+back(); shot("首页-齐全")
+
+# from here on: airplane mode, app restarted
+sh("cmd connectivity airplane-mode enable"); time.sleep(3)
+for p in ("CAMERA", "RECORD_AUDIO"): sh(f"pm grant {PKG} android.permission.{p}")
+sh(f"am force-stop {PKG}"); time.sleep(1); t0 = time.time()
+sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); 
+while "HomeActivity" not in focus() and time.time() - t0 < 60: time.sleep(0.5)
+log("cold start", round(time.time() - t0, 1), "s"); time.sleep(20)
+log(sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL|Native Heap|Dalvik Heap'"))
+here = os.path.dirname(os.path.abspath(__file__))
+photos = [("dense_menu", "app/src/main/assets/selfcheck/dense_menu.jpg")] + [(f[:-4], "ci/realset/imgs/" + f) for f in sorted(os.listdir(os.path.join(here, "../realset/imgs")))[:6]
+          if f.endswith(".jpg")] if os.path.isdir(os.path.join(here, "../realset/imgs")) else [("dense_menu", "app/src/main/assets/selfcheck/dense_menu.jpg")]
+sh(f"mkdir -p /data/data/{PKG}/cache/temporary_images; chmod 777 /data/data/{PKG}/cache/temporary_images")
+for name, f in photos:
+    adb("push", os.path.join(here, "../..", f), "/data/local/tmp/p.jpg")
+    sh(f"cp /data/local/tmp/p.jpg /data/data/{PKG}/cache/temporary_images/{name}.jpg; chmod 666 /data/data/{PKG}/cache/temporary_images/{name}.jpg; restorecon -R /data/data/{PKG}/cache; chown $(stat -c %u:%g /data/data/{PKG}/cache) /data/data/{PKG}/cache/temporary_images/{name}.jpg")
+    start("tabitalk.PhotoTranslateActivity", f"--es image_file /data/data/{PKG}/cache/temporary_images/{name}.jpg")
+    s = wait_for("完成：|出错了|没有找到文字|内存不够", 400, 4, "photo"); shot("拍照-" + name)
+    check("完成：" in s, "断网拍照翻译 " + name, (re.findall("完成：[^。]*", s) or [s[-80:]])[0])
+    if name == "dense_menu":
+        sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); shot("拍照-横屏")
+        check("完成：" in texts(), "转成横屏结果还在"); sh("settings put system user_rotation 0"); time.sleep(3)
+        check("完成：" in texts(), "转回来结果还在")
+        x, y = 600, 1500; sh(f"input tap {x} {y}"); time.sleep(1.5); shot("拍照-点译文"); back()
+    back()
+start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
+start("tabitalk.LiveCameraActivity"); time.sleep(12); shot("实时取景"); check("LiveCamera" in focus() and not re.search("打不开相机|出错", texts()), "实时取景打开相机", texts()[:60]); back()
+start("tabitalk.ConversationActivity"); time.sleep(5); shot("对话"); tap("请慢一点说", scroll=False); time.sleep(8); shot("对话-请慢一点说")
+tap("我说中文", scroll=False); time.sleep(2); shot("对话-正在听"); time.sleep(10); shot("对话-没听到"); check("没听到说话" in texts() or "没听清" in texts(), "没人说话时的提示", texts()[:80]); back()
+start("tabitalk.ListenActivity"); tap("开始收听", scroll=False); time.sleep(8); shot("收听中"); check(find("^停止$"), "收听开始了", texts()[:90])
+sh("input keyevent 3"); time.sleep(30); check(alive() and "ListenService" in sh(f"dumpsys activity services {PKG}"), "切到后台 30 秒收听还在")
+start("tabitalk.ListenActivity"); tap("^停止$", scroll=False); shot("收听停止"); back()
+start("tabitalk.DepartureCheckActivity"); tap("开始检查", scroll=False)
+s = wait_for("全部通过|项需要处理", 420, 6, "departure"); shot("出发检查-上"); swipe_up(); shot("出发检查-中"); swipe_up(); shot("出发检查-下")
+check(s, "出发检查跑完", (re.findall("全部通过|\\d+ 项需要处理", s) or [""])[0]); back()
+start("tabitalk.SelfCheckActivity"); tap("实机测试", scroll=False)
+s = wait_for("点“复制报告”，粘贴", 1500, 20, "device"); shot("实机测试完成"); check(s, "实机测试跑完")
+with open(os.path.join(OUT, "devicetest.txt"), "w", encoding="utf-8") as f: f.write("\n".join(n.text for n in dump() if len(n.text) > 60))
+log(sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL|Native Heap'"))
+sh(f"am kill {PKG}")
+check(not crashes().strip(), "没有闪退", crashes()[:400])
+finish()

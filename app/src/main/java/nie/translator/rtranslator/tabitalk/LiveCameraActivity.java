@@ -90,6 +90,8 @@ public class LiveCameraActivity extends ComponentActivity {
     private Button torchButton;
     @Nullable private Camera camera;
     private boolean torchOn;
+    private boolean waitingForModel;
+    private boolean askedCamera;
     private volatile boolean paused;
     private volatile boolean hot;
     private volatile int generation;
@@ -117,7 +119,14 @@ public class LiveCameraActivity extends ComponentActivity {
         status.setTextColor(Color.WHITE);
         status.setTextSize(18);
         status.setText("正在打开相机…");
-        top.addView(status);
+        LinearLayout topRow = ui.rowLayout();
+        android.widget.ImageView close = ui.icon(nie.translator.rtranslator.R.drawable.tt_chevron_left, Color.WHITE, 32);
+        close.setPadding(0, ui.dp(8), ui.dp(4), ui.dp(8));
+        close.setContentDescription("返回");
+        close.setOnClickListener(v -> finish());
+        topRow.addView(close, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        topRow.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(topRow);
         root.addView(top, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         LinearLayout bar = new LinearLayout(this);
@@ -132,7 +141,12 @@ public class LiveCameraActivity extends ComponentActivity {
         ((Global) getApplication()).ensureEngineStarted();
 
         if (!OcrService.get(this).isInstalled()) {
-            status.setText("还没有下载拍照识字模型。请回首页 → 离线准备 下载（约 21 MB）。");
+            status.setText("实时取景");
+            bar.setVisibility(android.view.View.GONE);
+            FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+            mp.setMargins(ui.dp(16), 0, ui.dp(16), 0);
+            root.addView(ui.missingModel(this, "实时取景要先下载“拍照识字”模型，约 21 MB。下好后回来就能用，以后不用联网。", "去下载"), mp);
+            waitingForModel = true;
             return;
         }
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -159,6 +173,7 @@ public class LiveCameraActivity extends ComponentActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode != REQUEST_CAMERA) return;
+        askedCamera = true;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else {
@@ -170,6 +185,12 @@ public class LiveCameraActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         gate.reset();
+        if (waitingForModel && OcrService.get(this).isInstalled()) {
+            recreate();
+            return;
+        }
+        // back from the system settings with the camera allowed: start without having to leave this screen
+        if (!waitingForModel && camera == null && askedCamera && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             thermalListener = s -> onThermal(s);

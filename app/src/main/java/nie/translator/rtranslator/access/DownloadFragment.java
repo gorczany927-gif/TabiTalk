@@ -61,6 +61,9 @@ public class DownloadFragment extends Fragment {
     private TextView progressNumbersText;
     private DownloadManager.Callback downloadManagerCallback;
     private boolean guiStateRestored = false;
+    private boolean secondStep = false;
+    private int retries, lastProgress = -1;
+    private final Runnable retryLater = () -> { if (isAdded() && downloader != null) startAllDownloads(); };
 
     public DownloadFragment() {
         // Required empty public constructor
@@ -98,10 +101,12 @@ public class DownloadFragment extends Fragment {
         activity = (AccessActivity) requireActivity();
         global = (Global) activity.getApplication();
 
-        DOWNLOAD_INFOS = global.getInitialDownloadInfo().downloadsInfo;
-
         mainHandler = new android.os.Handler(Looper.getMainLooper());
         downloader = new DownloadManager(global);
+        // TabiTalk: this page downloads both parts one after the other (speech recognition, then the translation model),
+        // so a new user never meets the model manager.
+        secondStep = downloader.checkDownloadCompleted(global.getInitialDownloadInfo());
+        showStep();
         retryButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -140,7 +145,14 @@ public class DownloadFragment extends Fragment {
 
             @Override
             public void onAllCompleted(DownloadGroupInfo downloadGroup) {
-                activity.startFragment(AccessActivity.MODEL_MANAGER, null);
+                if (!downloadGroup.equals(new DownloadGroupInfo(DOWNLOAD_INFOS))) return;
+                if (secondStep || downloader.checkDownloadCompleted(global.getHyMtDownloadInfo())) {
+                    finishSetup();
+                    return;
+                }
+                secondStep = true;
+                showStep();
+                downloader.startDownload(new DownloadGroupInfo(DOWNLOAD_INFOS));
             }
 
             @Override
@@ -151,6 +163,9 @@ public class DownloadFragment extends Fragment {
             @SuppressLint("SetTextI18n")
             @Override
             public void onProgress(DownloadGroupInfo downloadGroup, DownloadInfo download, int totalProgress, int progress, boolean unzipping, boolean testingIntegrity) {
+                if (!downloadGroup.equals(new DownloadGroupInfo(DOWNLOAD_INFOS))) return;
+                if (progress > 0 && lastProgress != totalProgress) retries = 0;
+                lastProgress = totalProgress;
                 //update of progress bar
                 int progressNormalized = totalProgress * progressBar.getMax() / 100;
                 progressBar.setProgress(progressNormalized, true);
@@ -175,6 +190,15 @@ public class DownloadFragment extends Fragment {
 
             @Override
             public void onError(DownloadGroupInfo downloadGroup, DownloadInfo download, int reason) {
+                if (reason == nie.translator.rtranslator.downloader.Downloader.GENERAL_ERROR && retries < 30) {
+                    // a slow, dropping network (a VPN) is normal here: carry on by itself from where it stopped
+                    int wait = Math.min(60, 5 + 5 * retries++);
+                    progressDescriptionText.setText("网络断了，" + wait + " 秒后自动接着下（第 " + retries + " 次）");
+                    setPauseButtonStatus(true);
+                    mainHandler.removeCallbacks(retryLater);
+                    mainHandler.postDelayed(retryLater, wait * 1000L);
+                    return;
+                }
                 showDownloadError();
             }
         };
@@ -210,6 +234,30 @@ public class DownloadFragment extends Fragment {
                 restoreGuiState(downloadStatus);
             }
         }
+    }
+
+    /** 1: speech recognition and dictionaries, 2: the translation model. */
+    private void showStep() {
+        DOWNLOAD_INFOS = (secondStep ? global.getHyMtDownloadInfo() : global.getInitialDownloadInfo()).downloadsInfo;
+        View v = getView();
+        if (v == null) return;
+        ((TextView) v.findViewById(R.id.downloadSummary)).setText(secondStep ? R.string.description_fragment_download_2 : R.string.description_fragment_download);
+        TextView other = v.findViewById(R.id.otherModel);
+        other.setVisibility(secondStep ? View.VISIBLE : View.GONE);
+        other.setOnClickListener(x -> activity.startFragment(AccessActivity.MODEL_MANAGER, null));
+        progressBar.setProgress(0);
+    }
+
+    /** Everything is here: use the translation model that was just downloaded and open the app. */
+    private void finishSetup() {
+        if (activity == null || activity.isFinishing()) return;
+        global.chooseTranslationModel(nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.HY_MT);
+        global.setFirstStart(false);
+        android.content.Intent intent = new android.content.Intent(activity, nie.translator.rtranslator.LoadingActivity.class);
+        intent.putExtra("activity", "download");
+        intent.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        activity.startActivity(intent);
+        activity.finish();
     }
 
     private void restoreGuiState(ArrayList<DownloadGroupInfo> downloadStatus){
@@ -252,6 +300,7 @@ public class DownloadFragment extends Fragment {
     public void onStop() {
         super.onStop();
         guiStateRestored = false;
+        mainHandler.removeCallbacks(retryLater);
         downloader.unsubscribe();
         //we cancel the storage warning (in this way when the user reopens the app the warning is shown only if the storage is still low)
         storageWarningText.setVisibility(View.GONE);

@@ -581,6 +581,11 @@ public class LanguageResourcesManager {
                 String upperCaseLanguage = locale.getCode().toUpperCase(Locale.ROOT);
                 IsoCode639_3 code = IsoCode639_3.valueOf(upperCaseLanguage);
 
+                // TabiTalk ships Lingua's data only for a few languages (app/build.gradle); any other pair is told
+                // apart by the other detectors ("und" here), instead of failing on a missing file
+                String two = Language.Companion.getByIsoCode639_3(code).getIsoCode639_1().toString().toLowerCase(Locale.ROOT);
+                if (LanguageDetector.class.getResource("/language-models/" + two + "/unigrams.json") == null) continue;
+
                 // Prevent duplicate entries in our config list
                 if (!linguaIsoCodes.contains(code)) {
                     linguaIsoCodes.add(code);

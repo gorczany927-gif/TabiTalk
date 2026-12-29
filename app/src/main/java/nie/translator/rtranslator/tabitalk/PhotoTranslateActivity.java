@@ -68,6 +68,8 @@ public class PhotoTranslateActivity extends Activity {
     private TabiUi ui;
     private PhotoOverlayView overlay;
     private TextView status;
+    private LinearLayout bar;
+    private boolean waitingForModel;
     private Button toggle;
     private File cameraFile;
     private volatile int runId;
@@ -131,7 +133,7 @@ public class PhotoTranslateActivity extends Activity {
         head.addView(title);
         root.addView(head);
 
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
         bar.setPadding(ui.dp(9), ui.dp(4), ui.dp(9), 0);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.addView(barButton("拍照", v -> takePhoto()));
@@ -175,15 +177,17 @@ public class PhotoTranslateActivity extends Activity {
     }
 
     private void showMissingModel() {
-        status.setText("还没有下载拍照识字模型（约 21 MB）。请点下面的按钮去“离线准备”下载，下好后回来就能用。");
-        Button go = ui.mediumButton("去离线准备下载", v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
-        ((LinearLayout) status.getParent()).addView(go, 2);
+        bar.setVisibility(View.GONE);
+        overlay.setVisibility(View.INVISIBLE);
+        status.setVisibility(View.GONE);
+        waitingForModel = true;
+        ((LinearLayout) status.getParent()).addView(ui.missingModel(this, "拍照翻译要先下载“拍照识字”模型，约 21 MB。下好后回来就能用，以后不用联网。", "去下载"), 1);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (OcrService.get(this).isInstalled() && overlay.getPhoto() == null && status.getText().toString().startsWith("还没有下载")) {
+        if (OcrService.get(this).isInstalled() && waitingForModel) {
             recreate();
         }
     }

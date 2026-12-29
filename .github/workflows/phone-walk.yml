@@ -92,18 +92,19 @@ jobs:
           "$ANDROID_HOME/platform-tools/adb" install -r app.apk 2>&1 | tail -2 || true
           "$ANDROID_HOME/platform-tools/adb" shell pm list packages | grep tabitalk
       - name: Walk
+        env: { GH_TOKEN: "${{ github.token }}", RUN_NAME: "${{ matrix.run.name }}" }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH" OUT="$RUNNER_TEMP/out"
           python3 -m pip install -q pillow
-          mkdir -p "$OUT"
+          mkdir -p "$OUT"; cp "$RUNNER_TEMP/boot.log" "$OUT/"
+          ( while sleep 75; do bash ci/phone/publish.sh >/dev/null 2>&1; done ) &
           timeout 6000 python3 "ci/phone/${{ matrix.run.script }}.py" 2>&1 | tee "$OUT/stdout.txt"
+          kill %1 || true
       - name: Publish pictures and logs
         if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", RUN_NAME: "${{ matrix.run.name }}" }
         run: |
-          O="$RUNNER_TEMP/out"; mkdir -p "$O"; cp "$RUNNER_TEMP/boot.log" "$O/"; cp "$RUNNER_TEMP/emu.log" "$O/" 2>/dev/null || true
-          "$ANDROID_HOME/platform-tools/adb" pull /data/tombstones "$O/tombstones" >/dev/null 2>&1 || true
-          find "$O" -size +8M -delete
-          cd "$O" && git init -q && git checkout -q -b r && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "run ${GITHUB_RUN_ID} ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/${{ matrix.run.name }}"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH" OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"; sleep 5
+          cp "$RUNNER_TEMP/boot.log" "$RUNNER_TEMP/emu.log" "$OUT/" 2>/dev/null || true
+          adb pull /data/tombstones "$OUT/tombstones" >/dev/null 2>&1 || true
+          bash ci/phone/publish.sh

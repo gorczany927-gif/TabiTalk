@@ -52,7 +52,6 @@ import java.util.concurrent.Executors;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.TTS;
-import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
 
 /**
  * 对话: one phone between two people. 「我说中文」 at the bottom, 「日本語で話す」 upside down at the
@@ -155,36 +154,31 @@ public class ConversationActivity extends Activity {
         top.setRotation(180f);
         root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // middle strip
-        LinearLayout middle = new LinearLayout(this);
-        middle.setOrientation(LinearLayout.HORIZONTAL);
-        middle.setGravity(Gravity.CENTER_VERTICAL);
+        // middle strip: what is happening on its own line, the two small controls under it
+        LinearLayout middle = ui.column();
         middle.setBackground(ui.rounded(ui.card, 14));
-        middle.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6));
+        middle.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         status = new TextView(this);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         status.setTextColor(ui.foreground);
-        status.setText(SherpaAsr.japanese(this).isInstalled() && SherpaAsr.chinese(this).isInstalled()
-                ? "点下面的按钮说中文，或者请对方点上面的按钮说日语。"
-                : "建议先到「离线准备」下载两个“语音识别（高精度）”，听错的字能少一半以上。");
-        middle.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        boolean better = SherpaAsr.japanese(this).isInstalled() && SherpaAsr.chinese(this).isInstalled();
+        status.setText(better ? "点蓝色按钮说中文，请对方点绿色按钮说日语。"
+                : "建议先下载两个“语音识别（高精度）”，听错的字能少一半以上。点这里去下载。");
+        if (!better) status.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        middle.addView(status);
+        LinearLayout controls = ui.rowLayout();
+        controls.setPadding(0, ui.dp(6), 0, 0);
+        Button leave = ui.smallButton("‹ 返回");
+        leave.setOnClickListener(v -> finish());
+        controls.addView(leave);
+        controls.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         autoSpeakButton = ui.smallButton("自动朗读：开");
         autoSpeakButton.setOnClickListener(v -> {
             autoSpeak = !autoSpeak;
             autoSpeakButton.setText(autoSpeak ? "自动朗读：开" : "自动朗读：关");
         });
-        middle.addView(autoSpeakButton);
-        Button classic = ui.smallButton("原版");
-        classic.setContentDescription("打开原版对讲机模式");
-        classic.setOnClickListener(v -> {
-            Intent i = new Intent(this, VoiceTranslationActivity.class);
-            i.putExtra("start_mode", "walkieTalkie");
-            i.putExtra("from_home", true);
-            startActivity(i);
-        });
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cl.setMarginStart(ui.dp(6));
-        middle.addView(classic, cl);
+        controls.addView(autoSpeakButton);
+        middle.addView(controls);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         mlp.setMargins(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(2));
         root.addView(middle, mlp);
@@ -246,6 +240,10 @@ public class ConversationActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(ui.dp(3), ui.dp(4), ui.dp(3), 0);
         b.setLayoutParams(lp);
+        // one line, smaller if it has to be: a wrapped label made one button taller than its neighbour
+        b.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
+        b.setMaxLines(1);
+        b.setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, TypedValue.COMPLEX_UNIT_SP);
         return b;
     }
 

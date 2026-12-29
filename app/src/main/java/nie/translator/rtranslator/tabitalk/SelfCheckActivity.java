@@ -119,7 +119,7 @@ public class SelfCheckActivity extends Activity {
         LinearLayout buttons2 = new LinearLayout(this);
         buttons2.setOrientation(LinearLayout.HORIZONTAL);
         buttons2.setPadding(0, 0, 0, ui.dp(12));
-        deviceTestButton = ui.mediumButton("实机测试（约 5 分钟）", v -> startDeviceTest());
+        deviceTestButton = ui.mediumButton("实机测试", v -> startDeviceTest());
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp2.setMarginEnd(ui.dp(6));
         buttons2.addView(deviceTestButton, lp2);
@@ -127,7 +127,7 @@ public class SelfCheckActivity extends Activity {
         rp2.setMarginStart(ui.dp(6));
         buttons2.addView(ui.mediumButton("复制诊断报告", v -> copyDiagnostics()), rp2);
         root.addView(buttons2);
-        TextView devIntro = ui.text("实机测试会用内置的图片、句子和录音测这台手机，期间会用喇叭放几句日语并录音（只在手机里打分，不保存录音）。可以开飞行模式，手机平放在桌上，别动它。", 16, false);
+        TextView devIntro = ui.text("实机测试约 5 分钟：用内置的图片、句子和录音测这台手机，期间会用喇叭放几句日语并录音（只在手机里打分，不保存录音）。可以开飞行模式，手机平放在桌上，别动它。", 16, false);
         devIntro.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(8));
         root.addView(devIntro);
 

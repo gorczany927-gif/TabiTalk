@@ -167,6 +167,10 @@ android {
             'META-INF/NOTICE*',
             'META-INF/DEPENDENCIES'
         ])
+        // TabiTalk: language-detection data for 71 languages this app never meets (about 78 MB of every download).
+        // Kept: zh, ja, en, ko.
+        resources.excludes.addAll(('af ar az be bg bn bs ca cs cy da de el eo es et eu fa fi fr ga gu he hi hr hu hy id is it ka kk la lg lt lv mi mk mn mr ms ' +
+            'nb nl nn pa pl pt ro ru sk sl sn so sq sr st sv sw ta te th tl tn tr ts uk ur vi xh yo zu').split(' ').collect { "language-models/${it}/**".toString() })
     }
 }
 

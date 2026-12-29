@@ -62,6 +62,7 @@ public class OfflinePrepActivity extends Activity {
     private TabiUi ui;
     private LinearLayout list;
     private TextView storageText;
+    private Button all;
     private final Map<String, TextView> statusViews = new HashMap<>();
     private final Map<String, Button> buttons = new HashMap<>();
     private final Runnable refresher = new Runnable() {
@@ -98,14 +99,14 @@ public class OfflinePrepActivity extends Activity {
         storageText.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), 0);
         root.addView(storageText);
 
-        root.addView(ui.sectionHeader("模型"));
-        list = ui.group();
-        root.addView(list);
-
-        Button all = ui.filledButton("全部下载", v -> downloadAll());
+        all = ui.filledButton("全部下载", v -> downloadAll());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = ui.dp(16);
         root.addView(all, lp);
+
+        root.addView(ui.sectionHeader("模型"));
+        list = ui.group();
+        root.addView(list);
 
         root.addView(ui.sectionHeader("下载来源"));
         LinearLayout sourceGroup = ui.group();
@@ -147,12 +148,14 @@ public class OfflinePrepActivity extends Activity {
         list.removeAllViews();
         Global global = (Global) getApplication();
         DownloadManager dm = new DownloadManager(this);
-        addUpstreamRow("语音识别（Whisper）", dm.checkDownloadCompleted(global.getInitialDownloadInfo()));
-        addUpstreamRow("翻译模型 HY-MT（约 1.8 GB）", dm.checkDownloadCompleted(global.getHyMtDownloadInfo()));
-        addUpstreamRow("Tatoeba 例句库（可选）", dm.checkDownloadCompleted(global.getTatoebaDownloadInfo()));
+        boolean whisper = dm.checkDownloadCompleted(global.getInitialDownloadInfo());
+        addUpstreamRow("基础语音识别和词典", "约 0.4 GB", whisper, new Intent(this, nie.translator.rtranslator.access.AccessActivity.class));
+        Intent manager = new Intent(this, SettingsActivity.class);
+        manager.putExtra("start_mode", SettingsActivity.MODEL_MANAGER);
+        addUpstreamRow("中日翻译（HY-MT）", "约 1.8 GB", dm.checkDownloadCompleted(global.getHyMtDownloadInfo()), manager);
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
             View row = ui.addRow(list, nie.translator.rtranslator.R.drawable.tt_download, ui.accent,
-                    m.displayName + "（约 " + mb(m.sizeBytes()) + "）", " ", null, null);
+                    m.displayName, " ", null, null);
             TextView status = subtitleOf(row);
             Button b = ui.smallButton("下载");
             b.setOnClickListener(v -> onModelButton(m));
@@ -163,14 +166,11 @@ public class OfflinePrepActivity extends Activity {
         refreshRows();
     }
 
-    private void addUpstreamRow(String name, boolean installed) {
-        View.OnClickListener open = installed ? null : v -> {
-            Intent intent = new Intent(this, SettingsActivity.class);
-            intent.putExtra("startWithModelManager", true);
-            startActivity(intent);
-        };
+    /** The two models upstream's own downloader handles; tapping a missing one opens the page that downloads it. */
+    private void addUpstreamRow(String name, String size, boolean installed, Intent downloadPage) {
         ui.addRow(list, installed ? nie.translator.rtranslator.R.drawable.tt_check : nie.translator.rtranslator.R.drawable.tt_download,
-                installed ? ui.green : ui.orange, name, installed ? "已下载" : "还没下载：点这里去“管理模型”下载", null, open);
+                installed ? ui.green : ui.orange, name, installed ? "✅ 已下载，不需要联网。" : "还没下载，" + size + "。点这里去下载", null,
+                installed ? null : v -> startActivity(downloadPage));
     }
 
     /** The grey second line of a row made by {@link TabiUi#addRow}. */
@@ -209,11 +209,18 @@ public class OfflinePrepActivity extends Activity {
                 String err = job != null && job.model == m && job.error != null ? "❌ " + job.error + "\n" : "";
                 boolean waiting;
                 synchronized (queue) { waiting = queue.contains(m); }
-                status.setText(err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "还没下载。" + m.purpose));
+                status.setText(err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "约 " + mb(m.sizeBytes()) + "。" + m.purpose));
                 button.setText(partial > 0 ? "继续" : "下载");
             }
         }
         long used = ModelInstaller.folderSize(getFilesDir());
+        long left = 0;
+        for (ModelCatalog.Model m : ModelCatalog.ALL) if (!ModelCatalog.isInstalled(this, m)) left += m.sizeBytes() - Math.min(m.sizeBytes(), partialBytes(m));
+        all.setVisibility(left == 0 ? View.GONE : View.VISIBLE);
+        boolean queued;
+        synchronized (queue) { queued = !queue.isEmpty(); }
+        all.setEnabled(!busy || !queued);
+        all.setText(busy ? "正在下载，还剩 " + mb(left) : "全部下载（" + mb(left) + "）");
         storageText.setText("旅日通已用 " + mb(used) + "，手机剩余 " + mb(freeBytes()));
     }
 

@@ -33,11 +33,14 @@
 
         <TextView
             android:id="@+id/downloadSummary"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
+            android:layout_marginStart="28dp"
+            android:layout_marginEnd="28dp"
+            android:textSize="18sp"
+            android:lineSpacingMultiplier="1.25"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             android:text="@string/description_fragment_download"
-            android:textAlignment="center"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -186,6 +189,20 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/downloadSummary"
             app:layout_constraintVertical_bias="0.0" />
+
+        <TextView
+            android:id="@+id/otherModel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:padding="12dp"
+            android:text="一直下不动？换一个小一点的翻译模型"
+            android:textColor="?attr/colorPrimaryAlt"
+            android:textSize="16sp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/downloadSummary" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

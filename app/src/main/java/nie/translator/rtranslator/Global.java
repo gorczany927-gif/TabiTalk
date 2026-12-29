@@ -1322,6 +1322,13 @@ public class Global extends Application implements DefaultLifecycleObserver {
         this.unhandledAppCrashOnLastRun = false;
     }
 
+    /** TabiTalk: picks the translation model while none is loaded yet (first run, or the chosen one was deleted). */
+    public void chooseTranslationModel(int mode) {
+        if (translator != null) return;
+        translationMode = mode;
+        getSharedPreferences("default", Context.MODE_PRIVATE).edit().putInt("selectedTranslationModel", mode).apply();
+    }
+
     public void setTranslationStatus(int translationMode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, @NonNull Translator.GeneralListener listener) {
         boolean changed = this.translationMode != translationMode
                 || this.useMozillaForVoiceTranslation != useMozillaForVoiceTranslation

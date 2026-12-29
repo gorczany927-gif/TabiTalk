@@ -41,6 +41,7 @@ public class HistoryActivity extends Activity {
     private TabiUi ui;
     private LinearLayout list;
     private EditText search;
+    private LinearLayout danger;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -68,7 +69,7 @@ public class HistoryActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = ui.dp(14);
         root.addView(list, lp);
-        LinearLayout danger = ui.group();
+        danger = ui.group();
         View clear = ui.addRow(danger, 0, 0, "清空全部历史", null, null, null);
         clear.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 0));
         ((TextView) ((LinearLayout) ((LinearLayout) clear).getChildAt(0)).getChildAt(0)).setTextColor(ui.red);
@@ -85,8 +86,10 @@ public class HistoryActivity extends Activity {
     private void refresh() {
         list.removeAllViews();
         List<History.Item> items = History.search(this, search.getText().toString());
+        boolean searching = search.getText().length() > 0;
+        danger.setVisibility(items.isEmpty() && !searching ? View.GONE : View.VISIBLE);
         if (items.isEmpty()) {
-            TextView none = ui.text("没有记录。", 18, false);
+            TextView none = ui.text(searching ? "没找到，换个词试试。" : "还没有记录。翻译过的内容会自动存在这里。", 18, false);
             none.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
             list.addView(none);
             return;

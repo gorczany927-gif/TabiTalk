@@ -332,6 +332,7 @@ public class LoadingActivity extends GeneralActivity {
                 SharedPreferences.Editor editor = sharedPreferences.edit();
                 editor.putInt("selectedTranslationModel", newTranslationMode);
                 editor.apply();
+                global.chooseTranslationModel(newTranslationMode);   // the value read at process start is out of date
             }
         }
         // eventual adaptation of Mozilla for voice translation modes preference

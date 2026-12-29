@@ -76,7 +76,9 @@ public class ListenActivity extends Activity {
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
         root.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(12));
-        root.addView(ui.backBar(this));
+        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        backLp.setMarginStart(-ui.dp(16));
+        root.addView(ui.backBar(this), backLp);
         root.addView(ui.largeTitle("收听"));
 
         status = ui.text("点“开始收听”，把手机对着说日语的人或广播。", 18, false);

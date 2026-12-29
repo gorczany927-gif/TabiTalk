@@ -222,6 +222,22 @@ final class TabiUi {
     }
 
 
+    /** What a screen shows instead of its controls while its model is not downloaded: one sentence and one button. */
+    LinearLayout missingModel(Activity a, String message, String button) {
+        LinearLayout box = column();
+        box.setBackground(rounded(card, 16));
+        box.setPadding(dp(20), dp(20), dp(20), dp(20));
+        TextView t = text(message, 20, true);
+        t.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        t.setPadding(0, 0, 0, dp(16));
+        box.addView(t);
+        box.addView(filledButton(button, v -> a.startActivity(new android.content.Intent(a, OfflinePrepActivity.class))));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(16), dp(12), dp(16), dp(12));
+        box.setLayoutParams(lp);
+        return box;
+    }
+
     /** An inset grouped card: rows added with {@link #addRow} get hairline separators between them. */
     LinearLayout group() {
         LinearLayout g = column();

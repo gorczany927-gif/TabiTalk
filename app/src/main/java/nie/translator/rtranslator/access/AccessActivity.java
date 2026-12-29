@@ -79,7 +79,8 @@ public class AccessActivity extends GeneralActivity {
                 DownloadManager downloadManager = new DownloadManager(this);
                 ArrayList<DownloadGroupInfo> savedDownloadStatus = downloadManager.getSavedDownloadStatus();
                 int index = savedDownloadStatus.indexOf(global.getInitialDownloadInfo());
-                if(index != -1 && savedDownloadStatus.get(index).isAllDownloadCompleted()){  //means that the initial download is already completed, so we can start directly the ModelManagerFragment
+                if(index != -1 && savedDownloadStatus.get(index).isAllDownloadCompleted()
+                        && !(global.isFirstStart() && !downloadManager.checkDownloadCompleted(global.getHyMtDownloadInfo()))){  //means that the initial download is already completed, so we can start directly the ModelManagerFragment
                     startFragment(MODEL_MANAGER, null);
                 }else{   //means that the initial download is not completed, so we must start the DownloadFragment
                     startFragment(DOWNLOAD_FRAGMENT, null);

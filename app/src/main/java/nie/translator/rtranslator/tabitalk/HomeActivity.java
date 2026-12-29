@@ -35,6 +35,8 @@ import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
 public class HomeActivity extends Activity {
     private TextView prepValue;
     private TextView hint;
+    private LinearLayout banner;
+    private TextView bannerText;
     private static boolean coldStartRecorded;
 
     @Override
@@ -53,13 +55,16 @@ public class HomeActivity extends Activity {
         boolean ocr = ModelCatalog.isInstalled(this, ModelCatalog.OCR);
         boolean asr = ModelCatalog.isInstalled(this, ModelCatalog.JAPANESE_ASR)
                 && ModelCatalog.isInstalled(this, ModelCatalog.CHINESE_ASR);
+        if (banner != null) {
+            long mb = 0;
+            for (ModelCatalog.Model m : new ModelCatalog.Model[]{ModelCatalog.OCR, ModelCatalog.JAPANESE_ASR, ModelCatalog.CHINESE_ASR, ModelCatalog.JAPANESE_VOICE})
+                if (!ModelCatalog.isInstalled(this, m)) mb += m.sizeBytes() / 1_000_000;
+            banner.setVisibility(mb == 0 ? View.GONE : View.VISIBLE);
+            bannerText.setText((ocr ? "" : "拍照翻译和实时取景现在还不能用。") + "还差约 " + mb + " MB 模型没下载，请连 Wi-Fi 下好再出发。");
+        }
         if (prepValue != null) prepValue.setText(voice && ocr && asr ? "已就绪" : "需下载");
         if (hint != null) {
-            String h = "";
-            if (!ocr) h += "拍照翻译需要先下载“拍照识字模型”。";
-            if (!voice) h += (h.isEmpty() ? "" : "\n") + "手机读不出日语时（比如华为手机），请下载“日语朗读语音”。";
-            if (!asr) h += (h.isEmpty() ? "" : "\n") + "下载“日语/中文语音识别（高精度）”后，语音识别的错字能少一半以上。";
-            hint.setText(h.isEmpty() ? "第一次使用请连 Wi-Fi 下载模型。出问题时点“一键自检”，再点“复制报告”发给开发者。" : h + "\n点上面的“离线准备”去下载。");
+            hint.setText("出问题时点“一键自检”，再点“复制报告”发给开发者。");
         }
     }
 
@@ -71,6 +76,20 @@ public class HomeActivity extends Activity {
         TextView sub = ui.text("离线中日翻译 · 不用联网", 18, false);
         sub.setPadding(ui.dp(4), 0, 0, ui.dp(8));
         root.addView(sub);
+
+        banner = ui.column();
+        banner.setBackground(ui.pressable(ui.card, 16));
+        banner.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
+        bannerText = ui.text("", 18, false);
+        bannerText.setTextColor(ui.foreground);
+        banner.addView(bannerText);
+        TextView go = ui.text("去下载 ›", 19, true);
+        go.setTextColor(ui.accent);
+        go.setPadding(0, ui.dp(6), 0, 0);
+        banner.addView(go);
+        banner.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
+        banner.setVisibility(View.GONE);
+        root.addView(banner);
 
         root.addView(tiles(ui,
                 ui.featureTile(R.drawable.tt_messages_square, ui.accent, "对话", "我说中文 ⇄ 日本語",
@@ -86,6 +105,7 @@ public class HomeActivity extends Activity {
         root.addView(ui.sectionHeader("工具"));
         LinearLayout tools = ui.group();
         ui.addRow(tools, R.drawable.tt_keyboard, ui.gray, "文字翻译", "打字或粘贴", null, v -> openMode("text"));
+        ui.addRow(tools, R.drawable.tt_messages_square, ui.indigo, "自动对讲", "自动分辨中文和日文，不用按两个按钮", null, v -> openMode("walkieTalkie"));
         ui.addRow(tools, R.drawable.tt_book_open, ui.teal, "常用语", "61 句，给日本人看", null,
                 v -> startActivity(new Intent(this, PhraseBookActivity.class)));
         ui.addRow(tools, R.drawable.tt_clock, ui.purple, "历史", "最近 200 条", null,
@@ -109,7 +129,6 @@ public class HomeActivity extends Activity {
         hint = ui.text("", 18, false);
         hint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
         hint.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), 0);
-        hint.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
         root.addView(hint);
     }
 
