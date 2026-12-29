@@ -9,41 +9,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: phone-update-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  apk:
-    name: apk ${{ matrix.v.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      matrix:
-        v: [ { name: old, ref: 90345f8c8fad9f52db4d5acb2a1224d5858cd296, code: 90000 }, { name: new, ref: '', code: 100000 } ]
-    steps:
-      - uses: actions/checkout@v5
-        with: { submodules: recursive, fetch-depth: 1, ref: "${{ matrix.v.ref }}" }
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/cache/restore@v4
-        with: { path: ~/.ccache, key: ccache-x86-none, restore-keys: ccache-x86- }
-      - name: Build
-        env: { TABITALK_TEST_ABI: x86_64, TABITALK_USE_CCACHE: "1", CCACHE_DIR: /home/runner/.ccache, CCACHE_MAXSIZE: 2G, CCACHE_COMPILERCHECK: content }
-        run: |
-          set -o pipefail
-          export CCACHE_BASEDIR="$GITHUB_WORKSPACE" TABITALK_TEST_VERSION_CODE=${{ matrix.v.code }}
-          sudo apt-get update -qq || true; sudo apt-get install -y -qq ccache
-          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.0.12674087" "cmake;3.22.1" "platforms;android-36" >/dev/null
-          bash ci/phone/sherpa_x86.sh
-          bash ci/annotate.sh "x86_64 test build" ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/*.apk ${{ matrix.v.name }}.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: "apk-${{ matrix.v.name }}", path: "${{ matrix.v.name }}.apk", retention-days: 3, compression-level: 0 }
   update:
     name: walk update
-    needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -55,8 +27,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           bash -x ci/phone/boot.sh > "$RUNNER_TEMP/boot.log" 2>&1
-      - uses: actions/download-artifact@v4
-        with: { merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 52582592338 -n apk-old && gh run download 52582592338 -n apk-new && ls -la *.apk
       - name: Same throwaway key for both, install the old one
         run: |
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1); export PATH="$ANDROID_HOME/platform-tools:$PATH"
