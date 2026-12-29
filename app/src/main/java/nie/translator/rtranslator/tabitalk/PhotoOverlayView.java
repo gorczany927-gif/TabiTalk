@@ -49,9 +49,15 @@ public class PhotoOverlayView extends View {
         public final Quad box;           // in bitmap pixels
         public final boolean vertical;
         public final String original;
+        final boolean oneLine;
+        float roomLeft, roomRight;       // empty paper beside the box, in bitmap pixels
         @Nullable public volatile String translation;  // null while translating
         public Label(Quad box, boolean vertical, String original) {
             this.box = box; this.vertical = vertical; this.original = original;
+            // n lines of text in one box: width / (height × characters) is about 1/n²
+            float chars = 0;
+            for (int i = 0; i < original.length(); i++) chars += original.charAt(i) < 0x300 ? 0.5f : 1f;
+            oneLine = !vertical && (box.maxX() - box.minX()) > 0.45 * (box.maxY() - box.minY()) * chars;
         }
     }
 
@@ -127,6 +133,7 @@ public class PhotoOverlayView extends View {
     public void setLabels(List<Label> newLabels) {
         labels.clear();
         labels.addAll(newLabels);
+        measureRoom();
         invalidate();
     }
 
@@ -192,6 +199,27 @@ public class PhotoOverlayView extends View {
         return best;
     }
 
+    /** Free width left and right of every label, up to the next text or the edge of the photo. */
+    private void measureRoom() {
+        if (bitmap == null) return;
+        for (Label l : labels) {
+            RectF r = rectOf(l);
+            float left = r.left, right = bitmap.getWidth() - r.right;
+            boolean leftTaken = false, rightTaken = false;
+            for (Label o : labels) {
+                if (o == l) continue;
+                RectF q = rectOf(o);
+                if (Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < 0.15f * Math.min(r.height(), q.height())) continue;
+                if (q.centerX() > r.centerX()) { right = Math.min(right, q.left - r.right); rightTaken = true; }
+                else { left = Math.min(left, r.left - q.right); leftTaken = true; }
+            }
+            float gap = r.height() * 0.2f;
+            // two neighbours share what is between them
+            l.roomRight = Math.max(0, (rightTaken ? right * 0.7f : right) - gap / 2);
+            l.roomLeft = Math.max(0, (leftTaken ? left * 0.3f : left) - gap / 2);
+        }
+    }
+
     private static RectF rectOf(Label l) {
         return new RectF((float) l.box.minX(), (float) l.box.minY(), (float) l.box.maxX(), (float) l.box.maxY());
     }
@@ -218,8 +246,18 @@ public class PhotoOverlayView extends View {
             canvas.drawRect(r, edge);
             return;
         }
-        canvas.drawRoundRect(r, 4, 4, paper);
         float pad = Math.max(1f, Math.min(r.width(), r.height()) * 0.06f);
+        if (l.oneLine) {
+            // 冷奴 → 凉拌豆腐: a longer translation uses the empty paper beside it instead of shrinking
+            textPaint.setTextSize(Math.max(6f, r.height() * 0.8f));
+            float more = textPaint.measureText(text) + 2 * pad + 2 - r.width();
+            if (more > 0) {
+                float right = Math.min(more, l.roomRight);
+                r.right += right;
+                r.left -= Math.min(more - right, l.roomLeft);
+            }
+        }
+        canvas.drawRoundRect(r, 4, 4, paper);
         int innerW = Math.max(1, (int) (r.width() - 2 * pad));
         float innerH = r.height() - 2 * pad;
         StaticLayout layout = fitText(text, innerW, innerH, l.vertical ? r.width() * 0.8f : r.height() * 0.8f);

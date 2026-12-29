@@ -97,7 +97,7 @@ public class OcrEval {
                 }
                 int[] px = bi.getRGB(0, 0, bi.getWidth(), bi.getHeight(), null, 0, bi.getWidth());
                 long t0 = System.currentTimeMillis();
-                List<OcrEngine.Line> lines = e.run(new RgbImage(bi.getWidth(), bi.getHeight(), px), null);
+                List<OcrEngine.Line> lines = e.runPhoto(new RgbImage(bi.getWidth(), bi.getHeight(), px), null);
                 List<OcrLayout.Block> blocks = OcrLayout.group(lines);
                 long ms = System.currentTimeMillis() - t0;
                 totalMs += ms;
