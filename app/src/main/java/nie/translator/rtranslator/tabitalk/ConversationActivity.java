@@ -318,6 +318,7 @@ public class ConversationActivity extends Activity {
 
     @Nullable private Side pendingSide;
     private volatile int lastVoicedMs;
+    @Nullable private volatile String micProblem;   // why the last recording could not start, in Chinese
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
@@ -342,6 +343,11 @@ public class ConversationActivity extends Activity {
                 recordingSide = null;
                 side.mic.setText(side.micLabel);
             });
+            if (micProblem != null) {
+                final String why = micProblem;
+                main.post(() -> status.setText(why));
+                return;
+            }
             if (audio == null) {
                 main.post(() -> status.setText("没听到说话。请靠近手机，再点一次按钮说。"));
                 return;
@@ -358,6 +364,7 @@ public class ConversationActivity extends Activity {
     /** Records one utterance: ends after a pause, a second tap, 25 s, or 8 s without any speech. */
     @Nullable
     private float[] capture() {
+        micProblem = null;
         Global g = (Global) getApplication();
         VadSilero vad = g.getVad();
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -366,10 +373,12 @@ public class ConversationActivity extends Activity {
             rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, Math.max(min, FRAME * 2 * 8));
         } catch (SecurityException e) {
+            micProblem = "没有麦克风权限：请在手机“设置 → 应用 → 旅日通 → 权限”里打开麦克风。";
             return null;
         }
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
-            main.post(() -> status.setText("麦克风被占用：请关掉“收听”或其他录音的应用。"));
+            rec.release();
+            micProblem = "麦克风被占用：请关掉“收听”或其他录音的应用。";
             return null;
         }
         VadSegmenter seg = new VadSegmenter(RATE, FRAME);

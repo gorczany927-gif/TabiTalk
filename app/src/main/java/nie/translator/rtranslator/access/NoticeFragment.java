@@ -75,7 +75,12 @@ public class NoticeFragment extends Fragment {
         buttonConfirm.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                activity.startFragment(AccessActivity.USER_DATA_FRAGMENT,null);
+                // TabiTalk: the name is only used by upstream's two-phone Bluetooth mode (ASCII letters only), so a
+                // new user is not asked for it; it can be changed in the settings.
+                if (global.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).getString("name", "").isEmpty()) {
+                    global.setName("TabiTalk");
+                }
+                activity.startFragment(AccessActivity.DOWNLOAD_FRAGMENT, null);
             }
         });
     }

@@ -199,7 +199,7 @@ public class AccessActivity extends GeneralActivity {
             return;
         }
         if(fragment instanceof DownloadFragment){
-            startFragment(USER_DATA_FRAGMENT,null);
+            startFragment(NOTICE_FRAGMENT,null);
             return;
         }
         if(fragment instanceof MozillaManagerFragment){

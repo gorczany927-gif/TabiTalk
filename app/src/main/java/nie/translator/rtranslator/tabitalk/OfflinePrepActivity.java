@@ -235,9 +235,17 @@ public class OfflinePrepActivity extends Activity {
             return;
         }
         if (ModelCatalog.isInstalled(this, m)) {
-            ModelInstaller.deleteRecursively(ModelCatalog.installDir(this, m));
-            Toast.makeText(this, "已删除" + m.displayName, Toast.LENGTH_SHORT).show();
-            refreshRows();
+            // one stray tap must not cost a download of hundreds of MB over a slow VPN
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("删除“" + m.displayName + "”？")
+                    .setMessage("删除后，要用它得联网重新下载约 " + mb(m.sizeBytes()) + "。")
+                    .setPositiveButton("保留", null)
+                    .setNegativeButton("删除", (d, w) -> {
+                        ModelInstaller.deleteRecursively(ModelCatalog.installDir(this, m));
+                        Toast.makeText(this, "已删除" + m.displayName, Toast.LENGTH_SHORT).show();
+                        refreshRows();
+                    })
+                    .show();
             return;
         }
         enqueue(m);
@@ -248,7 +256,7 @@ public class OfflinePrepActivity extends Activity {
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
             if (!ModelCatalog.isInstalled(this, m)) { enqueue(m); any = true; }
         }
-        if (!any) Toast.makeText(this, "旅日通自己的模型都下好了。上面打 ❌ 的请点它去下载", Toast.LENGTH_LONG).show();
+        if (!any) Toast.makeText(this, "这些都下好了。上面标“还没下载”的，请点它去下载", Toast.LENGTH_LONG).show();
     }
 
     private void enqueue(ModelCatalog.Model m) {

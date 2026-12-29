@@ -101,14 +101,17 @@
             android:label="@string/app_name" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.OfflinePrepActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="离线准备" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.PhotoTranslateActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="拍照翻译" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.HistoryActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="历史" />
         <activity
@@ -118,6 +121,7 @@
             android:label="实时取景" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.ListenActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTop"
             android:label="收听" />
@@ -140,10 +144,12 @@
             android:label="对话" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.SelfCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="一键自检" />
         <activity
             android:name="nie.translator.rtranslator.tabitalk.DepartureCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="出发检查" />
         <activity android:name="nie.translator.rtranslator.tools.ImageActivity"

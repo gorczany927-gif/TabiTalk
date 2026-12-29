@@ -48,6 +48,8 @@ public class ListenActivity extends Activity {
     private LinearLayout subtitles;
     private ScrollView scroll;
     private TextView status;
+    private TextView rate;
+    private LinearLayout help;
     private TextView partial;
     private LevelBar level;
     private Button startStop;
@@ -105,14 +107,22 @@ public class ListenActivity extends Activity {
         bar.addView(startStop, lp);
         bar.addView(speakToggle, new LinearLayout.LayoutParams(lp));
         root.addView(bar);
+        rate = ui.text("漏听了？点这里看怎么听得更清楚", 18, false);
+        rate.setTextColor(ui.accent);
+        rate.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        rate.setOnClickListener(v -> askHowMuchHeard());
+        rate.setVisibility(View.GONE);
+        root.addView(rate);
+        help = ui.column();
+        root.addView(help);
         TextView tip = ui.text("提示：人多或离得远（比如隔着房间听电视、旁边有人说话）时，把手机拿近说话的人或喇叭，会准很多。要“朗读中文”请戴耳机，不然手机会听到自己的声音。", 18, false);
-        root.addView(tip);
+        help.addView(tip);
         if (Battery.restricted(this)) {
             TextView battery = ui.text("锁屏后也要继续收听？点这里关掉旅日通的省电限制（华为手机：在“启动管理”里把旅日通改成手动管理）。", 18, false);
             battery.setTextColor(ui.accent);
             battery.setPadding(0, ui.dp(8), 0, 0);
             battery.setOnClickListener(v -> Battery.openSettings(this));
-            root.addView(battery);
+            help.addView(battery);
         }
         setContentView(root);
     }
@@ -133,7 +143,7 @@ public class ListenActivity extends Activity {
     private void toggle() {
         if (ListenService.state.running) {
             ListenService.stop(this);
-            askHowMuchHeard();
+            rate.setVisibility(View.VISIBLE);   // an offer, not a pop-up in the traveller's way
             return;
         }
         List<String> need = new ArrayList<>();
@@ -201,6 +211,9 @@ public class ListenActivity extends Activity {
         startStop.setText(s.running ? "停止" : "开始收听");
         startStop.setBackground(ui.pressable(s.running ? ui.red : ui.accent, 14));
         speakToggle.setText(s.speakChinese ? "朗读中文：开" : "朗读中文：关");
+        boolean subtitlesFirst = s.running || !lineViews.isEmpty();   // give the subtitles the whole screen
+        help.setVisibility(subtitlesFirst ? View.GONE : View.VISIBLE);
+        if (s.running) rate.setVisibility(View.GONE);
         if (s.running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (s.status != null && !s.status.isEmpty()) {
