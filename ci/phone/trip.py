@@ -85,6 +85,15 @@ for name, f in photos:
     back()
 start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
 if CUT:
+    # the user refuses camera and microphone: every page must stay open and say what to do
+    for p in ("CAMERA", "RECORD_AUDIO"): sh(f"pm revoke {PKG} android.permission.{p}")
+    for page, button, name in (("LiveCameraActivity", None, "实时取景"), ("PhotoTranslateActivity", "^拍照$", "拍照翻译"), ("ListenActivity", "开始收听", "收听"), ("ConversationActivity", "我说中文", "对话")):
+        start("tabitalk." + page); time.sleep(3)
+        if button: tap(button, scroll=False); time.sleep(3)
+        asked = find("permission_deny_button|permission_deny_and_dont_ask_again_button|^不允许$|^拒绝$"); shot(name + "-要权限")
+        if asked: sh("input tap %d %d" % asked.center); time.sleep(3)
+        shot(name + "-不给权限"); check(re.search("没有(相机|麦克风)权限", texts()), name + "：不给权限时说明怎么办", texts()[:120]); back()
+    for p in ("CAMERA", "RECORD_AUDIO"): sh(f"pm grant {PKG} android.permission.{p}")
     # Android throws the app away in the background: it must come back without a crash
     start("tabitalk.HomeActivity"); sh("input keyevent 3"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(2)
     log("killed", not alive()); sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(8); check("HomeActivity" in focus(), "被系统关掉后能重新打开", focus())
