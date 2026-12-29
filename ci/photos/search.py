@@ -13,7 +13,7 @@ def get(u, binary=False):
 seen, rows = set(), []
 for qi, q in enumerate(QUERIES):
     d = get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(dict(action="query", format="json", generator="search",
-        gsrsearch=q + " filetype:bitmap", gsrnamespace=6, gsrlimit=10, prop="imageinfo", iiprop="url|size|extmetadata|mime", iiurlwidth=640)))
+        gsrsearch=q + " filetype:bitmap", gsrnamespace=6, gsrlimit=14, prop="imageinfo", iiprop="url|size|extmetadata|mime", iiurlwidth=640)))
     for p in sorted((d or {}).get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0)):
         ii = (p.get("imageinfo") or [{}])[0]; m = ii.get("extmetadata", {})
         lic = m.get("LicenseShortName", {}).get("value", "")
@@ -25,7 +25,7 @@ for qi, q in enumerate(QUERIES):
         k = f"{len(rows):03d}"
         open(f"{OUT}/{k}.jpg", "wb").write(t); time.sleep(0.6)
         rows.append([k, q, p["title"], lic, re.sub("<[^>]+>", "", m.get("Artist", {}).get("value", "")).strip()[:80].replace("\n", " "), f'{ii["width"]}x{ii["height"]}', ii["url"], ii["descriptionurl"]])
-    time.sleep(1)
+    time.sleep(2)
 with open(f"{OUT}/index.tsv", "w", encoding="utf-8") as f:
     for r in rows: f.write("\t".join(r) + "\n")
 print(len(rows))

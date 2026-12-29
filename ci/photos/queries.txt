@@ -1,32 +1,30 @@
-居酒屋 メニュー
 お品書き
-食堂 メニュー 壁
-ラーメン 券売機
-食券機
-定食 メニュー 看板
-Japanese restaurant menu
-izakaya menu board
-Japan vending machine ticket ramen
-駅 案内標識 乗り換え
-駅 時刻表
-駅名標 大阪
-出口 案内 地下鉄 東京
-電車 注意書き
-営業時間 張り紙
-臨時休業 張り紙
-立入禁止 看板
-注意 看板 日本語
-ゴミ 分別 看板
-温泉 入浴 注意
-神社 参拝 案内板
-コインロッカー 使い方
-駐車場 料金 看板
-スーパー 値札 日本
-コンビニ 弁当 ラベル
-日本 薬 箱
-秋葉原 看板
-道頓堀 看板
-Japanese warning sign
-Japanese food label ingredients
-自動販売機 日本 飲み物
-バス停 時刻表 日本
+居酒屋 メニュー
+deepcategory:"Menus in Japan"
+deepcategory:"Restaurant menus of Japan"
+incategory:"Menus of Japan"
+Japanese menu
+食券
+券売機
+incategory:"Meal ticket machines"
+ramen ticket machine
+時刻表 駅
+発車標
+incategory:"Notices in Japan"
+お知らせ 看板
+お願い 張り紙
+japanese notice shop
+値札
+Japan price tag supermarket
+Japanese drugstore
+駐車場 料金
+利用案内
+自動販売機
+乗り場 案内
+Tokyo Metro sign transfer
+Osaka Metro sign
+コインロッカー
+おみくじ
+弁当 値段
+定食
+居酒屋
