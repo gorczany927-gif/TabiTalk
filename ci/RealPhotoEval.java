@@ -1,0 +1,68 @@
+import nie.translator.rtranslator.tabitalk.*;
+import nie.translator.rtranslator.tabitalk.ocr.*;
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+/**
+ * What 拍照翻译 makes of real photographs: the app's own reading, grouping and "too blurry" rule, on the desktop.
+ * usage: java RealPhotoEval <models dir> <assets dir> <photo dir> <out.tsv>
+ * One output line per block: photo, confidence, x0,y0,x1,y1, how it would be labelled (NONE|DICT|BLUR|MODEL), text, label or prompt.
+ */
+public class RealPhotoEval {
+    public static void main(String[] a) throws Exception {
+        String m = a[0] + "/", as = a[1] + "/";
+        MenuDictionary menu = new MenuDictionary(new FileInputStream(as + "menu/ja_zh.tsv"));
+        PhraseTable phrases = new PhraseTable(new FileInputStream(as + "menu/phrases_ja_zh.tsv"));
+        TravelGlossary.extraJaZh = menu::entriesIn;
+        List<Path> imgs = new ArrayList<>();
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(a[2]), "*.jpg")) { for (Path p : ds) imgs.add(p); }
+        Collections.sort(imgs);
+        try (OcrEngine e = new OcrEngine(m + "PP-OCRv5_mobile_det.onnx", m + "PP-OCRv5_mobile_rec.onnx", new FileInputStream(as + "ocr/ppocrv5_dict.txt"), 4);
+             PrintStream out = new PrintStream(new FileOutputStream(a[3]), true, "UTF-8")) {
+            e.maxSideLen = 2400;
+            e.setSecondRecognizer(m + "PP-OCRv6_medium_rec.onnx", new FileInputStream(as + "ocr/ppocrv6_small_dict.txt"), 4);
+            e.setParseq(new ParseqRecognizer(m + "parseq-ndl-24x256-30-tiny-499epoch-261124.onnx", m + "parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
+                    new FileInputStream(as + "ocr/ndlmoji_charset.txt"), 4));
+            e.parseqOnAllLines = true;
+            for (Path p : imgs) {
+                String base = p.getFileName().toString().replace(".jpg", "");
+                BufferedImage bi = ImageIO.read(p.toFile());
+                int side = Math.max(bi.getWidth(), bi.getHeight());
+                if (side > 2400) {
+                    double r = 2400.0 / side;
+                    int w = (int) (bi.getWidth() * r), h = (int) (bi.getHeight() * r);
+                    BufferedImage s = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                    s.createGraphics().drawImage(bi.getScaledInstance(w, h, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
+                    bi = s;
+                }
+                int[] px = bi.getRGB(0, 0, bi.getWidth(), bi.getHeight(), null, 0, bi.getWidth());
+                long t0 = System.currentTimeMillis();
+                List<OcrLayout.Block> blocks = OcrLayout.group(e.run(new RgbImage(bi.getWidth(), bi.getHeight(), px), null));
+                System.out.println(base + " " + blocks.size() + " blocks " + (System.currentTimeMillis() - t0) + " ms");
+                for (OcrLayout.Block b : blocks) {
+                    String t = b.text(), kind, label;
+                    MenuDictionary.Hit h;
+                    if (!b.needsTranslation()) { kind = "NONE"; label = t; }
+                    else if (b.minConfidence() < 0.72f) {
+                        h = menu.lookup(t, true);
+                        kind = h == null ? "BLUR" : "DICT"; label = h == null ? "看不清" : h.chinese;
+                    } else if ((h = menu.lookup(t, false)) != null) { kind = "DICT"; label = h.chinese; }
+                    else {
+                        String core = MenuDictionary.split(t).core, fixed = phrases.lookup(core);
+                        kind = fixed != null ? "DICT" : "MODEL";
+                        label = fixed != null ? fixed : TravelGlossary.buildHyUserPrompt(core, "ja", "zh", "中文", "Chinese");
+                    }
+                    Quad q = b.bounds();
+                    out.printf(Locale.ROOT, "%s\t%.2f\t%d,%d,%d,%d\t%s\t%s\t%s%n", base, b.minConfidence(), (int) q.minX(), (int) q.minY(), (int) q.maxX(), (int) q.maxY(),
+                            kind, t.replace("\n", " "), label.replace("\n", "\\n"));
+                }
+            }
+        }
+    }
+}

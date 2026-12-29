@@ -1,1 +1,2 @@
-scout
+scout scout 31 x86
+scout34arm scout 34 https://github.com/gorczany927-gif/TabiTalk/releases/latest/download/TabiTalk-latest.apk

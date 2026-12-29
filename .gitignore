@@ -7,3 +7,4 @@
 .externalNativeBuild
 app/.cxx
 app/release
+/app/src/main/jniLibs/x86_64/

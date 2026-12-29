@@ -1,10 +1,14 @@
-# Runs the real APK on an emulated Android 12 phone (x86_64 image that translates ARM code), taps through the app by
-# its Chinese labels and saves a picture of every step. Results go to the branch ci-results/<script>.
+# Runs the app on an emulated Android 12 phone, taps through it by its Chinese labels and saves a picture of every
+# step. Results go to the branch ci-results/<name>, readable without the Actions pages.
+#
+# The emulator in GitHub's runners is x86_64. Its ARM translator crashes on this app's native libraries before the first
+# line of app code runs, so the walk uses a test build: same source and library versions, x86_64 native code, never published.
+# ci/phone/run.txt lists what to run: <name> <script> <android api> <x86|url of an APK>
 name: Phone walk
 on:
   push:
     branches: [ 'phone/**' ]
-    paths: [ 'ci/phone/**', '.github/workflows/phone-walk.yml' ]
+    paths: [ 'app/**', 'ci/phone/**', '.github/workflows/phone-walk.yml' ]
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,39 +18,85 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { scripts: "${{ steps.s.outputs.scripts }}" }
+    outputs: { runs: "${{ steps.s.outputs.runs }}" }
     steps:
       - uses: actions/checkout@v4
       - id: s
-        run: echo "scripts=$(grep -v '^#' ci/phone/run.txt | jq -R -s -c 'split("\n")|map(select(length>0))')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "runs=$(grep -v '^#' ci/phone/run.txt | awk 'NF>=4{printf "{\"name\":\"%s\",\"script\":\"%s\",\"api\":\"%s\",\"apk\":\"%s\"}\n",$1,$2,$3,$4}' | jq -s -c .)" >> "$GITHUB_OUTPUT"
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with: { submodules: recursive, fetch-depth: 1 }
+      - name: Reuse the test APK if the app did not change
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: test.apk
+          key: phone-apk-x86-${{ hashFiles('app/**', 'build.gradle', 'gradle/**', 'ci/phone/sherpa_x86.sh') }}
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: gradle/actions/setup-gradle@v4
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-x86-${{ github.sha }}
+          restore-keys: ccache-x86-
+      - name: Build the x86_64 test APK
+        if: steps.apk.outputs.cache-hit != 'true'
+        env:
+          TABITALK_TEST_ABI: x86_64
+          TABITALK_USE_CCACHE: "1"
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_MAXSIZE: 2G
+          CCACHE_COMPILERCHECK: content
+        run: |
+          set -o pipefail
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE" TABITALK_TEST_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
+          sudo apt-get update -qq || true; sudo apt-get install -y -qq ccache
+          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.0.12674087" "cmake;3.22.1" "platforms;android-36" >/dev/null
+          bash ci/phone/sherpa_x86.sh
+          ci/annotate.sh "x86_64 test build" ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/*.apk test.apk; ls -la test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: test-apk, path: test.apk, retention-days: 3, compression-level: 0 }
   walk:
-    needs: plan
+    name: walk ${{ matrix.run.name }}
+    needs: [ plan, apk ]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix: { script: "${{ fromJson(needs.plan.outputs.scripts) }}" }
+      matrix: { run: "${{ fromJson(needs.plan.outputs.runs) }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Emulator
+        env: { EMU_API: "${{ matrix.run.api }}" }
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup & 
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup &
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           bash -x ci/phone/boot.sh > "$RUNNER_TEMP/boot.log" 2>&1
+      - if: matrix.run.apk == 'x86'
+        uses: actions/download-artifact@v4
+        with: { name: test-apk }
       - name: Install the APK
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          URL=$(cat ci/phone/apk-url.txt)
-          curl -sSfL --retry 4 -o app.apk "$URL"
-          "$ANDROID_HOME/platform-tools/adb" install -r -g app.apk 2>&1 | tail -2 || true
+          if [ "${{ matrix.run.apk }}" = x86 ]; then mv test.apk app.apk; else curl -sSfL --retry 4 -o app.apk "${{ matrix.run.apk }}"; fi
+          "$ANDROID_HOME/platform-tools/adb" install -r app.apk 2>&1 | tail -2 || true
           "$ANDROID_HOME/platform-tools/adb" shell pm list packages | grep tabitalk
       - name: Walk
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH" OUT="$RUNNER_TEMP/out"
           python3 -m pip install -q pillow
           mkdir -p "$OUT"
-          timeout 6000 python3 "ci/phone/${{ matrix.script }}.py" 2>&1 | tee "$OUT/stdout.txt"
+          timeout 6000 python3 "ci/phone/${{ matrix.run.script }}.py" 2>&1 | tee "$OUT/stdout.txt"
       - name: Publish pictures and logs
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -56,4 +106,4 @@ jobs:
           find "$O" -size +8M -delete
           cd "$O" && git init -q && git checkout -q -b r && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "run ${GITHUB_RUN_ID} ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/${{ matrix.script }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "r:refs/heads/ci-results/${{ matrix.run.name }}"

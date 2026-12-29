@@ -33,6 +33,10 @@ def hasReleaseKeystore = releaseKeystorePath != null && new File(releaseKeystore
 // TabiTalk: use ccache for the native code when the CI provides it (speeds up rebuilds)
 def useCcache = System.getenv("TABITALK_USE_CCACHE") == "1"
 
+// TabiTalk: the phone gets arm64 only. TABITALK_TEST_ABI=x86_64 builds the same app for the emulator in CI
+// (.github/workflows/phone-walk.yml); that build is never published.
+def tabiAbi = System.getenv("TABITALK_TEST_ABI") ?: "arm64-v8a"
+
 ext {
     supportLibraryVersion = '1.0.0'
     grpcVersion = '1.11.0'
@@ -48,14 +52,14 @@ android {
         compileSdk 36
         // upstream RTranslator: versionName '3.0.0-beta2', versionCode 27
         versionName tabiVersionName
-        versionCode ciRunNumber
+        versionCode((System.getenv("TABITALK_TEST_VERSION_CODE") ?: "${ciRunNumber}").toInteger())
         buildConfigField "String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(7)}\""
         // TabiTalk: the UI is Simplified Chinese only (the default values/ strings are Chinese)
         resourceConfigurations += ['zh-rCN']
         minSdkVersion 28
         // TabiTalk: ship only arm64-v8a (also for prebuilt libraries like ONNX Runtime)
         ndk {
-            abiFilters 'arm64-v8a'
+            abiFilters tabiAbi
         }
         externalNativeBuild {
             cmake {
@@ -86,7 +90,7 @@ android {
                     arguments '-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache'
                 }
                 cppFlags '-std=c++17'
-                abiFilters 'arm64-v8a'  // TabiTalk: arm64 only (upstream also builds x86_64)
+                abiFilters tabiAbi  // TabiTalk: arm64 only (upstream also builds x86_64)
             }
         }
     }

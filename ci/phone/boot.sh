@@ -1,7 +1,7 @@
 #!/bin/bash
 # Creates and boots the emulated phone: Android 12, 1200x2640 (the owner's screen size), 6 GB RAM. Ready for `adb root`.
 set -e
-IMG="system-images;android-31;google_apis;x86_64"
+IMG="system-images;android-${EMU_API:-31};google_apis;x86_64"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 yes 2>/dev/null | sdkmanager --licenses >/dev/null 2>&1 || true
 for i in 1 2 3; do sdkmanager --install "$IMG" emulator platform-tools >/dev/null && break; sleep 10; done
