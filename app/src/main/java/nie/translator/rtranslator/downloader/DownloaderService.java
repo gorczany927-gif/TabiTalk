@@ -135,7 +135,7 @@ public class DownloaderService extends Service {
                     .setOngoing(true)
                     .setPriority(NotificationCompat.PRIORITY_HIGH);
 
-            summaryBuilder.setContentTitle("Preparing downloads...")
+            summaryBuilder.setContentTitle("旅日通：准备下载模型…")
                     .setProgress(100, 0, true); // Indeterminate before first update
 
             startForeground(SUMMARY_ID, summaryBuilder.build());
@@ -334,8 +334,8 @@ public class DownloaderService extends Service {
         }
         int averageProgress = totalProgress / downloaders.size();
 
-        String summaryTitle = downloaders.size() + " active downloads";
-        String summaryText = "Average progress: " + averageProgress + "%";
+        String summaryTitle = "旅日通：正在下载 " + downloaders.size() + " 个模型";
+        String summaryText = "已下载 " + averageProgress + "%";
 
         long currentTime = System.currentTimeMillis();
 

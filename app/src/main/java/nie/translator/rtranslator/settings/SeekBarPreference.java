@@ -196,7 +196,7 @@ public class SeekBarPreference extends Preference {
                     setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
                         @Override
                         public boolean onPreferenceClick(Preference preference) {
-                            Toast.makeText(global, "Cannot use beam search on HY MT", Toast.LENGTH_LONG).show();  //todo: convert text
+                            Toast.makeText(global, "混元模型用不了这个选项", Toast.LENGTH_LONG).show();  //todo: convert text
                             return false;
                         }
                     });
