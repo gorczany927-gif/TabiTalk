@@ -2,10 +2,7 @@
 import json, os, time, urllib.parse, urllib.request, urllib.error
 OUT = os.environ["OUT"]; os.makedirs(OUT, exist_ok=True)
 UA = {"User-Agent": "image-testset-fetcher/1.0 (automated; generic client)"}
-Q = ["japanese menu", "izakaya menu", "japanese restaurant menu wall", "ramen ticket machine", "shokken food ticket machine", "japan station sign",
-     "tokyo metro exit sign", "japan train departure board", "japan supermarket price", "japanese notice sign", "akihabara shop sign",
-     "japanese warning sign", "onsen rules sign", "japan bus stop timetable", "japanese food package", "japanese convenience store",
-     "japan restaurant sign board", "japan coin locker", "shrine sign japan", "japanese handwritten menu"]
+Q = ["お品書き", "メニュー 居酒屋", "券売機", "張り紙", "時刻表", "注意書き", "駅 看板", "値札", "定食 メニュー", "japan ticket machine ramen", "tokyo station sign exit", "japan notice sign japanese", "japan supermarket price tag", "osaka menu"]
 def get(u, binary=False, tries=2):
     for i in range(tries):
         try:
@@ -17,7 +14,7 @@ rows, seen = [], set()
 for q in Q:
     for src in ("flickr",):
         d = get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(dict(q=q, license="by,by-sa,cc0,pdm", source=src, page_size=20)))
-        time.sleep(3.5)
+        time.sleep(9)
         for p in (d or {}).get("results", []):
             if p["id"] in seen or not p.get("url"): continue
             seen.add(p["id"])
