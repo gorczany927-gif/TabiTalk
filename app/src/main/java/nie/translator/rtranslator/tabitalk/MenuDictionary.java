@@ -416,6 +416,7 @@ public final class MenuDictionary {
 
     /** Puts 丼 back where the camera read 井: 井 (a well) never follows a dish, 丼 (a rice bowl) does. 天井 (ceiling) stays. */
     public static String fixReading(String text) {
+        text = nie.translator.rtranslator.tabitalk.ocr.JapaneseText.fixCharacters(text);   // again for words put together from two lines
         return text.indexOf('井') < 0 ? text : WELL_FOR_BOWL.matcher(text).replaceAll("丼");
     }
 

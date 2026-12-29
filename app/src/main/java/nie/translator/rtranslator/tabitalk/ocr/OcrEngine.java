@@ -150,7 +150,20 @@ public final class OcrEngine implements Closeable {
             lines = new ArrayList<>();
             for (Line l : run(big, timing)) lines.add(new Line(scaled(l.box, kx, ky), l.text, l.confidence, l.vertical));
         } else lines = run(img, timing);
-        return JapaneseText.fix(lines);
+        return fixJapanese(lines);
+    }
+
+    /** All lines of one photograph. A page with prices in 円 is a price list, there 290m is 290円; elsewhere 300m is a distance. */
+    static List<Line> fixJapanese(List<Line> lines) {
+        int yen = 0;
+        for (Line l : lines) if (JapaneseText.hasPrice(l.text)) yen++;
+        List<Line> out = new ArrayList<>(lines.size());
+        for (Line l : lines) {
+            String t = JapaneseText.fixCharacters(l.text);
+            if (yen >= 2) t = JapaneseText.fixPrice(t);
+            out.add(t.equals(l.text) ? l : new Line(l.box, t, l.confidence, l.vertical));
+        }
+        return out;
     }
 
     /** Middle value of the line heights (column widths for vertical text), in pixels. */

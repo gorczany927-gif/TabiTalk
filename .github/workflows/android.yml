@@ -70,7 +70,7 @@ jobs:
           pip install -q onnxruntime==1.32.0 tokenizers==0.22.1 numpy
           mkdir -p "$RUNNER_TEMP/cls"
           S=app/src/main/java/nie/translator/rtranslator
-          javac -encoding UTF-8 -nowarn -d "$RUNNER_TEMP/cls" -cp "$RUNNER_TEMP/cls" $S/tabitalk/MenuDictionary.java $S/tabitalk/PhraseTable.java $S/tabitalk/PhraseBook.java \
+          javac -encoding UTF-8 -nowarn -d "$RUNNER_TEMP/cls" -cp "$RUNNER_TEMP/cls" $S/tabitalk/ocr/JapaneseText.java $S/tabitalk/MenuDictionary.java $S/tabitalk/PhraseTable.java $S/tabitalk/PhraseBook.java \
             $S/voice_translation/neural_networks/translation/TravelGlossary.java ci/MtPlan.java
           plan() { java -Dstdout.encoding=UTF-8 -cp "$RUNNER_TEMP/cls" MtPlan app/src/main/assets "ci/mt_testset/$1.tsv" "$2" > "$RUNNER_TEMP/$1.plan"; }
           plan critical ja; plan zh_ja zh; plan critical_heldout ja
