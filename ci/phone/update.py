@@ -39,10 +39,11 @@ for _ in range(3):
     if r: sh("input tap %d %d" % r[0].center); time.sleep(2)
     tap("^应用$", optional=True); time.sleep(8); shot("旧版-选好模型")
 shot("旧版-首页"); log(focus())
-start("tabitalk.OfflinePrepActivity"); tap("全部下载"); t0 = time.time()
-while time.time() - t0 < 1200:
-    d = sh(f"ls {F}/tabitalk"); time.sleep(12)
-    if ".part" not in sh(f"find {F}/tabitalk -name '*.part'") and len(d.split()) >= 6 and not find("正在下载|排队|正在解压"): break
+# the old version rewrites this page all the time, so its texts can't be read: tap by position, wait by the files
+start("tabitalk.OfflinePrepActivity"); time.sleep(2); sh("input tap 600 802"); t0 = time.time(); calm = 0
+while time.time() - t0 < 1200 and calm < 3:
+    d = sh(f"ls {F}/tabitalk").split(); time.sleep(6)
+    calm = calm + 1 if sum(x.startswith(("asr-", "ocr-", "tts-")) and "." not in x for x in d) >= 6 and not sh(f"find {F}/tabitalk -name '*.part' -o -name '*.download'").strip() else 0
 shot("旧版-离线准备"); before = files(); log(len(before), "files", sum(before.values()) // 1000000, "MB"); check(len(before) >= 20, "旧版：模型都在", str(len(before)))
 sh(f"am force-stop {PKG}")
 
