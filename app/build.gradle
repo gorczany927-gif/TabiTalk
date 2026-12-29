@@ -187,7 +187,6 @@ dependencies {
     implementation "androidx.lifecycle:lifecycle-extensions:2.2.0"
     implementation "com.github.worker8:RadioGroupPlus:1.0.1"
     //Download library
-    implementation 'com.github.amitshekhariitbhu:PRDownloader:1.0.2'
     // DJL HuggingFace tokenizers wrapper
     implementation "ai.djl.android:core:0.33.0"
     implementation "ai.djl.huggingface:tokenizers:0.33.0"

@@ -12,8 +12,6 @@ import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 
-import com.downloader.PRDownloader;
-import com.downloader.PRDownloaderConfig;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -58,10 +56,6 @@ public class DownloaderService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        PRDownloaderConfig config = PRDownloaderConfig.newBuilder()
-                .setDatabaseEnabled(true)
-                .build();
-        PRDownloader.initialize(getApplicationContext(), config);
         downloaderCallback = new Downloader.ClientCallback() {
             @Override
             public void onProgress(DownloadGroupInfo downloadGroup, DownloadInfo download, int totalProgress, int progress, boolean unzipping, boolean testingIntegrity) {
@@ -422,9 +416,9 @@ public class DownloaderService extends Service {
         closing = true;
         retryHandler.removeCallbacksAndMessages(null);
         running = false;
+        for (Downloader d : downloaders) d.stopFetch();
         downloaders.clear();
         clients.clear();
-        PRDownloader.shutDown();
     }
 
 

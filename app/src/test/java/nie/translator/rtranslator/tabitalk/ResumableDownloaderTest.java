@@ -178,4 +178,27 @@ public class ResumableDownloaderTest {
         assertEquals(4_000, d.backoffMs(2));
         assertEquals(30_000, d.backoffMs(10));
     }
+
+    /** The two big models of the first start: size only roughly known, no checksum, one attempt per call. */
+    @Test
+    public void unknownSizeContinuesWhereItStoppedOnTheNextCall() throws Exception {
+        dropFirstNRequestsAfterBytes = 2;
+        File target = new File(tmp.getRoot(), "zip/HY.zip");
+        ResumableDownloader d = fastDownloader();
+        d.setMaxAttempts(1);
+        long[] kept = new long[2];
+        for (int i = 0; i < 2; i++) {
+            try {
+                d.download(new String[]{url("/model.bin")}, target, 0, null, new CountingListener());
+                org.junit.Assert.fail("a cut transfer must not count as finished");
+            } catch (IOException expected) { }
+            kept[i] = ResumableDownloader.partFile(target).length();
+            assertFalse(target.exists());
+        }
+        assertEquals(300_000, kept[0]);
+        assertEquals(600_000, kept[1]);
+        d.download(new String[]{url("/model.bin")}, target, 0, null, new CountingListener());
+        assertEquals(sha, ResumableDownloader.sha256(target));
+        assertEquals(2, rangeRequests.get());
+    }
 }

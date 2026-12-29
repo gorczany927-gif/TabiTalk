@@ -57,6 +57,22 @@ public final class OcrEngine implements Closeable {
     public boolean parseqOnAllLines = false;
     public boolean parseqEnabled = true;
 
+    /** three readings of a line: the one two of them agree on wins */
+    public boolean vote = true;
+    /** lines at least this sure are not questioned even when NDLOCR reads something else */
+    public float voteBelow = 0.995f;
+    public float agreedConfidence = 0.8f;
+
+    /** Same words, whatever the punctuation and the width of the characters. */
+    static boolean same(CtcDecoder.Result a, CtcDecoder.Result b) { return !a.text.isEmpty() && key(a.text).equals(key(b.text)); }
+
+    static String key(String t) {
+        StringBuilder sb = new StringBuilder();
+        String n = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFKC);
+        for (int i = 0; i < n.length(); i++) if (Character.isLetterOrDigit(n.charAt(i)) || n.charAt(i) == 'ー') sb.append(n.charAt(i));
+        return sb.length() == 0 ? n : sb.toString();
+    }
+
     static boolean hasCharacterOutside(String text, CtcDecoder alphabet) {
         for (int i = 0; i < text.length(); ) {
             int cp = text.codePointAt(i);
@@ -114,6 +130,29 @@ public final class OcrEngine implements Closeable {
         long t2 = System.currentTimeMillis();
         if (timing != null) { timing.detMs = t1 - t0; timing.recMs = t2 - t1; }
         return lines;
+    }
+
+    /** Photographs whose longest side is below this are enlarged to it: small print is lost at its own size. */
+    public int enlargeTo = 1800;
+
+    /** Photo mode: the thorough reading. */
+    public List<Line> runPhoto(RgbImage img, Timing timing) throws OrtException {
+        int side = Math.max(img.width, img.height);
+        List<Line> lines;
+        if (side < enlargeTo && enlargeTo > 0) {
+            double k = (double) enlargeTo / side;
+            RgbImage big = img.resize((int) Math.round(img.width * k), (int) Math.round(img.height * k));
+            double kx = (double) img.width / big.width, ky = (double) img.height / big.height;
+            lines = new ArrayList<>();
+            for (Line l : run(big, timing)) lines.add(new Line(scaled(l.box, kx, ky), l.text, l.confidence, l.vertical));
+        } else lines = run(img, timing);
+        return JapaneseText.fix(lines);
+    }
+
+    private static Quad scaled(Quad q, double kx, double ky) {
+        double[] x = new double[4], y = new double[4];
+        for (int i = 0; i < 4; i++) { x[i] = q.x[i] * kx; y[i] = q.y[i] * ky; }
+        return new Quad(x, y);
     }
 
     // ---------- detection ----------
@@ -192,37 +231,41 @@ public final class OcrEngine implements Closeable {
         for (int i = 0; i < n; i++) { crops[i] = crop(img, boxes.get(i)); all[i] = i; }
         CtcDecoder.Result[] results = new CtcDecoder.Result[n];
         recognizeCrops(rec, decoder, crops, all, results);
+        boolean third = parseq != null && parseqEnabled;
+        CtcDecoder.Result[] second = new CtcDecoder.Result[n], ndl = new CtcDecoder.Result[n];
+        if (third) for (int i = 0; i < n; i++) {
+            if (!parseqOnAllLines && results[i] != null && results[i].confidence >= parseqBelow) continue;
+            parseqTried++;
+            ndl[i] = parseq.read(crops[i]);
+        }
         if (rec2 != null) {
-            // Second opinion on unsure lines from another recogniser; keep whichever is more confident.
+            // Second opinion on unsure lines, and on lines where the other two already disagree.
             List<Integer> unsure = new ArrayList<>();
-            for (int i = 0; i < n; i++) if (results[i] == null || results[i].confidence < secondOpinionBelow) unsure.add(i);
-            if (!unsure.isEmpty()) {
-                CtcDecoder.Result[] second = new CtcDecoder.Result[n];
-                recognizeCrops(rec2, decoder2, crops, unsure.toArray(new Integer[0]), second);
-                for (int i : unsure) {
-                    CtcDecoder.Result a = results[i], b = second[i];
-                    if (b != null && !b.text.isEmpty() && (a == null || a.text.isEmpty() || b.confidence > a.confidence + secondOpinionMargin)) {
-                        results[i] = b;
-                    }
+            for (int i = 0; i < n; i++)
+                if (results[i] == null || results[i].confidence < secondOpinionBelow
+                        || vote && ndl[i] != null && results[i].confidence < voteBelow && !same(ndl[i], results[i])) unsure.add(i);
+            if (!unsure.isEmpty()) recognizeCrops(rec2, decoder2, crops, unsure.toArray(new Integer[0]), second);
+        }
+        for (int i = 0; i < n; i++) {
+            CtcDecoder.Result a = results[i], b = second[i], c = ndl[i];
+            if (vote && b != null && c != null && a != null) {
+                // Three readings: two that agree are right far more often than the most confident one.
+                CtcDecoder.Result w = same(a, b) ? a : same(a, c) ? a : same(b, c) ? b : null;
+                if (w != null && !w.text.isEmpty()) {
+                    results[i] = new CtcDecoder.Result(w.text, Math.max(w.confidence, agreedConfidence));
+                    continue;
                 }
             }
-        }
-        if (parseq != null && parseqEnabled) {
-            // Third opinion from a recogniser with a larger Japanese alphabet (鯵, 鰊, ヱ…) on lines still unsure.
-            for (int i = 0; i < n; i++) {
-                CtcDecoder.Result a = results[i];
-                boolean unsure = a == null || a.confidence < parseqBelow;
-                if (!unsure && !parseqOnAllLines) continue;
-                parseqTried++;
-                CtcDecoder.Result b = parseq.read(crops[i]);
-                if (b.text.isEmpty() || b.confidence < parseqMinConfidence) continue;
-                // A sure PP-OCR line is only replaced when NDLOCR read a character PP-OCR cannot output at all
-                // (鯵, 鰊, ヱ…): there PP-OCR is confidently wrong by construction (鰊 → 練).
-                if (!unsure && !hasCharacterOutside(b.text, decoder)) continue;
-                if (a == null || !b.text.equals(a.text)) parseqUsed++;
-                // keep it above the line threshold: its confidence is on another scale than CTC's
-                results[i] = new CtcDecoder.Result(b.text, Math.max(b.confidence, minConfidence));
-            }
+            boolean wasUnsure = a == null || a.confidence < secondOpinionBelow;
+            if (wasUnsure && b != null && !b.text.isEmpty() && (a == null || a.text.isEmpty() || b.confidence > a.confidence + secondOpinionMargin)) results[i] = a = b;
+            if (c == null || c.text.isEmpty() || c.confidence < parseqMinConfidence) continue;
+            boolean unsure = a == null || a.confidence < parseqBelow;
+            // A sure PP-OCR line is only replaced when NDLOCR read a character PP-OCR cannot output at all
+            // (鯵, 鰊, ヱ…): there PP-OCR is confidently wrong by construction (鰊 → 練).
+            if (!unsure && !hasCharacterOutside(c.text, decoder)) continue;
+            if (a == null || !c.text.equals(a.text)) parseqUsed++;
+            // keep it above the line threshold: its confidence is on another scale than CTC's
+            results[i] = new CtcDecoder.Result(c.text, Math.max(c.confidence, minConfidence));
         }
         List<Line> lines = new ArrayList<>();
         for (int i = 0; i < n; i++) {

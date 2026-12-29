@@ -59,6 +59,8 @@ public final class ResumableDownloader {
     long maxBackoffMs = 30_000;
     long baseBackoffMs = 2_000;
 
+    public void setMaxAttempts(int n) { maxAttempts = n; }
+
     /** Partial download file used for resuming. */
     public static File partFile(File target) {
         return new File(target.getPath() + ".part");
@@ -166,6 +168,8 @@ public final class ResumableDownloader {
                 }
                 out.flush();
                 listener.onProgress(done, total);
+                // size not known beforehand: the server's own word on the length decides whether all of it is here
+                if (c.getContentLengthLong() >= 0 && done < have + c.getContentLengthLong()) throw new IOException("incomplete: " + done + " of " + (have + c.getContentLengthLong()));
             }
         } finally {
             c.disconnect();

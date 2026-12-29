@@ -21,7 +21,6 @@ not checked for this file it says "see project"; check before redistributing.
 | [Lingua](https://github.com/pemistahl/lingua) 1.2.2 | Language identification | Apache-2.0 |
 | [android-vad (Silero)](https://github.com/gkonovalov/android-vad) 2.0.10 | Voice activity detection (also used by 收听 and the new 对话 screen) | MIT |
 | [AndroidX CameraX](https://developer.android.com/jetpack/androidx/releases/camera) 1.4.2 (camera-core, camera2, lifecycle, view) | 实时取景 camera preview and frame analysis | Apache-2.0 |
-| [PRDownloader](https://github.com/amitshekhariitbhu/PRDownloader) 1.0.2 | Resumable model downloads | Apache-2.0 |
 | [DJL HuggingFace tokenizers](https://github.com/deepjavalibrary/djl) 0.33.0 | HY-MT / Madlad tokeniser | Apache-2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org/) (bcprov 1.83 in app; 1.87 in CI only) | Crypto in app; deterministic signing key in CI | Bouncy Castle Licence (MIT-style) |
 | [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt) 5.1 | JWS parsing | Apache-2.0 |
@@ -69,6 +68,13 @@ RTranslator's author.
 ## Speech test data (used only in tests, not shipped)
 - [FLEURS](https://huggingface.co/datasets/google/fleurs) Japanese and Mandarin test sets (CC BY 4.0), read speech
   mixed with other FLEURS voices and noise, used to compare speech recognisers (`ci` notes in NOTES.md).
+
+## Real photographs (ci/realset/imgs, used only in tests, not shipped)
+- 29 photographs of Japanese menus, notices, timetables and signs from Flickr, CC BY 2.0 or CC BY-SA 2.0. Author,
+  title, licence and page of each one: `ci/realset/SOURCES.tsv`. Unchanged, 1024 px or smaller as served by Flickr.
+
+## App icon
+- The character 旅 is drawn from Noto Sans JP Bold (SIL Open Font License 1.1).
 
 ## Test images (ci/testset, ci/testset2, assets/selfcheck/dense_menu.jpg, assets/selfcheck/wood_boards.jpg)
 - Rendered by `ci/testset/make_testset.py` with fonts from github.com/google/fonts under the SIL Open Font

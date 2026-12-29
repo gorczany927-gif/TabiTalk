@@ -21,25 +21,37 @@ def wait_for(pat, secs, every=10, note=""):
     return ""
 
 
+MODE = os.environ.get("RUN_NAME", "trip")   # trip: the network is cut while downloading, then photos; use: everything else
+CUT = MODE != "use"
 watch_log()
 sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
 t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
-s = wait_for(r"0\.(0[4-9]|[12]\d?) / ", 240, 1, "step1"); log("cut at", s[-60:]); before = texts()
-net(False); time.sleep(20); shot("第1步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
-net(True); time.sleep(10)
-s = wait_for("第 2 步", 900, 2, "step1"); check(s, "第 1 步下完自动进第 2 步", f"{time.time()-t0:.0f}s"); shot("第2步")
-time.sleep(25); net(False); time.sleep(15); shot("第2步断网"); a = re.findall(r"([\d.]+) / ", texts()); net(True); time.sleep(25)
-b = re.findall(r"([\d.]+) / ", texts()); check(a and b and float(b[0]) >= float(a[0]), "第 2 步断网后从断点接着下", f"{a} → {b}")
+if CUT:
+    s = wait_for(r"0\.(0[4-9]|[12]\d?) / ", 240, 1, "step1"); log("cut at", s[-60:]); before = texts()
+    net(False); time.sleep(20); shot("第1步断网"); check("自动接着下" in texts(), "断网后自动重试的提示", texts()[-80:])
+    net(True); time.sleep(10)
+    s = wait_for("第 2 步", 900, 2, "step1"); check(s, "第 1 步下完自动进第 2 步", f"{time.time()-t0:.0f}s"); shot("第2步")
+    time.sleep(25); net(False); time.sleep(15); shot("第2步断网"); a = re.findall(r"([\d.]+) / ", texts()); net(True); time.sleep(25)
+    b = re.findall(r"([\d.]+) / ", texts()); check(a and b and float(b[0]) >= float(a[0]), "第 2 步断网后从断点接着下", f"{a} → {b}")
+else:
+    # the phone lies on the table with the screen off, as it would for a long download
+    sh("input keyevent 223"); time.sleep(150); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2); a = texts(); shot("锁屏150秒后")
+    check("第 2 步" in a or "HomeActivity" in focus(), "锁屏时第 1 步下完自动进第 2 步", a[-60:])
+    sh("input keyevent 223"); time.sleep(60); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
+    m = lambda t: float((re.findall(r"([\d.]+) / ", t) or ["9"])[-1])
+    b = texts(); check(m(b) > m(a) or "HomeActivity" in focus(), "锁屏时下载在继续", f"{m(a)} → {m(b)}")
 t1 = time.time()
 while time.time() - t1 < 2400 and "HomeActivity" not in focus():
     log("step2", int(time.time() - t1), texts()[-120:].replace("\n", " ")); time.sleep(20)
 check("HomeActivity" in focus(), "下完自动进首页", f"{time.time()-t0:.0f}s"); time.sleep(3); shot("首页")
 tap("去下载"); time.sleep(1); shot("离线准备"); tap("全部下载")
-time.sleep(12); net(False); time.sleep(14); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
+if CUT:
+    time.sleep(12); net(False); time.sleep(14); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); net(True)
 t1 = time.time()
 while time.time() - t1 < 1500:
-    n = [x for x in dump() if x.text.startswith(("正在下载，还剩", "全部下载"))]
-    if not n: break
+    d = dump(); n = [x for x in d if x.text.startswith(("正在下载，还剩", "全部下载"))]
+    if d and not n: break
+    if not n: continue
     log("prep", n[0].text); time.sleep(12)
 check(time.time() - t1 < 1500, "全部模型下完", f"{time.time()-t1:.0f}s"); shot("离线准备完成")
 sh(f"cd /data/data/{PKG}/files && du -sh . tabitalk/*"); log(sh(f"du -sh /data/data/{PKG}/files /data/data/{PKG}/files/tabitalk/*"))
@@ -54,8 +66,8 @@ while "HomeActivity" not in focus() and time.time() - t0 < 60: time.sleep(0.5)
 log("cold start", round(time.time() - t0, 1), "s"); time.sleep(20)
 log(sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL|Native Heap|Dalvik Heap'"))
 here = os.path.dirname(os.path.abspath(__file__))
-photos = [("dense_menu", "app/src/main/assets/selfcheck/dense_menu.jpg")] + [(f[:-4], "ci/realset/imgs/" + f) for f in sorted(os.listdir(os.path.join(here, "../realset/imgs")))[:6]
-          if f.endswith(".jpg")] if os.path.isdir(os.path.join(here, "../realset/imgs")) else [("dense_menu", "app/src/main/assets/selfcheck/dense_menu.jpg")]
+REAL = ["zangi_menu", "toilet_paper", "ticket_machine", "vertical_sink"]      # few lines each: the translator is slow without a phone's processor
+photos = [("dense_menu", "app/src/main/assets/selfcheck/dense_menu.jpg")] + ([(n, f"ci/realset/imgs/{n}.jpg") for n in REAL] if CUT else [])
 sh(f"mkdir -p /data/data/{PKG}/cache/temporary_images; chmod 777 /data/data/{PKG}/cache/temporary_images")
 for name, f in photos:
     adb("push", os.path.join(here, "../..", f), "/data/local/tmp/p.jpg")
@@ -70,6 +82,12 @@ for name, f in photos:
         x, y = 600, 1500; sh(f"input tap {x} {y}"); time.sleep(1.5); shot("拍照-点译文"); back()
     back()
 start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
+if CUT:
+    # Android throws the app away in the background: it must come back without a crash
+    start("tabitalk.HomeActivity"); sh("input keyevent 3"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(2)
+    log("killed", not alive()); sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(8); check("HomeActivity" in focus(), "被系统关掉后能重新打开", focus())
+    check(not crashes().strip(), "没有闪退", crashes()[:400])
+    sys.exit(finish() and 1)
 start("tabitalk.LiveCameraActivity"); time.sleep(12); shot("实时取景"); check("LiveCamera" in focus() and not re.search("打不开相机|出错", texts()), "实时取景打开相机", texts()[:60]); back()
 start("tabitalk.ConversationActivity"); time.sleep(5); shot("对话"); tap("请慢一点说", scroll=False); time.sleep(8); shot("对话-请慢一点说")
 tap("我说中文", scroll=False); time.sleep(2); shot("对话-正在听"); time.sleep(10); shot("对话-没听到"); check("没听到说话" in texts() or "没听清" in texts(), "没人说话时的提示", texts()[:80]); back()

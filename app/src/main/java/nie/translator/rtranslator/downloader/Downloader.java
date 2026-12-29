@@ -8,15 +8,6 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
-import com.downloader.Error;
-import com.downloader.OnCancelListener;
-import com.downloader.OnDownloadListener;
-import com.downloader.OnPauseListener;
-import com.downloader.OnProgressListener;
-import com.downloader.OnStartOrResumeListener;
-import com.downloader.PRDownloader;
-import com.downloader.Progress;
-import com.downloader.Status;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -95,10 +86,8 @@ public class Downloader {
     public void pauseDownloads(){
         int currentDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
         if(currentDownloadIndex != -1) {
-            int downloadId = downloadGroupInfo.downloadsInfo[currentDownloadIndex].getDownloadId();
-            Status status = PRDownloader.getStatus(downloadId);
-            if(downloadGroupInfo.getRunningDownload().isDownloading()) {    //status == Status.QUEUED || status == Status.RUNNING || status == Status.UNKNOWN
-                PRDownloader.pause(downloadId);
+            if(downloadGroupInfo.getRunningDownload().isDownloading()) {
+                stopFetch();
             }else if(downloadGroupInfo.getRunningDownload().isUnzipping()){
                 if(unzipThread != null){
                     unzipThread.interrupt();
@@ -119,7 +108,7 @@ public class Downloader {
         if(currentDownloadIndex != -1) {
             if(downloadGroupInfo.getRunningDownload().isDownloading()) {
                 // we cancel the current download
-                PRDownloader.cancel(downloadGroupInfo.downloadsInfo[currentDownloadIndex].getDownloadId());
+                stopFetch();
             }else if(downloadGroupInfo.getRunningDownload().isUnzipping()){
                 if(unzipThread != null){
                     unzipThread.interrupt();
@@ -136,7 +125,7 @@ public class Downloader {
                 DownloadInfo startDownload = downloadGroupInfo.downloadsInfo[index];
                 if (startDownload != null && startDownload.isDownloading()) {
                     // we cancel the current download
-                    PRDownloader.cancel(startDownload.getDownloadId());
+                    stopFetch();
                 }
             }
         }
@@ -168,99 +157,107 @@ public class Downloader {
     private void startDownload(int index){
         downloadGroupInfo.setRunningDownloadIndex(index);
         downloadGroupInfo.getRunningDownload().setCurrentError(-1);
-        int downloadId = downloadGroupInfo.downloadsInfo[index].getDownloadId();
-        Status status = PRDownloader.getStatus(downloadId);
-        if(downloadId != -1){
-            if(status == Status.PAUSED){
-                PRDownloader.resume(downloadId);  //resume if the download was paused during this lifetime of the app
-                return;
-            }else if (status == Status.RUNNING || status == Status.QUEUED) {
-                // A download is already in progress.
-                // Return early so we DO NOT start a duplicate download task.
-                return;
+        if (fetch != null) return;   // already in progress, no second one
+        fetch = new Fetch(downloadGroupInfo.downloadsInfo[index]);
+        fetch.start();
+    }
+
+    @Nullable
+    private volatile Fetch fetch;
+    private static final java.util.concurrent.ConcurrentHashMap<String, Object> ONE_WRITER = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Stops the running transfer; what has arrived is kept and the next start continues from there. */
+    void stopFetch() {
+        Fetch f = fetch;
+        fetch = null;
+        if (f != null) f.cancelled = true;
+    }
+
+    /**
+     * TabiTalk: downloads one file with the app's own ResumableDownloader. The library used before (PRDownloader) started
+     * again from zero after a lost connection (seen on an emulated phone, 2026-12-29: 1.15 GB → 0.11 GB), which over a
+     * dropping VPN means never finishing. One attempt per thread; the service starts the next one.
+     */
+    private class Fetch extends Thread {
+        final DownloadInfo info;
+        volatile boolean cancelled = false;
+
+        Fetch(DownloadInfo info) { super("tabitalk-download"); this.info = info; }
+
+        @Override
+        public void run() {
+            android.os.PowerManager.WakeLock awake = null;
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) global.getSystemService(android.content.Context.POWER_SERVICE);
+                awake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "tabitalk:download");
+                awake.acquire(6 * 3600 * 1000L);   // the screen may go off during 1.8 GB
+            } catch (RuntimeException ignored) { }
+            try {
+                nie.translator.rtranslator.tabitalk.ResumableDownloader d = new nie.translator.rtranslator.tabitalk.ResumableDownloader();
+                d.setMaxAttempts(1);
+                // a transfer that was paused may still be waiting for its last bytes: never two writers on one file
+                synchronized (ONE_WRITER.computeIfAbsent(info.getDestinationCompletePath(), k -> new Object())) {
+                if (cancelled) return;
+                d.download(new String[]{info.getUrl()}, new File(info.getDestinationPath(), info.getName()), 0, null, new nie.translator.rtranslator.tabitalk.ResumableDownloader.Listener() {
+                    @Override public void onProgress(long bytes, long total) { mainHandler.post(() -> { if (!cancelled) onBytes(bytes / 1000); }); }
+                    @Override public void onRetry(int attempt, int maxAttempts, String reason) { }
+                    @Override public boolean isCancelled() { return cancelled; }
+                });
+                }
+                mainHandler.post(() -> { if (!cancelled) { fetch = null; onFetched(); } });
+            } catch (nie.translator.rtranslator.tabitalk.ResumableDownloader.CancelledException ignored) {
+            } catch (IOException | RuntimeException e) {
+                Log.e("download error", info.getName() + "    " + e);
+                mainHandler.post(() -> { if (!cancelled) { fetch = null; onFetchError(); } });
+            } finally {
+                if (awake != null && awake.isHeld()) awake.release();
             }
         }
-        //start the download from scratch or resume it after the app has been restarted
-        downloadId = PRDownloader.download(downloadGroupInfo.downloadsInfo[index].getUrl(), downloadGroupInfo.downloadsInfo[index].getDestinationPath(), downloadGroupInfo.downloadsInfo[index].getName())
-                .build()
-                .setOnStartOrResumeListener(new OnStartOrResumeListener() {
-                    @Override
-                    public void onStartOrResume() {
+    }
 
-                    }
-                })
-                .setOnPauseListener(new OnPauseListener() {
-                    @Override
-                    public void onPause() {
+    private void onBytes(long downloadedKb) {
+        long currentTime = System.currentTimeMillis();
+        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
+        if (runningDownloadIndex == -1 || downloadGroupInfo.getRunningDownload().isDownloadCompleted()) return;
+        int percentageProgress = calculateProgress(runningDownloadIndex, downloadedKb);
+        // Only update if progress percentage changed
+        if (lastProg != null && lastProg == percentageProgress) return;
+        if (lastTime != null && (currentTime - lastTime < 100) && percentageProgress < 100) return;
+        lastProg = percentageProgress;
+        lastTime = currentTime;
+        int percentageTotalProgress = calculateTotalProgress(lastDownloadSuccessIndex, downloadedKb);
+        downloadGroupInfo.setCurrentProgress(percentageTotalProgress);
+        downloadGroupInfo.downloadsInfo[runningDownloadIndex].setCurrentProgress(percentageProgress);
+        callback.onProgress(downloadGroupInfo, downloadGroupInfo.downloadsInfo[runningDownloadIndex], percentageTotalProgress, percentageProgress, false, false);
+    }
 
-                    }
-                })
-                .setOnCancelListener(new OnCancelListener() {
-                    @Override
-                    public void onCancel() {
+    private void onFetched() {
+        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
+        if (runningDownloadIndex == -1 || downloadGroupInfo.getRunningDownload().isDownloadCompleted()) return;
+        DownloadInfo finishedDownload = downloadGroupInfo.downloadsInfo[runningDownloadIndex];
+        int percentageTotalProgress = calculateTotalProgress(lastDownloadSuccessIndex + 1, 0);
+        downloadGroupInfo.setCurrentProgress(percentageTotalProgress);
+        finishedDownload.setCurrentProgress(100);
+        finishedDownload.setDownloadCompleted(true);
+        callback.onDownloadCompleted(downloadGroupInfo, finishedDownload);
+        if (finishedDownload.shouldUnzip()) {
+            unzipRunningDownloadAndTestIntegrity(percentageTotalProgress);
+        } else if (finishedDownload.shouldTestIntegrity()) {
+            testRunningDownloadIntegrity(percentageTotalProgress, null);
+        } else {
+            startNextDownload();
+        }
+    }
 
-                    }
-                })
-                .setOnProgressListener(new OnProgressListener() {
-                    @Override
-                    public void onProgress(Progress progress) {
-                        long currentTime = System.currentTimeMillis();
-                        // Here we return a value between 0 and 100 that represents the total progress made so far with the download
-                        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
-                        if(runningDownloadIndex != -1 && !downloadGroupInfo.getRunningDownload().isDownloadCompleted()) {
-                            int percentageProgress = calculateProgress(runningDownloadIndex, progress.currentBytes / 1000);
-                            // Only update if progress percentage changed OR 500ms has passed (if paused is false)
-                            if (lastProg != null && lastProg == percentageProgress) return;
-                            if (lastTime != null && (currentTime - lastTime < 100) && percentageProgress < 100) return;
-                            lastProg = percentageProgress;
-                            lastTime = currentTime;
-                            // Notify onProgress
-                            int percentageTotalProgress = calculateTotalProgress(lastDownloadSuccessIndex, progress.currentBytes/1000);
-                            downloadGroupInfo.setCurrentProgress(percentageTotalProgress);
-                            if (runningDownloadIndex >= 0) {
-                                downloadGroupInfo.downloadsInfo[runningDownloadIndex].setCurrentProgress(percentageProgress);
-                                callback.onProgress(downloadGroupInfo, downloadGroupInfo.downloadsInfo[runningDownloadIndex], percentageTotalProgress, percentageProgress, false, false);
-                            }
-                        }
-                    }
-                })
-                .start(new OnDownloadListener() {
-                    @Override
-                    public void onDownloadComplete() {
-                        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
-                        if(runningDownloadIndex != -1 && !downloadGroupInfo.getRunningDownload().isDownloadCompleted()) {
-                            DownloadInfo finishedDownload = downloadGroupInfo.downloadsInfo[runningDownloadIndex];
-                            int percentageTotalProgress = calculateTotalProgress(lastDownloadSuccessIndex + 1, 0);
-                            downloadGroupInfo.setCurrentProgress(percentageTotalProgress);
-                            downloadGroupInfo.downloadsInfo[runningDownloadIndex].setCurrentProgress(100);
-                            downloadGroupInfo.downloadsInfo[runningDownloadIndex].setDownloadCompleted(true);
-                            callback.onDownloadCompleted(downloadGroupInfo, downloadGroupInfo.downloadsInfo[runningDownloadIndex]);
-                            if (finishedDownload.shouldUnzip()) {
-                                unzipRunningDownloadAndTestIntegrity(percentageTotalProgress);
-                            } else {
-                                if (finishedDownload.shouldTestIntegrity()) {
-                                    testRunningDownloadIntegrity(percentageTotalProgress, null);
-                                } else {
-                                    startNextDownload();
-                                }
-                            }
-                        }
-                    }
-
-                    @Override
-                    public void onError(Error error) {
-                        Log.e("download error", (downloadGroupInfo.getRunningDownload() != null ? downloadGroupInfo.getRunningDownload().getName() : "") + "    " + error.toString());
-                        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
-                        if(runningDownloadIndex != -1 && !downloadGroupInfo.getRunningDownload().isDownloadCompleted()) {
-                            DownloadInfo download = downloadGroupInfo.downloadsInfo[runningDownloadIndex];
-                            downloadGroupInfo.downloadsInfo[runningDownloadIndex].setCurrentError(GENERAL_ERROR);
-                            downloadGroupInfo.setRunningDownloadIndex(-1);
-                            downloadsStarted = false;
-                            callback.onError(downloadGroupInfo, download, GENERAL_ERROR);
-                        }
-                    }
-                });
-        downloadGroupInfo.downloadsInfo[index].setDownloadId(downloadId);
+    private void onFetchError() {
+        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
+        if (runningDownloadIndex == -1 || downloadGroupInfo.getRunningDownload().isDownloadCompleted()) return;
+        DownloadInfo download = downloadGroupInfo.downloadsInfo[runningDownloadIndex];
+        download.setCurrentError(GENERAL_ERROR);
+        downloadGroupInfo.setRunningDownloadIndex(-1);
+        downloadsStarted = false;
+        lastProg = null;   // so that the page shows the first bytes after the break
+        callback.onError(downloadGroupInfo, download, GENERAL_ERROR);
     }
 
     private void unzipRunningDownloadAndTestIntegrity(int percentageTotalProgress){

@@ -23,15 +23,20 @@ public class RealPhotoEval {
         List<Path> imgs = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(a[2]), "*.jpg")) { for (Path p : ds) imgs.add(p); }
         Collections.sort(imgs);
-        try (OcrEngine e = new OcrEngine(m + "PP-OCRv5_mobile_det.onnx", m + "PP-OCRv5_mobile_rec.onnx", new FileInputStream(as + "ocr/ppocrv5_dict.txt"), 4);
+        try (OcrEngine e = new OcrEngine(m + "PP-OCRv5_mobile_det.onnx", m + "PP-OCRv5_mobile_rec.onnx", new FileInputStream(as + "ocr/ppocrv5_dict.txt"), Integer.getInteger("thr", 4));
              PrintStream out = new PrintStream(new FileOutputStream(a[3]), true, "UTF-8")) {
             e.maxSideLen = Integer.getInteger("det", 2400);
             if (System.getProperty("box") != null) e.post.boxThresh = Float.parseFloat(System.getProperty("box"));
             if (System.getProperty("th") != null) e.post.thresh = Float.parseFloat(System.getProperty("th"));
             if (System.getProperty("clip") != null) e.post.unclipRatio = Float.parseFloat(System.getProperty("clip"));
-            e.setSecondRecognizer(m + "PP-OCRv6_medium_rec.onnx", new FileInputStream(as + "ocr/ppocrv6_small_dict.txt"), 4);
+            e.enlargeTo = Integer.getInteger("en", 1800);
+            e.vote = !"0".equals(System.getProperty("vote"));
+            e.voteBelow = Float.parseFloat(System.getProperty("vb", "0.995"));
+            e.secondOpinionBelow = Float.parseFloat(System.getProperty("second", "0.85"));
+            e.parseqBelow = Float.parseFloat(System.getProperty("pq", "0.85"));
+            e.setSecondRecognizer(m + "PP-OCRv6_medium_rec.onnx", new FileInputStream(as + "ocr/ppocrv6_small_dict.txt"), Integer.getInteger("thr", 4));
             e.setParseq(new ParseqRecognizer(m + "parseq-ndl-24x256-30-tiny-499epoch-261124.onnx", m + "parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
-                    new FileInputStream(as + "ocr/ndlmoji_charset.txt"), 4));
+                    new FileInputStream(as + "ocr/ndlmoji_charset.txt"), Integer.getInteger("thr", 4)));
             e.parseqOnAllLines = true;
             for (Path p : imgs) {
                 String base = p.getFileName().toString().replace(".jpg", "");
@@ -55,7 +60,7 @@ public class RealPhotoEval {
                 }
                 int[] px = bi.getRGB(0, 0, bi.getWidth(), bi.getHeight(), null, 0, bi.getWidth());
                 long t0 = System.currentTimeMillis();
-                List<OcrLayout.Block> blocks = OcrLayout.group(e.run(new RgbImage(bi.getWidth(), bi.getHeight(), px), null));
+                List<OcrLayout.Block> blocks = OcrLayout.group(e.runPhoto(new RgbImage(bi.getWidth(), bi.getHeight(), px), null));
                 System.out.println(base + " " + blocks.size() + " blocks " + (System.currentTimeMillis() - t0) + " ms");
                 for (OcrLayout.Block b : blocks) {
                     String t = MenuDictionary.fixReading(b.text()), kind, label;

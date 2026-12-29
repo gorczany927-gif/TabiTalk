@@ -139,6 +139,10 @@ public class DownloaderTools {
             if (file.exists()) {
                 file.delete();
             }
+            for (String half : new String[]{".part", ".temp"}) {   // unfinished: now, and before 1.0.34
+                File f = new File(downloadGroup.downloadsInfo[i].getDestinationCompletePath() + half);
+                if (f.exists()) f.delete();
+            }
             // in the case the download is an extracted download we delete the extracted (or partially extracted) internal folder and its content (instead of just a single file)
             String internalFolder = downloadGroup.downloadsInfo[i].getInternalFolder();
             if (internalFolder != null && !internalFolder.isEmpty()){

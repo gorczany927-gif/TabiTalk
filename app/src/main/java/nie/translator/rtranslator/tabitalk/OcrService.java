@@ -114,7 +114,7 @@ public final class OcrService {
         e.maxSideLen = PHOTO_DETECT_SIDE;
         e.parseqOnAllLines = true;   // photos: NDLOCR reads every line (about twice the recognition time)
         try {
-            return e.run(toRgb(bitmap), timing);
+            return e.runPhoto(toRgb(bitmap), timing);
         } finally {
             e.maxSideLen = old;
             e.parseqOnAllLines = false;
