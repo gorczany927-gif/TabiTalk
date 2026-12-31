@@ -1,0 +1,29 @@
+# Fetches candidate models from Hugging Face for evaluation (branches lab/**). Files go to the pre-release "lab-models";
+# nothing in the app points at them.
+name: Lab models
+on:
+  push:
+    branches: [ 'lab/**' ]
+    paths: [ 'ci/lab/**', '.github/workflows/lab.yml' ]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -uo pipefail
+          TAG=lab-models
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "模型评测用文件（不是安装包）" --notes "开发时比较模型用的文件，应用不会下载它们。安装包请到 Latest 发布页下载。" --prerelease --latest=false
+          mkdir -p out; : > out/lab-log.txt
+          grep -v '^#' ci/lab/fetch.txt | while read -r name url; do
+            [ -z "${name:-}" ] && continue
+            if ! curl -fsSL --retry 5 --retry-all-errors -o "out/$name" "$url"; then echo "FAIL $name $url" >> out/lab-log.txt; rm -f "out/$name"; continue; fi
+            s=$(stat -c %s "out/$name"); echo "$name $s $(sha256sum "out/$name" | cut -d' ' -f1)" >> out/lab-log.txt
+            if [ "$s" -gt 1900000000 ]; then split -b 1900000000 -d "out/$name" "out/$name.part"; rm "out/$name"; fi
+            gh release upload "$TAG" "out/$name"* --clobber || echo "UPLOADFAIL $name" >> out/lab-log.txt
+            rm -f "out/$name"*
+          done
+          gh release upload "$TAG" out/lab-log.txt --clobber; cat out/lab-log.txt
