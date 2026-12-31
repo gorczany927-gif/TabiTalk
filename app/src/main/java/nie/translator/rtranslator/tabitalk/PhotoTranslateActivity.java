@@ -62,6 +62,7 @@ public class PhotoTranslateActivity extends Activity {
 
     /** Shared with 实时取景 so a sign seen there is not translated twice. */
     static TranslationBatch sharedBatch;
+    private static boolean batchOfNewModel;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private TabiUi ui;
@@ -77,7 +78,10 @@ public class PhotoTranslateActivity extends Activity {
     @Nullable private TTS tts;
 
     static synchronized TranslationBatch batch(Global global) throws java.io.IOException {
-        if (sharedBatch == null) sharedBatch = new TranslationBatch(OcrService.get(global).menuEngine(global), OcrLayout::needsTranslation);
+        // the answers of one model are not those of the other (离线准备 can switch between them)
+        boolean model = HyModel.usesNew(global);
+        if (sharedBatch == null || model != batchOfNewModel) sharedBatch = new TranslationBatch(OcrService.get(global).menuEngine(global), OcrLayout::needsTranslation);
+        batchOfNewModel = model;
         return sharedBatch;
     }
 

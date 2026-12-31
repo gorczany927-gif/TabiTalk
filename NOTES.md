@@ -279,7 +279,8 @@ for a first install). When a graph changes, raise `HyModel.GRAPHS`. ONNX Runtime
   model relies on, both take about the same (four photographs: 692 → 727 s): those times say nothing about a phone.
 - `AppTranslator` keeps the last 300 answers. The key holds the model that is *chosen* (`HyModel.usesNew`), not the one still
   open. With the open one, the first update walk passed its model-switch steps from the cache without running either
-  model; `ci/phone/update.py` now reads from the log which graph was opened.
+  model; `ci/phone/update.py` now reads from the log which graph was opened. That check then found the same fault in the
+  photo page's own cache (`PhotoTranslateActivity.batch`), which is now thrown away when the model changes.
 
 **Accuracy** (facts that must survive, `ci/bench3/score_mt.py`). Gate, both models: critical 59/59, zh_ja 24/24.
 `scenes2_*` (177 sentences written for this round) were unseen on the first run: old 151, new 157. The word list was then
