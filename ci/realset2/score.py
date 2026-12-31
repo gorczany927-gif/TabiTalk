@@ -24,6 +24,7 @@ for l in open(sys.argv[3], encoding="utf-8"):
     price = left.split("==>")[1] if "==>" in left else ""
     zh = left.split("==>")[0].strip()
     if re.fullmatch(r"[\d,¥￥円 日元每种约起]+", zh): continue            # a price nobody owns
+    if not price: price = (re.search(r"\s([¥￥]?[\d,]+)\s*(円|日元)?$", zh) or [""])[0]       # the price stands behind the Chinese in the same row
     got[k].append([zh, re.findall(r"\d+", price.replace(",", "")), ja.strip()])
 tot = collections.defaultdict(collections.Counter); k = None; out = []
 for l in open(sys.argv[1], encoding="utf-8"):

@@ -130,7 +130,8 @@ public class OcrLayoutTest {
         assertFalse(OcrLayout.needsTranslation("980円"));
         assertFalse(OcrLayout.needsTranslation("11:00〜22:00".replace('〜', '~')));
         assertFalse(OcrLayout.needsTranslation("  "));
-        assertTrue(OcrLayout.needsTranslation("税込980円"));
+        assertFalse("shown as 980円（含税）", OcrLayout.needsTranslation("税込980円"));
+        assertFalse(OcrLayout.needsTranslation("一二〇〇円"));
         assertTrue(OcrLayout.needsTranslation("ラーメン"));
     }
 

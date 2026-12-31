@@ -61,6 +61,14 @@ public final class HyFast implements AutoCloseable {
     private final IntBuffer last = ints(1), total = ints(1);
     private final OnnxTensor idT, posT, lastT, totalT, nextT;
     private int[] cached = new int[0];             // the tokens whose attention is in the cache now
+    // how sure the model was of its words: only computed when asked for (a menu line it may be inventing)
+    public boolean wantSure;
+    /** Geometric mean of the probability of every word chosen in the last answer, 0 to 1; 1 when not asked for. */
+    public volatile float sure = 1f;
+    private final int vocabulary;
+    private OnnxTensor scoresT;
+    private java.nio.FloatBuffer scores;
+    private float[] scoreRow;
     // measurements of the last sentence
     public volatile long firstMs, totalMs;
     public volatile int tokens, reused, promptTokens;
@@ -78,6 +86,13 @@ public final class HyFast implements AutoCloseable {
             o.addConfigEntry("session.dynamic_block_base", "4");   // a core that is slower or busy takes smaller pieces
             session = env.createSession(graph, o);
         }
+        int v = 0;
+        ai.onnxruntime.NodeInfo info = session.getOutputInfo().get("logits");
+        if (info != null && info.getInfo() instanceof ai.onnxruntime.TensorInfo) {
+            long[] shape = ((ai.onnxruntime.TensorInfo) info.getInfo()).getShape();
+            v = (int) Math.max(0, shape[shape.length - 1]);
+        }
+        vocabulary = v;
         idT = OnnxTensor.createTensor(env, oneId, new long[]{1, 1});
         posT = OnnxTensor.createTensor(env, onePos, new long[]{1, 1});
         lastT = OnnxTensor.createTensor(env, last, new long[]{1});
@@ -128,6 +143,27 @@ public final class HyFast implements AutoCloseable {
         }
     }
 
+    private void askForScores(boolean on) throws OrtException {
+        if (!on) { out.remove("logits"); return; }
+        if (scoresT == null) {
+            scores = ByteBuffer.allocateDirect(4 * vocabulary).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            scoresT = OnnxTensor.createTensor(env, scores, new long[]{1, 1, vocabulary});
+            scoreRow = new float[vocabulary];
+        }
+        out.put("logits", scoresT);
+    }
+
+    /** Log of the probability of the word chosen last. */
+    private double logOfBest() {
+        scores.rewind();
+        scores.get(scoreRow);
+        float best = Float.NEGATIVE_INFINITY;
+        for (float x : scoreRow) if (x > best) best = x;
+        double sum = 0;
+        for (float x : scoreRow) if (x > best - 12) sum += Math.exp(x - best);
+        return -Math.log(sum);
+    }
+
     /**
      * The answer to {@code ids} without the end mark. At most {@code maxNew} tokens; an answer that starts repeating
      * itself is cut at the first repetition.
@@ -138,6 +174,11 @@ public final class HyFast implements AutoCloseable {
         int room = Math.min(CAPACITY, ids.length + maxNew + 1);
         if (room > capacity) allocate(room > 640 ? CAPACITY : 640);
         maxNew = Math.min(maxNew, capacity - ids.length - 1);
+        boolean judge = wantSure && vocabulary > 0;
+        askForScores(judge);
+        sure = 1f;
+        double logs = 0;
+        int judged = 0;
         int same = 0;
         while (same < Math.min(cached.length, ids.length - 1) && cached[same] == ids[same]) same++;
         cached = Arrays.copyOf(ids, same);         // if a run fails, only this much is still true
@@ -154,6 +195,7 @@ public final class HyFast implements AutoCloseable {
             promptIn.remove("position_ids");
         }
         firstMs = (System.nanoTime() - t0) / 1_000_000;
+        if (judge) { logs += logOfBest(); judged++; }
         int[] all = Arrays.copyOf(ids, ids.length + maxNew);
         int[] answer = new int[maxNew];
         int count = 0, pos = ids.length;
@@ -168,8 +210,10 @@ public final class HyFast implements AutoCloseable {
             onePos.put(0, pos);
             pos++;
             token = run(stepIn, pos);
+            if (judge) { logs += logOfBest(); judged++; }
         }
         cached = Arrays.copyOf(all, pos);
+        if (judged > 0) sure = (float) Math.exp(logs / judged);
         tokens = count;
         reused = same;
         promptTokens = ids.length;
@@ -195,6 +239,7 @@ public final class HyFast implements AutoCloseable {
     @Override
     public void close() {
         freeCache();
+        if (scoresT != null) scoresT.close();
         for (OnnxTensor t : new OnnxTensor[]{idT, posT, lastT, totalT, nextT}) t.close();
         try { session.close(); } catch (OrtException ignored) { }
     }

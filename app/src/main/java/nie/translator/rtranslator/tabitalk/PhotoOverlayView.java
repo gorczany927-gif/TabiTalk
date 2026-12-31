@@ -52,6 +52,8 @@ public class PhotoOverlayView extends View {
         final boolean oneLine;
         float roomLeft, roomRight;       // empty paper beside the box, in bitmap pixels
         @Nullable public volatile String translation;  // null while translating
+        /** Its row in the list below, from 1; stands in for a translation too small to read. 0: small print or a price. */
+        int number;
         final float confidence;
         @Override public Quad box() { return box; }
         @Override public boolean isVertical() { return vertical; }
@@ -270,6 +272,13 @@ public class PhotoOverlayView extends View {
         canvas.restore();
     }
 
+    /** Lean of a printed line in degrees: a photograph is rarely straight, and level labels on slanting lines lie over each other. */
+    private static float lean(Label l) {
+        if (l.vertical || !l.oneLine) return 0;
+        double a = Math.toDegrees(Math.atan2(l.box.y[1] - l.box.y[0], l.box.x[1] - l.box.x[0]));
+        return Math.abs(a) < 1 || Math.abs(a) > 40 ? 0 : (float) a;
+    }
+
     private void drawLabel(Canvas canvas, Label l) {
         RectF r = rectOf(l);
         String text = l.translation;
@@ -277,6 +286,14 @@ public class PhotoOverlayView extends View {
             // still translating: only outline the box
             canvas.drawRect(r, edge);
             return;
+        }
+        text = text.replace(MenuEngine.GUESS, "？");
+        canvas.save();
+        float lean = lean(l);
+        if (lean != 0) {
+            float w = (float) l.box.width(), h = (float) l.box.height(), cx = r.centerX(), cy = r.centerY();
+            r.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+            canvas.rotate(lean, cx, cy);
         }
         float pad = Math.max(1f, Math.min(r.width(), r.height()) * 0.06f);
         if (l.oneLine) {
@@ -289,11 +306,24 @@ public class PhotoOverlayView extends View {
                 r.left -= Math.min(more - right, l.roomLeft);
             }
         }
-        canvas.drawRoundRect(r, 4, 4, paper);
         int innerW = Math.max(1, (int) (r.width() - 2 * pad));
         float innerH = r.height() - 2 * pad;
         StaticLayout layout = fitText(text, innerW, innerH, l.vertical ? r.width() * 0.8f : r.height() * 0.8f);
-        canvas.save();
+        float dp = getResources().getDisplayMetrics().density;
+        if (l.number > 0 && textPaint.getTextSize() * currentScale() < 7.5f * dp) {
+            // nobody can read this: the number leads to the row below; zooming in brings the words back
+            float size = 11f * dp / Math.max(0.01f, currentScale());
+            textPaint.setTextSize(size);
+            String n = Integer.toString(l.number);
+            float w = Math.max(size * 1.35f, textPaint.measureText(n) + size * 0.6f), cx = Math.min(r.left + w / 2, r.centerX()), cy = r.centerY();
+            canvas.rotate(-lean, cx, cy);
+            RectF badge = new RectF(cx - w / 2, cy - size * 0.68f, cx + w / 2, cy + size * 0.68f);
+            canvas.drawRoundRect(badge, size * 0.4f, size * 0.4f, paper);
+            canvas.drawText(n, cx - textPaint.measureText(n) / 2, cy + size * 0.36f, textPaint);
+            canvas.restore();
+            return;
+        }
+        canvas.drawRoundRect(r, 4, 4, paper);
         float dy = Math.max(0, (innerH - layout.getHeight()) / 2f);
         canvas.translate(r.left + pad, r.top + pad + dy);
         canvas.clipRect(0, -dy, innerW, innerH);

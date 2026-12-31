@@ -28,6 +28,14 @@ public final class MenuEngine implements TranslationBatch.Engine {
     /** Shown instead of a translation the check rejected. */
     public static final String UNSURE = "（没把握）";
 
+    /** Added to a dish name the model was not sure of: it may be an invention, the Japanese decides. */
+    public static final String GUESS = "（推测）";
+
+    /** A translation model that can say how sure it was of an answer it gave a moment ago (0 to 1). */
+    public interface Sure extends TranslationBatch.Engine {
+        float sureOf(String text);
+    }
+
     private final MenuDictionary dict;
     private final TranslationBatch.Engine model;
     private int modelCalls, dictionaryHits;
@@ -59,7 +67,21 @@ public final class MenuEngine implements TranslationBatch.Engine {
         if (out == null) return null;
         out = clean(out.trim());
         if (!plausible(p.core, out)) return UNSURE + p.core + p.extra;
-        return TranslationBatch.tidy(p.core, out) + p.extra;
+        boolean invented = model instanceof Sure && isGuess(p.core, out, ((Sure) model).sureOf(p.core));
+        return TranslationBatch.tidy(p.core, out) + (invented ? GUESS : "") + p.extra;
+    }
+
+    /** How sure the model has to be of a short name before it is shown without a mark (measured on dictionary words, see NOTES). */
+    static final float SURE_NAME = 0.60f;
+    private static final Pattern GRAMMAR = Pattern.compile("[はがをへ]|です|ます|した|して|する|から|まで|ない|ください|下さい|中$|[。！!？?、]");
+
+    /**
+     * Short names without grammar are where the model invents: チャーシューメン came out as 辣炒牛肉面. Sentences it is unsure
+     * of are usually only sentences with several good translations, so they are not judged.
+     */
+    static boolean isGuess(String source, String out, float sure) {
+        int n = source.codePointCount(0, source.length());
+        return sure < SURE_NAME && n >= 2 && n <= 14 && !out.equals(source) && !GRAMMAR.matcher(source).find();
     }
 
     /** Dictionary only, for text the camera could not read clearly: no guessing by the model. */

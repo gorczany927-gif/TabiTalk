@@ -127,4 +127,21 @@ public class TurnTakerTest {
         assertTrue(TurnTaker.hanging("えっと", "jpn"));
         assertFalse(TurnTaker.hanging("ありがとうございます", "jpn"));
     }
+
+    /** 「请问一下…（两秒）…去机场的车在哪里坐」: the second half joins the turn that had already ended. */
+    @Test public void aSpeakerWhoGoesOnIsTheSameTurn() {
+        make();
+        feed(true, 900);
+        assertTrue(feed(false, 3000) > 0);
+        taker = taker.after(new TurnTaker.Early() { @Override public void onPause(float[] p, int v) { } @Override public void onResume() { } });
+        assertEquals(-1, feed(false, 1500));
+        assertFalse(taker.goesOn());
+        feed(true, 100);
+        assertFalse("a cough is not a word", taker.goesOn());
+        feed(true, 200);
+        assertTrue(taker.goesOn());
+        feed(true, 800);
+        assertTrue(feed(false, 3000) > 0);
+        assertEquals(5, TurnTaker.join(new float[2], new float[3]).length);
+    }
 }

@@ -39,7 +39,7 @@ public final class TurnTaker {
 
     public final VadSegmenter segmenter;
     private final Early early;
-    private final int frameMs;
+    private final int frameMs, rate, frame;
     private final SpeakerLevel level;
     private int pausedAt = -1, silence;
     private boolean drowned;
@@ -55,6 +55,38 @@ public final class TurnTaker {
         this.early = early;
         frameMs = frame * 1000 / rate;
         level = new SpeakerLevel(SpeakerLevel.SMOOTH_MS / frameMs);
+        this.rate = rate;
+        this.frame = frame;
+    }
+
+    private TurnTaker(TurnTaker before, Early early) {
+        rate = before.rate;
+        frame = before.frame;
+        frameMs = before.frameMs;
+        this.early = early;
+        level = before.level;            // the same person: the people around still do not count
+        segmenter = new VadSegmenter(rate, frame);
+        segmenter.endSilenceMs = THINKING_MS;
+        segmenter.preRollMs = 300;
+        segmenter.minSpeechMs = 120;
+        segmenter.maxSegmentMs = 25000;
+    }
+
+    /** How long after its end a turn stays open for the same person to go on with it, as long as nothing was read aloud. */
+    public static final int GOES_ON_MS = 2500;
+    /** So many speech frames are a word and not a cough. */
+    public static final int GOES_ON_FRAMES = 6;
+
+    /** Listens on after this turn has ended: what comes now belongs to the same turn. */
+    public TurnTaker after(Early early) { return new TurnTaker(this, early); }
+
+    /** True once somebody as loud as the speaker has said something again. */
+    public boolean goesOn() { return segmenter.isInSpeech() && segmenter.voicedFrames() >= GOES_ON_FRAMES; }
+
+    public static float[] join(float[] a, float[] b) {
+        float[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
     }
 
     /** What was recognised at a pause; may come from another thread and late. */

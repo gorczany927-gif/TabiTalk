@@ -27,7 +27,7 @@ import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
 
 /** Blocking wrapper around the app's translator (HY-MT), for {@link TranslationBatch}. */
-final class AppTranslator implements TranslationBatch.Engine {
+final class AppTranslator implements MenuEngine.Sure {
     private final Global global;
 
     AppTranslator(Global global) {
@@ -37,6 +37,14 @@ final class AppTranslator implements TranslationBatch.Engine {
     private static final java.util.Map<String, String> recent = new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) { return size() > 300; }
     };
+
+    private static final java.util.Map<String, Float> sureness = new java.util.LinkedHashMap<String, Float>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Float> e) { return size() > 300; }
+    };
+
+    @Override public float sureOf(String text) {
+        synchronized (sureness) { Float f = sureness.get(text); return f == null ? 1f : f; }
+    }
 
     private static PhraseTable jaToZh, zhToJa;
     private static MenuDictionary menu;
@@ -50,7 +58,7 @@ final class AppTranslator implements TranslationBatch.Engine {
             jaToZh = new PhraseTable();
         }
         zhToJa = new PhraseTable();
-        for (PhraseBook.Group g : PhraseBook.GROUPS) for (PhraseBook.Phrase p : g.phrases) zhToJa.add(p.chinese, p.japanese);
+        for (PhraseBook.Group g : PhraseBook.GROUPS) for (PhraseBook.Phrase p : g.phrases) PhraseBook.addTo(zhToJa, p);
         try (java.io.InputStream in = c.getAssets().open("menu/ja_zh.tsv")) {
             menu = new MenuDictionary(in);
             nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.extraJaZh = menu::entriesIn;
@@ -117,9 +125,52 @@ final class AppTranslator implements TranslationBatch.Engine {
                 if (!missing.isEmpty()) out = out + "（没把握：原文里的数字 " + String.join("、", missing) + "）";
             }
         }
+        if (out != null && from.startsWith("zh") && isJa(to)) out = checkedJapanese(text, out, from, to);
         Timings.record(isJa(from) ? "mt_ja_zh" : "mt_zh_ja", System.currentTimeMillis() - t0);
         if (out != null && !out.endsWith("…（只译了一部分）")) synchronized (recent) { recent.put(key, out); }
         return out;
+    }
+
+    private static final java.util.Map<String, String> warnings = new java.util.LinkedHashMap<String, String>(32, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) { return size() > 100; }
+    };
+
+    /** What is wrong with the Japanese given for this Chinese sentence, in Chinese for the owner; null when no rule objects. */
+    @Nullable
+    static String warningFor(String chinese) {
+        synchronized (warnings) { return warnings.get(chinese); }
+    }
+
+    /**
+     * The owner cannot read the Japanese, so the app looks for them: every number still there, a no still a no, no Chinese
+     * characters left in it. If not, the sentence is put more plainly and translated once more; what is still wrong is said.
+     */
+    private String checkedJapanese(String chinese, String out, String from, String to) throws InterruptedException {
+        String wrong = FactCheck.warning(chinese, out);
+        if (wrong != null) {
+            nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor.add(chinese);
+            String again;
+            String plainer = FactCheck.plainer(chinese);
+            try {
+                again = model(plainer, from, to, null);
+                if (again != null) again = tidy(again, to, true);
+            } finally {
+                nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor.remove(chinese);
+            }
+            String still = again == null ? wrong : FactCheck.warning(chinese, again);
+            if (still == null) { out = again; wrong = null; }
+        }
+        synchronized (warnings) { if (wrong == null) warnings.remove(chinese); else warnings.put(chinese, wrong); }
+        return out;
+    }
+
+    /**
+     * What the other person reads, back in Chinese; null when it could not be done. {@code wanted} is asked while the words
+     * come, so a new sentence never waits for this.
+     */
+    @Nullable
+    String backToChinese(String japanese, java.util.function.BooleanSupplier wanted) throws InterruptedException {
+        return translate(japanese, "jpn", "zho", t -> wanted.getAsBoolean());
     }
 
     private static final java.util.regex.Pattern GAP_IN_CHINESE = java.util.regex.Pattern.compile("(?<=[\\p{IsHan}，。、！？（）：；“”])[ \u3000]+(?=[\\p{IsHan}，。、！？（）：；“”])");
@@ -157,11 +208,17 @@ final class AppTranslator implements TranslationBatch.Engine {
         if (translator == null) return null;
         if (translator.hasFastPath()) {
             try {
-                return translator.translateNow(text, new CustomLocale(global, from), new CustomLocale(global, to), partial);
+                float[] sure = isJa(from) && text.length() <= 14 ? new float[]{1f} : null;    // names on menus and signs
+                Translator.SURE.set(sure);
+                String out = translator.translateNow(text, new CustomLocale(global, from), new CustomLocale(global, to), partial);
+                if (sure != null) synchronized (sureness) { sureness.put(text, sure[0]); }
+                return out;
             } catch (InterruptedException e) {
                 throw e;
             } catch (Exception e) {
                 android.util.Log.e("AppTranslator", "fast path", e);   // fall through to the upstream way
+            } finally {
+                Translator.SURE.remove();
             }
         }
         final CountDownLatch done = new CountDownLatch(1);

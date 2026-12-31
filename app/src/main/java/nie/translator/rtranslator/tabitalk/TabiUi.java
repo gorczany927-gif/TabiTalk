@@ -517,6 +517,36 @@ final class TabiUi {
         d[0].show();
     }
 
+    /** Red for something that needs a second look, readable on paper and in the dark. */
+    int alarm() { return dark ? 0xFFFF8A75 : 0xFFB3261E; }
+
+    /** One text to change, with the keyboard up. */
+    void edit(Activity a, String title, String text, String main, java.util.function.Consumer<String> done) {
+        LinearLayout box = column();
+        final android.app.Dialog[] d = new android.app.Dialog[1];
+        TextView t = text(title, 20, true);
+        t.setPadding(0, dp(4), 0, dp(12));
+        box.addView(t);
+        final android.widget.EditText e = new android.widget.EditText(a);
+        e.setText(text);
+        e.setTextSize(22);
+        e.setTextColor(foreground);
+        e.setBackground(rounded(dark ? fill : card, 16));
+        e.setPadding(dp(16), dp(14), dp(16), dp(14));
+        e.setMinLines(2);
+        e.setMaxLines(6);
+        e.setGravity(Gravity.TOP);
+        e.setSelection(e.getText().length());
+        box.addView(e);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(16);
+        box.addView(filledButton(main, v -> { String s = e.getText().toString().trim(); d[0].dismiss(); done.accept(s); }), lp);
+        d[0] = sheet(a, box);
+        if (d[0].getWindow() != null) d[0].getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        d[0].show();
+        e.requestFocus();
+    }
+
     /** A sheet with a list of choices. */
     void choose(Activity a, String title, String[] items, java.util.function.IntConsumer picked) {
         LinearLayout box = column();

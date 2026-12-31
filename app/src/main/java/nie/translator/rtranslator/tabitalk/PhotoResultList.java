@@ -48,6 +48,7 @@ final class PhotoResultList extends ScrollView {
         View box, actions;
         TextView zh, ja, small;
         PhotoOverlayView.Label main;
+        PhotoRows.Row<PhotoOverlayView.Label> row;
         List<PhotoOverlayView.Label> notes;
     }
 
@@ -72,7 +73,11 @@ final class PhotoResultList extends ScrollView {
         rows.clear();
         selected = null;
         scrollTo(0, 0);
+        int number = 0;
+        for (PhotoOverlayView.Label l : labels) l.number = 0;
         for (PhotoRows.Row<PhotoOverlayView.Label> l : PhotoRows.of(labels)) {
+            l.main.number = ++number;
+            for (PhotoOverlayView.Label n : l.notes) n.number = number;
             if (list.getChildCount() > 0) {
                 View line = new View(ui.context);
                 line.setBackgroundColor(ui.separator);
@@ -86,12 +91,17 @@ final class PhotoResultList extends ScrollView {
         final PhotoOverlayView.Label l = row.main;
         Row r = new Row();
         r.main = l;
+        r.row = row;
         r.notes = row.notes;
         LinearLayout box = ui.column();
         box.setPadding(ui.dp(8), ui.dp(11), ui.dp(8), ui.dp(11));
         LinearLayout top = ui.rowLayout();
         top.setGravity(Gravity.TOP);
         LinearLayout words = ui.column();
+        TextView no = ui.text(Integer.toString(l.number), 14, false);
+        no.setMinWidth(ui.dp(26));
+        no.setPadding(0, ui.dp(5), 0, 0);
+        top.addView(no);
         r.zh = ui.text("", 20, true);
         r.zh.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         r.ja = ui.text(l.original, 16, false);
@@ -149,7 +159,7 @@ final class PhotoResultList extends ScrollView {
     }
 
     private void paint(PhotoOverlayView.Label l, Row r) {
-        String price = PriceText.of(l.original), t = l.translation == null || price == null ? l.translation : PhotoRows.price(l);
+        String price = PriceText.of(l.original), t = l.translation == null || price == null ? r.row.chinese(l.translation) : PhotoRows.price(l);
         String want = t == null ? "…" : t;
         if (!want.contentEquals(r.zh.getText())) r.zh.setText(want);
         r.zh.setTextColor(t == null || PhotoTranslateActivity.TOO_BLURRY.equals(t) ? ui.secondary : ui.foreground);

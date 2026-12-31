@@ -65,7 +65,7 @@ public class PhotoList {
             List<Item> items = new ArrayList<>();
             for (OcrLayout.Block b : OcrLayout.group(read(f))) {
                 Item i = new Item();
-                i.box = b.bounds(); i.vertical = b.vertical; i.sure = b.minConfidence(); i.text = MenuDictionary.fixReading(b.text());
+                i.box = b.box(); i.vertical = b.vertical; i.sure = b.minConfidence(); i.text = MenuDictionary.fixReading(b.text());
                 String s = i.text.trim();
                 if (s.isEmpty() || s.codePointCount(0, s.length()) == 1 && !Character.isDigit(s.charAt(0)) && engine.dictionaryOnly(s) == null && i.sure < 0.995f) continue;
                 if (b.needsTranslation() && i.sure < 0.72f) { String h = engine.dictionaryOnly(i.text); i.chinese = h != null ? h : "看不清"; }
@@ -76,7 +76,7 @@ public class PhotoList {
             out.println("=== " + f.getFileName().toString().replace(".lines", "") + "  " + items.size() + " texts");
             for (PhotoRows.Row<Item> r : PhotoRows.of(items)) {
                 StringBuilder sb = new StringBuilder(r.main.vertical ? "| " : "- ");
-                sb.append(PriceText.isPrice(r.main.text) ? PhotoRows.price(r.main) : r.main.chinese);
+                sb.append(PriceText.isPrice(r.main.text) ? PhotoRows.price(r.main) : r.chinese(r.main.chinese));
                 for (Item n : r.notes) sb.append("  [[").append(n.chinese).append("]]");
                 if (!r.prices.isEmpty()) sb.append("  ==>  ").append(String.join("  ", r.prices));
                 out.println(sb.append("      « ").append(r.main.text));

@@ -336,6 +336,8 @@ public final class MenuDictionary {
         if (p.core.isEmpty()) return null;
         String z = exact(p.core);
         if (z != null) return new Hit(z + p.extra, p.core, false);
+        String whole = cutShort(p.core);
+        if (whole != null) return new Hit(exact(whole) + p.extra, whole, true);
         String same = lookalike(p.core);
         if (same != null) return new Hit(exact(same) + p.extra, same, true);
         if (!allowFix || p.core.length() < 4) return null;
@@ -356,7 +358,17 @@ public final class MenuDictionary {
      */
     private static final String[] LOOKALIKE = {"井丼", "はばぱ", "ひびぴ", "ふぶぷ", "へべぺヘベペ", "ほぼぽ", "ハバパ八", "ヒビピ", "フブプ", "ホボポ",
             "かが", "きぎ", "くぐ", "けげ", "こご", "さざ", "しじ", "すず", "せぜ", "そぞ", "ただ", "てで", "とど",
-            "カガ力", "キギ", "クグ", "ケゲ", "コゴ", "サザ", "シジツ", "スズ", "セゼ", "ソゾン", "タダ夕", "テデ", "トド卜", "ニ二", "ロ口", "エ工", "ー一-"};
+            "カガ力", "キギ", "クグ", "ケゲ", "コゴ", "サザ", "シジツ", "スズ", "セゼ", "ソゾン", "タダ夕", "テデ", "トド卜", "ニ二", "ロ口", "エ工", "ー一-",
+            "ュユコ", "ョヨコ", "ャヤ", "ッツ", "ネホ", "ミシ三", "ギ半", "リり", "へヘ", "ン-ソ", "バパ八"};
+
+    /** The thin last stroke of a katakana word is lost at the edge of a button: チャーシュ, ラーメ, ほうれん. The word with it, or null. */
+    private String cutShort(String core) {
+        if (core.length() < 3) return null;
+        char last = core.charAt(core.length() - 1);
+        if (!(last >= 'ァ' && last <= 'ヺ')) return null;
+        for (String end : new String[]{"ー", "ン"}) if (last != 'ン' && known(core + end) != null) return core + end;
+        return null;
+    }
 
     /**
      * The one dictionary reading of a line whose characters look like the ones that were read, or null. The line as
@@ -367,7 +379,11 @@ public final class MenuDictionary {
         if (n < 2 || n > 20) return null;
         List<Integer> at = new ArrayList<>();
         List<String> choices = new ArrayList<>();
-        for (int i = 0; i < n; i++) for (String set : LOOKALIKE) if (set.indexOf(core.charAt(i)) >= 0) { at.add(i); choices.add(set); break; }
+        for (int i = 0; i < n; i++) {
+            StringBuilder all = new StringBuilder();
+            for (String set : LOOKALIKE) if (set.indexOf(core.charAt(i)) >= 0) all.append(set);
+            if (all.length() > 0) { at.add(i); choices.add(all.toString()); }
+        }
         for (int changes = 1; changes <= 2; changes++) {           // one character changed; only then two
             String found = null, meaning = null;
             for (int a = 0; a < at.size(); a++) {
@@ -413,11 +429,16 @@ public final class MenuDictionary {
         return !ok[n];
     }
 
+    /** ら～趣, ら~麹: the last character of ら～麺 is small and dense. */
+    private static final Pattern NOODLE = Pattern.compile("((?:ら|らぁ|らあ)[~～〜ーー-])[\\s]*(?:[趣麹麺麵麪麩]|$)");
+
     private static final Pattern WELL_FOR_BOWL = Pattern.compile("(?<=[ぁ-んァ-ヶー牛豚鶏親子玉卵肉鮮火鰻鯛鮪])井(?=$|[^ぁ-ん一-龠]|セット|定食|大盛|並|特|弁当)|(?<=天)井(?=セット|定食|そば|うどん|・|\\d)");
 
     /** Puts 丼 back where the camera read 井: 井 (a well) never follows a dish, 丼 (a rice bowl) does. 天井 (ceiling) stays. */
     public static String fixReading(String text) {
         text = nie.translator.rtranslator.tabitalk.ocr.JapaneseText.fixCharacters(text);   // again for words put together from two lines
+        if (text.indexOf("燕麦") >= 0) text = text.replaceAll("(?<=[ぁ-んァ-ヶー干鴨肉鶏玉])燕麦", "蕎麦");        // noodles, never oats
+        text = NOODLE.matcher(text).replaceAll("$1麺");
         return text.indexOf('井') < 0 ? text : WELL_FOR_BOWL.matcher(text).replaceAll("丼");
     }
 

@@ -96,6 +96,8 @@ public class Translator extends NeuralNetworkApi {
     private OrtSession decoderSession;
     // TabiTalk: the Hunyuan models run through HyFast; null when only the slower upstream way works
     @Nullable private volatile HyFast hyFast;
+    /** Set to {1} on the calling thread before translateNow to learn how sure the model was (the least sure piece counts). */
+    public static final ThreadLocal<float[]> SURE = new ThreadLocal<>();
     private volatile boolean hyNew, hyEveryLanguage;
     private final java.util.concurrent.locks.ReentrantLock hyLock = new java.util.concurrent.locks.ReentrantLock(true);
     private OrtSession cacheInitSession;
@@ -352,6 +354,8 @@ public class Translator extends NeuralNetworkApi {
             int source = tokenize(text, from, to, true).getInputIDs().length;
             boolean[] stopped = {false};
             Thread me = Thread.currentThread();
+            float[] sure = SURE.get();
+            hyFast.wantSure = sure != null;
             int[] out = hyFast.generate(ids, HyFast.limitFor(source), (soFar, n) -> {
                 if (me.isInterrupted()) { stopped[0] = true; return false; }
                 if (partial == null) return true;
@@ -360,6 +364,7 @@ public class Translator extends NeuralNetworkApi {
                 if (!partial.onText(t)) stopped[0] = true;
                 return !stopped[0];
             });
+            if (sure != null) sure[0] = Math.min(sure[0], hyFast.sure);
             if (me.isInterrupted()) throw new InterruptedException();
             return stopped[0] ? null : tokenizer.decode(out).trim();
         } finally {

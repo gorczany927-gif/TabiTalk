@@ -200,7 +200,7 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
         if (containsLanguage(ttsLanguages, this)) {
             return name;
         } else {
-            return name + " (no TTS)";    // Notice that users cannot use TTS for this language.
+            return name + "（读不出声）";    // Notice that users cannot use TTS for this language.
         }
     }
 
@@ -227,7 +227,7 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
                 name = ULocale.forLanguageTag("zh-Hant").getDisplayName();
             }
         }
-        if(name.length() <= 3){  //if the name of the language is not provided by the locale (in this case we will have the 3 letter language code)
+        if(name.matches("[A-Za-z]{0,3}")){  // TabiTalk: 日语 is a full name and not a code. If the name of the language is not provided by the locale (in this case we will have the 3 letter language code)
             int resId = context != null ?
                     context.getResources().getIdentifier(getCode(), "string", context.getPackageName())
                     : 0;

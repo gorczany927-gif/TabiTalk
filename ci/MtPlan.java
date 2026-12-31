@@ -19,7 +19,7 @@ public class MtPlan {
         boolean fromZh = a[2].equals("zh");
         PhraseTable jaToZh = new PhraseTable(new FileInputStream(assets + "/menu/phrases_ja_zh.tsv"));
         PhraseTable zhToJa = new PhraseTable();
-        for (PhraseBook.Group g : PhraseBook.GROUPS) for (PhraseBook.Phrase p : g.phrases) zhToJa.add(p.chinese, p.japanese);
+        for (PhraseBook.Group g : PhraseBook.GROUPS) for (PhraseBook.Phrase p : g.phrases) PhraseBook.addTo(zhToJa, p);
         MenuDictionary menu = new MenuDictionary(new FileInputStream(assets + "/menu/ja_zh.tsv"));
         TravelGlossary.extraJaZh = menu::entriesIn;
         for (String l : Files.readAllLines(Paths.get(a[1]), StandardCharsets.UTF_8)) {

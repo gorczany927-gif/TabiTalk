@@ -119,9 +119,10 @@ public class HomeActivity extends Activity {
                         v -> startActivity(new Intent(this, ListenActivity.class)))));
 
         LinearLayout tools = ui.group();
-        ui.addRow(tools, R.drawable.tt_book_open, ui.accent, "常用语", "61 句，直接给日本人看", null,
+        ui.addRow(tools, R.drawable.tt_book_open, ui.accent, "常用语", PhraseBook.count() + " 句，能搜，能换数量", null,
                 v -> startActivity(new Intent(this, PhraseBookActivity.class)));
-        ui.addRow(tools, R.drawable.tt_keyboard, ui.accent, "文字翻译", "打字或粘贴", null, v -> openMode("text"));
+        ui.addRow(tools, R.drawable.tt_keyboard, ui.accent, "文字翻译", "打字或粘贴，中日互译", null,
+                v -> startActivity(new Intent(this, TextTranslateActivity.class)));
         ui.addRow(tools, R.drawable.tt_messages_square, ui.accent, "自动对讲", "放在桌上，自动分辨中文和日文", null, v -> openMode("walkieTalkie"));
         ui.addRow(tools, R.drawable.tt_clock, ui.accent, "历史", "最近 200 条", null,
                 v -> startActivity(new Intent(this, HistoryActivity.class)));

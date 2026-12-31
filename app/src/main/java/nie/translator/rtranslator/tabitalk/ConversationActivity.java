@@ -97,15 +97,34 @@ public class ConversationActivity extends Activity {
         int ink() { return blue ? Color.WHITE : ui.foreground; }
         int soft() { return blue ? Color.argb(205, 255, 255, 255) : ui.secondary; }
 
-        /** What this person said themselves, small: to check that they were heard right. */
-        void addOwn(String text) {
+        /** What this person said themselves, small: to check that they were heard right. Notes about it can be added below. */
+        LinearLayout addOwn(String text) {
             quieten();
+            LinearLayout box = ui.column();
             TextView t = ui.text(text, 18, false);
             t.setTextColor(soft());
             t.setPadding(0, ui.dp(8), 0, 0);
-            t.setTextIsSelectable(true);
-            put(t);
+            box.addView(t);
+            put(box);
+            return box;
         }
+
+        void note(LinearLayout own, String text, boolean alarm) {
+            TextView t = ui.text(text, 16, alarm);
+            t.setTextColor(alarm ? ui.alarm() : soft());
+            t.setPadding(0, ui.dp(2), 0, 0);
+            own.addView(t);
+            down();
+        }
+
+        /** Takes a sentence off the screen again: its speaker went on, or corrected it. */
+        void remove(@Nullable View v) {
+            if (v == null) return;
+            log.removeView(v);
+            if (v == latest) latest = null;
+        }
+
+        void removeActions() { if (latestActions != null) { log.removeView(latestActions); latestActions = null; } }
 
         /** What the other person said, in this person's language, large. Later calls with the same view update it. */
         TextView addTranslation(String text) {
@@ -127,8 +146,23 @@ public class ConversationActivity extends Activity {
             LinearLayout row = ui.rowLayout();
             row.setPadding(0, ui.dp(8), 0, ui.dp(4));
             row.addView(chip(nie.translator.rtranslator.R.drawable.tt_volume_2, "jpn".equals(lang) ? "もう一度読む" : "再读一遍", v -> say(spoken, lang)));
-            latestActions = row;
-            put(row);
+            if (!"jpn".equals(lang)) {
+                latestActions = row;
+                put(row);
+                return;
+            }
+            // the other person can answer with one touch instead of speaking
+            for (PhraseBook.Phrase a : PhraseBook.ANSWERS) {
+                View b = chip(0, a.japanese, v -> answer(a));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(ui.dp(8));
+                row.addView(b, lp);
+            }
+            android.widget.HorizontalScrollView wide = new android.widget.HorizontalScrollView(ConversationActivity.this);
+            wide.setHorizontalScrollBarEnabled(false);
+            wide.addView(row);
+            latestActions = wide;
+            put(wide);
         }
 
         /** Mine only: shows my sentence in Japanese full screen and upright, for handing the phone over. */
@@ -151,10 +185,10 @@ public class ConversationActivity extends Activity {
             b.setPadding(ui.dp(14), 0, ui.dp(16), 0);
             b.setMinimumHeight(ui.dp(48));
             int c = blue ? Color.WHITE : ui.accent;
-            b.addView(ui.icon(icon, c, 20));
+            if (icon != 0) b.addView(ui.icon(icon, c, 20));
             TextView t = ui.text(label, 16, false);
             t.setTextColor(c);
-            t.setPadding(ui.dp(8), 0, 0, 0);
+            t.setPadding(icon != 0 ? ui.dp(8) : 0, 0, 0, 0);
             b.addView(t);
             b.setOnClickListener(l);
             return b;
@@ -330,7 +364,18 @@ public class ConversationActivity extends Activity {
         say("请再说一遍。", "zho");
     }
 
+    /** The other person touched an answer: my side shows and says it in Chinese. */
+    private void answer(PhraseBook.Phrase a) {
+        jaSide.addOwn("あなた：" + a.japanese);
+        String zh = "对方说：" + a.chinese;
+        zhSide.finish(zhSide.addTranslation(zh), zh);
+        lastChineseSaid = a.chinese;
+        say(a.chinese, "zho");
+        new Thread(() -> History.add(this, "对话", a.japanese, a.chinese), "tabitalk-history").start();
+    }
+
     private void say(String text, String lang) {
+        stopTail = true;                           // the microphone must not hear the phone itself
         if (tts == null || !ttsReady) return;
         if (tts.setLanguage(new CustomLocale(this, lang), this) < TextToSpeech.LANG_AVAILABLE) {
             status.setText("jpn".equals(lang) ? "手机读不了日语：请到“离线准备”下载日语朗读语音。" : "手机读不了中文。");
@@ -347,6 +392,11 @@ public class ConversationActivity extends Activity {
             if (recordingSide == side) stopRequested = true;
             return;
         }
+        if (microphoneOpen) {                      // still listening whether the last sentence goes on: that is over now
+            nextSide = side;
+            stopTail = true;
+            return;
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             status.setText("需要麦克风权限：用来听你们说话并翻译，声音只在手机里处理。");
             pendingSide = side;
@@ -356,6 +406,8 @@ public class ConversationActivity extends Activity {
         startRecording(side);
     }
 
+    private volatile boolean microphoneOpen, stopTail;
+    @Nullable private Side nextSide;               // tapped while the microphone was still open
     @Nullable private Side pendingSide;
     @Nullable private volatile String micProblem;   // why the last recording could not start, in Chinese
 
@@ -369,24 +421,49 @@ public class ConversationActivity extends Activity {
 
     private void startRecording(final Side side) {
         if (tts != null) tts.stop();
-        recording = true;
+        microphoneOpen = true;
         stopRequested = false;
+        stopTail = false;
+        nextSide = null;
+        listening(side);
+        new Thread(() -> {
+            boolean heard = capture(side);
+            main.post(() -> {
+                microphoneOpen = false;
+                if (!heard) {
+                    rest(side);
+                    status.setText(micProblem != null ? micProblem : "没听到说话。请靠近手机，再点一次按钮说。");
+                } else if (recordingSide == side) rest(side);
+                Side next = nextSide;
+                nextSide = null;
+                if (next != null && !isFinishing()) startRecording(next);
+            });
+        }, "tabitalk-conv-mic").start();
+    }
+
+    /** The microphone of one side shows that it is listening. */
+    private void listening(Side side) {
+        recording = true;
         recordingSide = side;
+        side.mic.setBusy(false);
         side.mic.setListening(true);
         side.micText.setText("jpn".equals(side.lang) ? "聞いています" : "正在听");
         status.setText("jpn".equals(side.lang) ? "正在听日语，说完自动停" : "正在听，说完自动停");
-        new Thread(() -> {
-            Turn turn = capture(side);
-            main.post(() -> {
-                recording = false;
-                recordingSide = null;
-                side.mic.setListening(false);
-                side.micText.setText(side.micLabel);
-                if (micProblem != null) status.setText(micProblem);
-                else if (turn == null) status.setText("没听到说话。请靠近手机，再点一次按钮说。");
-                else { side.mic.setBusy(true); turn.confirmed = true; turn.show(); }
-            });
-        }, "tabitalk-conv-mic").start();
+    }
+
+    private void rest(Side side) {
+        recording = false;
+        recordingSide = null;
+        side.mic.setListening(false);
+        side.micText.setText(side.micLabel);
+    }
+
+    /** The turn is over as far as anyone can tell: shows it. */
+    private void confirm(Turn t) {
+        rest(t.side);
+        t.side.mic.setBusy(true);
+        t.confirmed = true;
+        t.show();
     }
 
     /**
@@ -395,19 +472,31 @@ public class ConversationActivity extends Activity {
      */
     private final class Turn {
         final Side side;
-        final float[] audio;
+        final float[] audio;                      // null when the sentence was typed
         final int voicedFrames;
+        int voicedBefore;                         // in the part this turn goes on from
+        final java.util.concurrent.atomic.AtomicInteger fate = new java.util.concurrent.atomic.AtomicInteger(OPEN);
         volatile boolean dropped;                 // the speaker went on: forget it
         // written by the worker, read on the main thread
-        volatile String heard, soFar, result, problem;
+        volatile String heard, soFar, result, problem, warning;
         // main thread only
         boolean confirmed, heardShown, finished;
         @Nullable TextView view;
+        @Nullable LinearLayout own;
         final long stoppedAt = android.os.SystemClock.uptimeMillis();
 
         Turn(Side side, float[] audio, int voicedFrames) { this.side = side; this.audio = audio; this.voicedFrames = voicedFrames; }
 
         void later() { main.post(this::show); }
+
+        /** Off the screen: its speaker went on, or corrected it. */
+        void withdraw() {
+            dropped = true;
+            Side other = side == zhSide ? jaSide : zhSide;
+            if (finished) { side.removeActions(); other.removeActions(); }
+            side.remove(own);
+            other.remove(view);
+        }
 
         /** Brings the screen up to date with what is known. */
         void show() {
@@ -422,7 +511,11 @@ public class ConversationActivity extends Activity {
             if (heard == null) { status.setText("正在识别…"); return; }
             if (!heardShown) {
                 heardShown = true;
-                side.addOwn((fromChinese ? "你说：" : "あなた：") + heard);
+                own = side.addOwn((fromChinese ? "你说：" : "あなた：") + heard + (fromChinese ? "  ✎" : ""));
+                if (fromChinese) {
+                    own.setContentDescription("你说：" + heard + "。点一下可以改字");
+                    own.setOnClickListener(v -> correct(this));
+                }
                 status.setText("正在翻译…");
             }
             Side other = fromChinese ? jaSide : zhSide;
@@ -433,30 +526,74 @@ public class ConversationActivity extends Activity {
             if (result == null) return;
             finished = true;
             other.finish(view, result);
+            if (warning != null && own != null) side.note(own, "注意：" + warning, true);
             side.mic.setBusy(false);
             long ms = android.os.SystemClock.uptimeMillis() - stoppedAt;
             status.setText(String.format(java.util.Locale.US, "完成（%.1f 秒）", ms / 1000.0));
             Timings.record("turn", ms);
             if (fromChinese) { lastJapaneseSaid = result; zhSide.offerBig(result, heard); } else lastChineseSaid = result;
             // don't read it aloud over a turn that has already started: the microphone would hear it
-            if (autoSpeak && !recording) say(result, fromChinese ? "jpn" : "zho");
+            if (autoSpeak && !recording && fate.compareAndSet(OPEN, SPOKEN)) say(result, fromChinese ? "jpn" : "zho");
+            if (fromChinese) main.postDelayed(() -> lookBack(this), autoSpeak ? 900 : 0);
             final String h = heard, r = result;
             new Thread(() -> History.add(ConversationActivity.this, "对话", h, r), "tabitalk-history").start();
         }
     }
 
+    private static final int OPEN = 0, SPOKEN = 1, WITHDRAWN = 2;
+    private final java.util.concurrent.atomic.AtomicInteger waiting = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** 「对方看到的意思」: the Japanese, back in Chinese, under my own sentence. Gives way to anything that is being said. */
+    private void lookBack(final Turn t) {
+        if (t.dropped || isFinishing() || isDestroyed()) return;
+        try {
+            worker.execute(() -> {
+                try {
+                    String back = new AppTranslator((Global) getApplication()).backToChinese(t.result, () -> !t.dropped && !recording && waiting.get() == 0);
+                    if (back == null || back.trim().isEmpty() || back.contains("没把握")) return;
+                    final String b = back.trim();
+                    main.post(() -> {
+                        if (t.dropped || t.own == null || isDestroyed()) return;
+                        zhSide.note(t.own, "对方看到的意思：" + b, FactCheck.contradicts(t.heard, b));
+                    });
+                } catch (InterruptedException ignored) {
+                } catch (Throwable e) {
+                    Log.e(TAG, "back", e);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closed) { /* the screen was closed */ }
+    }
+
+    /** My sentence was heard wrong: change the words and have it translated again, in place of the old one. */
+    private void correct(final Turn old) {
+        if (recording || old.heard == null) return;
+        if (tts != null) tts.stop();
+        ui.edit(this, "改成你要说的话", old.heard, "重新翻译", text -> {
+            if (text.isEmpty() || text.equals(old.heard)) return;
+            stopTail = true;
+            old.withdraw();
+            Turn t = new Turn(zhSide, null, 0);
+            t.heard = text;
+            t.fate.set(OPEN);
+            if (submit(t, null)) confirm(t);
+        });
+    }
+
     private boolean submit(Turn t, @Nullable TurnTaker taker) {
         try {
-            worker.execute(() -> process(t, taker));
+            waiting.incrementAndGet();
+            worker.execute(() -> { waiting.decrementAndGet(); process(t, taker); });
             return true;
         } catch (java.util.concurrent.RejectedExecutionException closed) {
             return false;                          // the screen was closed meanwhile
         }
     }
 
-    /** Records one utterance: ends after a pause, a second tap, 25 s, or 8 s without any speech. */
-    @Nullable
-    private Turn capture(Side side) {
+    /**
+     * Records one utterance: ends after a pause, a second tap, 25 s, or 8 s without any speech. Then listens on for a
+     * moment: people think in the middle of a sentence, and what they add belongs to it. False when nothing was said.
+     */
+    private boolean capture(Side side) {
         micProblem = null;
         Global g = (Global) getApplication();
         VadSilero vad = g.getVad();
@@ -467,64 +604,103 @@ public class ConversationActivity extends Activity {
                     AudioFormat.ENCODING_PCM_16BIT, Math.max(min, FRAME * 2 * 8));
         } catch (SecurityException e) {
             micProblem = "没有麦克风权限：请在手机“设置 → 应用 → 旅日通 → 权限”里打开麦克风。";
-            return null;
+            return false;
         }
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
             rec.release();
             micProblem = "麦克风被占用：请关掉“收听”或其他录音的应用。";
-            return null;
+            return false;
         }
-        final Turn[] started = {null};             // begun at the last pause
-        final TurnTaker[] self = {null};
-        // Whisper is shared with other screens and slow: only the downloaded recognisers begin early
-        final boolean early = !Asr.usesWhisper(g, side.lang);
-        TurnTaker taker = self[0] = new TurnTaker(RATE, FRAME, new TurnTaker.Early() {
-            @Override public void onPause(float[] piece, int voiced) {
-                if (!early) return;
-                Turn t = new Turn(side, piece, voiced);
-                if (submit(t, self[0])) started[0] = t;
-            }
-            @Override public void onResume() {
-                if (started[0] != null) started[0].dropped = true;
-                started[0] = null;
-            }
-        });
-        short[] frame = new short[FRAME];
-        long began = System.currentTimeMillis();
-        float[] result = null;
+        boolean any = false;
         rec.startRecording();
         try {
-            int k = 0;
-            while (!stopRequested) {
-                int n = 0;
-                while (n < FRAME) {
-                    int r = rec.read(frame, n, FRAME - n);
-                    if (r <= 0) break;
-                    n += r;
-                }
-                if (n < FRAME) break;
-                if (k++ % 2 == 0) {
-                    final double loud = LoudnessGate.rms(frame);
-                    main.post(() -> side.mic.setLevel(loud));
-                }
-                boolean speech = vad != null && vad.isSpeech(frame);
-                result = taker.offer(frame, speech);
-                if (result != null) break;
-                if (!taker.segmenter.isInSpeech() && System.currentTimeMillis() - began > 8000) break;
+            Turn before = null;
+            TurnTaker[] taker = {null};
+            while (true) {
+                Turn t = listen(rec, vad, g, side, before, taker);
+                if (t == null) break;
+                any = true;
+                final Turn done = t;
+                main.post(() -> confirm(done));
+                if (stopRequested) break;          // the owner ended it with a tap: nothing more comes
+                before = t;
             }
-            if (result == null) result = taker.segmenter.flush();
         } catch (Throwable t) {
             Log.e(TAG, "capture", t);
         } finally {
             try { rec.stop(); } catch (Throwable ignored) { }
             rec.release();
         }
+        return any;
+    }
+
+    /**
+     * One turn from the open microphone. With {@code before} it waits only {@link TurnTaker#GOES_ON_MS}, and only until
+     * that turn is read aloud; the turn returned then holds both parts and takes the place of {@code before}.
+     */
+    @Nullable
+    private Turn listen(AudioRecord rec, @Nullable VadSilero vad, Global g, Side side, @Nullable Turn before, TurnTaker[] last) {
+        final Turn[] started = {null};             // begun at the last pause
+        final TurnTaker[] self = {null};
+        final boolean[] taken = {before == null};
+        // Whisper is shared with other screens and slow: only the downloaded recognisers begin early
+        final boolean early = !Asr.usesWhisper(g, side.lang);
+        TurnTaker.Early e = new TurnTaker.Early() {
+            @Override public void onPause(float[] piece, int voiced) {
+                if (!early || !taken[0]) return;
+                Turn t = turn(side, before, piece, voiced);
+                if (submit(t, self[0])) started[0] = t;
+            }
+            @Override public void onResume() {
+                if (started[0] != null) started[0].dropped = true;
+                started[0] = null;
+            }
+        };
+        TurnTaker taker = self[0] = before == null ? new TurnTaker(RATE, FRAME, e) : last[0].after(e);
+        last[0] = taker;
+        short[] frame = new short[FRAME];
+        long began = System.currentTimeMillis();
+        float[] result = null;
+        int k = 0;
+        while (!stopRequested) {
+            if (!taken[0] && (stopTail || k * FRAME * 1000 / RATE > TurnTaker.GOES_ON_MS && !taker.segmenter.isInSpeech())) return null;
+            int n = 0;
+            while (n < FRAME) {
+                int r = rec.read(frame, n, FRAME - n);
+                if (r <= 0) break;
+                n += r;
+            }
+            if (n < FRAME) break;
+            if (k++ % 2 == 0 && taken[0]) {
+                final double loud = LoudnessGate.rms(frame);
+                main.post(() -> side.mic.setLevel(loud));
+            }
+            boolean speech = vad != null && vad.isSpeech(frame);
+            result = taker.offer(frame, speech);
+            if (!taken[0] && taker.goesOn()) {
+                if (!before.fate.compareAndSet(OPEN, WITHDRAWN)) return null;   // it is being read aloud already
+                taken[0] = true;
+                before.dropped = true;
+                main.post(() -> { before.withdraw(); listening(side); });
+            }
+            if (result != null) break;
+            if (before == null && !taker.segmenter.isInSpeech() && System.currentTimeMillis() - began > 8000) break;
+        }
+        if (!taken[0]) return null;
+        if (result == null) result = taker.segmenter.flush();
+        if (result == null && before != null) result = new float[0];             // taken over already: at least the first part
         if (result == null) { if (started[0] != null) started[0].dropped = true; return null; }
         int voiced = taker.segmenter.lastVoicedFrames;
         if (started[0] != null && !started[0].dropped && started[0].voicedFrames == voiced) return started[0];
         if (started[0] != null) started[0].dropped = true;
-        Turn t = new Turn(side, result, voiced);
+        Turn t = turn(side, before, result, voiced);
         return submit(t, null) ? t : null;
+    }
+
+    private Turn turn(Side side, @Nullable Turn before, float[] piece, int voiced) {
+        Turn t = new Turn(side, before == null ? piece : TurnTaker.join(before.audio, piece), voiced);
+        if (before != null) t.voicedBefore = before.voicedFrames + before.voicedBefore;
+        return t;
     }
 
     /** Speech → text → translation, reported to the turn step by step. Runs on the worker. */
@@ -534,7 +710,8 @@ public class ConversationActivity extends Activity {
         boolean fromChinese = "zho".equals(turn.side.lang);
         String from = turn.side.lang, to = fromChinese ? "jpn" : "zho";
         try {
-            boolean whisper = Asr.usesWhisper(g, from);
+            boolean typed = turn.audio == null;
+            boolean whisper = !typed && Asr.usesWhisper(g, from);
             // only Whisper needs the app's engine to be loaded; the downloaded recognisers load themselves
             if (whisper && !Asr.waitReady(g, 30000)) {
                 turn.problem = "语音识别模型还没加载好：请稍等一会儿再试。";
@@ -542,8 +719,8 @@ public class ConversationActivity extends Activity {
                 return;
             }
             turn.later();
-            String heard = Asr.recognize(g, turn.audio, from);
-            boolean noise = heard == null || heard.isEmpty() || ListenEngine.isNoise(heard, whisper, turn.voicedFrames * FRAME * 1000 / RATE);
+            String heard = typed ? turn.heard : Asr.recognize(g, turn.audio, from);
+            boolean noise = !typed && (heard == null || heard.isEmpty() || ListenEngine.isNoise(heard, whisper, (turn.voicedFrames + turn.voicedBefore) * FRAME * 1000 / RATE));
             if (taker != null) taker.heardAtPause(turn.voicedFrames, noise ? "" : heard, from);
             if (turn.dropped) return;
             if (noise) {
@@ -560,7 +737,10 @@ public class ConversationActivity extends Activity {
             });
             if (turn.dropped) return;
             if (out == null || out.trim().isEmpty()) turn.problem = "翻译失败了，请再说一次。";
-            else turn.result = out.trim();
+            else {
+                turn.warning = fromChinese ? AppTranslator.warningFor(heard) : null;
+                turn.result = out.trim();
+            }
             turn.later();
         } catch (InterruptedException ignored) {
         } catch (Throwable t) {

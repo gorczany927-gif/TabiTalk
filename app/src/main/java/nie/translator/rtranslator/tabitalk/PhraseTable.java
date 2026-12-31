@@ -56,7 +56,23 @@ public final class PhraseTable {
         if (n.length() >= 2 && !target.isEmpty()) pairs.add(new String[]{n, target});
     }
 
-    public int size() { return pairs.size(); }
+    /**
+     * A sentence of the owner: only the very words count, because one letter changes what is meant (这里面有芒果吗 / 苹果吗) and
+     * the owner could not see from the Japanese that it was changed. Little words around it do not matter.
+     */
+    public void addExact(String source, String target) {
+        String n = core(normalize(source));
+        if (n.length() >= 2 && !target.isEmpty()) exact.putIfAbsent(n, target);
+    }
+
+    private final java.util.Map<String, String> exact = new java.util.HashMap<>();
+
+    static String core(String n) {
+        String s = n.replaceFirst("^(请问一下|请问|那个|麻烦|嗯)(?=..)", "").replaceFirst("(?<=..)[啊呀呢哦]$", "");
+        return s.isEmpty() ? n : s;
+    }
+
+    public int size() { return pairs.size() + exact.size(); }
 
     static String normalize(String s) {
         String n = Normalizer.normalize(s, Normalizer.Form.NFKC);
@@ -79,6 +95,8 @@ public final class PhraseTable {
         if (m.matches()) return "下一站是" + m.group(1);
         String n = normalize(t);
         if (n.length() < 2) return null;
+        String same = exact.get(core(n));
+        if (same != null) return same;
         String best = null;
         int bestD = Integer.MAX_VALUE;
         for (String[] p : pairs) {

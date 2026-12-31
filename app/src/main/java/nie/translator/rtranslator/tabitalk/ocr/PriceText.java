@@ -81,6 +81,14 @@ public final class PriceText {
         return total + cur;
     }
 
+    private static final Pattern AT_END = Pattern.compile("^(.*[ぁ-んァ-ヺー一-龠々)）\\]】])[\\s.…‥・·･:：]*((?:[¥￥]\\s*\\d[\\d,.]*|\\d[\\d,.]*\\s*円)(?:\\s*[(（]?(?:税込|税抜|税別)[)）]?)?)$");
+
+    /** 「味付玉子ラーメン700円」: the price at the end of the dish's own line, or null. */
+    public static String inLine(String text) {
+        Matcher m = AT_END.matcher(digitsAtEnd(Normalizer.normalize(text, Normalizer.Form.NFKC).trim()));
+        return m.matches() ? of(m.group(2)) : null;
+    }
+
     /** 「生姜焼定食一二〇〇円」 → 「生姜焼定食 1200円」; text without a kanji price at its end is unchanged. */
     public static String digitsAtEnd(String text) {
         Matcher m = KANJI_AT_END.matcher(text);

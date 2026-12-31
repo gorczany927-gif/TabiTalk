@@ -35,7 +35,13 @@ final class PhotoRows {
         final T main;
         final List<String> prices = new ArrayList<>();
         final List<T> notes = new ArrayList<>();
+        /** The price stood at the end of the dish's own line and is shown at the right instead of behind the Chinese. */
+        boolean priceInText;
         Row(T main) { this.main = main; }
+
+        String chinese(String translation) {
+            return priceInText && translation != null ? translation.replaceFirst("\\s*[¥￥]?\\s*\\d[\\d,.]*\\s*(?:円|日元|元)?\\s*(?:[(（](?:税込|含税)[)）])?$", "") : translation;
+        }
     }
 
     /** A price read with less certainty than this is not shown as a number: 一二〇〇 and 二二〇〇 differ by one stroke. */
@@ -60,7 +66,12 @@ final class PhotoRows {
             if (inside != null) r.prices.add(l.confidence() < SURE_PRICE ? UNSURE_PRICE : inside);
         }
         List<Row<T>> out = new ArrayList<>();
-        for (T l : byColumn(texts)) out.add(rows.get(l));
+        for (T l : byColumn(texts)) {
+            Row<T> r = rows.get(l);
+            String own = r.prices.isEmpty() ? PriceText.inLine(l.text()) : null;
+            if (own != null) { r.prices.add(l.confidence() < SURE_PRICE ? UNSURE_PRICE : own); r.priceInText = true; }
+            out.add(r);
+        }
         return out;
     }
 

@@ -124,7 +124,8 @@ public class PhotoTranslateActivity extends Activity {
         }
         batch(global).translateAll(texts, "jpn", "zho", new TranslationBatch.Listener() {
             @Override public void onResult(int k, String original, String translation, boolean fromCache) {
-                labels.get(index.get(k)).translation = translation == null ? "（没译出来）" : translation;
+                PhotoOverlayView.Label l = labels.get(index.get(k));
+                l.translation = nie.translator.rtranslator.tabitalk.ocr.PriceText.isPrice(l.original) ? PhotoRows.price(l) : translation == null ? "（没译出来）" : translation;
                 onEach.run();
             }
             @Override public boolean isCancelled() { return cancelled.getAsBoolean(); }
@@ -371,7 +372,7 @@ public class PhotoTranslateActivity extends Activity {
                     return;
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
-                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, MenuDictionary.fixReading(b.text()), b.minConfidence()));
+                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.box(), b.vertical, MenuDictionary.fixReading(b.text()), b.minConfidence()));
                 main.post(() -> { if (myRun == runId) { overlay.setLabels(labels); results.show(labels); } });
                 final int total = labels.size();
                 final int[] done = {0};

@@ -175,8 +175,31 @@ public final class PriceLayout {
                 owner.remove(b);
             }
         }
+        if (buttons) underSmallPrint(items, prices, owner);
         columns(items, prices, owner);
         return owner;
+    }
+
+    /**
+     * On a ticket machine a line too small to read (280g) often stands between the name and the price. A price without a dish
+     * takes the name above it when that name has no price yet and nothing else that is a name or a price stands between.
+     */
+    private static <T extends Item> void underSmallPrint(List<T> items, List<T> prices, Map<T, T> owner) {
+        for (T p : prices) {
+            if (p.isVertical() || owner.containsKey(p)) continue;
+            T best = null;
+            double near = 3.6;
+            for (T t : items) {
+                if (t == p || t.isVertical() || PriceText.isPrice(t.text()) || !isName(t)) continue;
+                double[] d = from(t, p);
+                double h = Math.min(letter(t), letter(p)), gap = (d[1] - t.box().height() / 2 - p.box().height() / 2) / h;
+                double over = Math.min(t.box().width() / 2, d[0] + p.box().width() / 2) - Math.max(-t.box().width() / 2, d[0] - p.box().width() / 2);
+                if (gap < 0 || gap >= near || over < 0.6 * Math.min(p.box().width(), t.box().width()) || letter(t) < 0.6 * letter(p)) continue;
+                near = gap;
+                best = t;
+            }
+            if (best != null && !owner.containsValue(best)) owner.put(p, best);
+        }
     }
 
     /**

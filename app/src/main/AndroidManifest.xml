@@ -138,6 +138,11 @@
             android:exported="false"
             android:label="常用语" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.TextTranslateActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="文字翻译" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.ConversationActivity"
             android:exported="false"
             android:screenOrientation="portrait"

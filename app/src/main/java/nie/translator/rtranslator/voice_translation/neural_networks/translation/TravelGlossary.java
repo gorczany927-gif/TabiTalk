@@ -196,7 +196,42 @@ public final class TravelGlossary {
             {"游乐项目", "アトラクション"},
             {"项目要排", "アトラクションに並ぶ時間"},
             {"落在", "置き忘れる"},
+            // round 6: words that came out wrong or were left out in everyday speech, and their neighbours
+            {"后天", "明後日"}, {"大后天", "しあさって"}, {"前天", "一昨日"}, {"大蒜", "にんにく"}, {"蒜", "にんにく"}, {"芥末", "わさび"},
+            {"放题", "食べ放題"}, {"饮料放题", "飲み放題"}, {"微信支付", "WeChat Pay"}, {"支付宝", "アリペイ"}, {"银联", "銀聯"},
+            {"拉肚子的药", "下痢止め"}, {"止泻药", "下痢止め"}, {"拉肚子", "下痢"}, {"晕车药", "酔い止め"}, {"退烧药", "解熱剤"}, {"止痛药", "痛み止め"}, {"感冒药", "風邪薬"},
+            {"礼物", "プレゼント"}, {"零钱", "お釣り"}, {"小票", "レシート"}, {"塑料袋", "レジ袋"}, {"门票", "チケット"}, {"背包", "バッグ"},
+            {"充值", "チャージ"}, {"储物柜", "コインロッカー"}, {"寄存", "預ける"}, {"登机牌", "搭乗券"}, {"海关", "税関"}, {"打折", "割引"}, {"含税", "税込み"}, {"有货", "在庫がある"},
+            {"手办", "フィギュア"}, {"扭蛋", "ガチャガチャ"}, {"限量", "限定"}, {"快速通票", "エクスプレスパス"}, {"快速票", "エクスプレスパス"}, {"押金", "デポジット"}, {"房卡", "カードキー"},
+            {"转换插头", "変換プラグ"}, {"吹风机", "ドライヤー"}, {"前台", "フロント"}, {"双床", "ツイン"}, {"大床", "ダブルベッド"}, {"加床", "エキストラベッド"},
+            {"末班车", "終電"}, {"首班车", "始発"}, {"靠窗", "窓側"}, {"靠过道", "通路側"}, {"后备箱", "トランク"}, {"对号座", "指定席"}, {"不对号", "自由席"}, {"几号线", "何線"}, {"哪条线", "何線"}, {"几号站台", "何番線"},
+            {"续杯", "おかわり"}, {"拼桌", "相席"}, {"儿童椅", "子供用の椅子"}, {"婴儿车", "ベビーカー"}, {"尿布", "おむつ"}, {"尿不湿", "おむつ"}, {"热水", "お湯"}, {"生啤", "生ビール"}, {"中文菜单", "中国語のメニュー"},
+            {"套餐", "セット"}, {"加热", "温める"}, {"收银台", "レジ"}, {"试衣间", "試着室"}, {"保质期", "賞味期限"}, {"队尾", "最後尾"}, {"整理券", "整理券"}, {"寄到", "送る"}, {"快递", "宅配便"},
     };
+
+    private static final java.util.regex.Pattern SHORT_NUMBER = java.util.regex.Pattern.compile("([一二两三四五六七八九])(万|千|百)([一二三四五六七八九])(?![十百千万点号楼层个月])");
+
+    /**
+     * Words of everyday speech put the way they are written, before the model sees them: 一千二 is 1200, 借过 asks people to
+     * make way, a 包 one carries is a 背包, and medicine is not eaten in Japanese.
+     */
+    static String spokenChinese(String t) {
+        java.util.regex.Matcher m = SHORT_NUMBER.matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            int a = m.group(1).equals("两") ? 2 : "〇一二三四五六七八九".indexOf(m.group(1)), b = "〇一二三四五六七八九".indexOf(m.group(3));
+            int unit = m.group(2).equals("万") ? 10000 : m.group(2).equals("千") ? 1000 : 100;
+            m.appendReplacement(sb, Integer.toString(a * unit + b * unit / 10));
+        }
+        t = m.appendTail(sb).toString();
+        t = t.replaceAll("借过一?下?", "请让我过去一下").replaceAll("找错钱了?|钱找错了|找错了钱", "找的零钱不对").replaceAll("送人的|要送人", "是送人的礼物")
+                .replaceAll("微信(付款?|支付|扫码)", "微信支付付款").replaceAll("里头", "里面").replaceAll("包不包(在里面|含在内)?", "包含在内吗")
+                .replaceAll("(?<![面书钱红打沙荷手背挎一二两三四五六七八九十几个小大腰豆汤肉])包(?=(可以|能|要|太|放|丢|落|忘|在|被|是|很|得|坏|带|不能))", "背包").replaceAll("(我|他|她|这|那)的包(?![子装括含])", "$1的背包")
+                .replaceAll("(?<![门车机船彩钞发邮选小张指席座程月])票(?=(丢|没|找不|在|弄|能|可以|买|多少|怎么|要|是|，))", "门票");
+        if (t.matches("(?s).*(药|怀孕|孕妇|哺乳|片|粒|胶囊|空腹|饭前|饭后).*")) t = t.replaceAll("能吃(?=吗|么|$|，|。|？)", "能服用").replaceAll("(一天|一次|每天|每次)吃", "$1服用").replaceAll("怎么吃(?=$|，|。|？)", "怎么服用");
+        if (t.matches("(?s).*(身高|厘米|一米|过山车|项目|孩子多高).*")) t = t.replaceAll("(能|可以)坐(?=吗|么|$|，|。|？|得|不)", "$1乘坐");
+        return t;
+    }
 
     private static final java.util.regex.Pattern METRES = java.util.regex.Pattern.compile("(?<![0-9〇一二两三四五六七八九十百千.])([1一])米([0-9〇一二三四五六七八九]{1,2})(?![0-9〇一二三四五六七八九十百千]|米|左右的?距离|远|外|处|开外)");
 
@@ -439,8 +474,10 @@ public final class TravelGlossary {
         if (isSimplifiedChinese(tgtLanguage)) tgtLangZhName = "简体中文";
         // a traveller speaks to staff: polite です/ます form (「我的护照丢了」 came out as なくなってしまった)
         if (isChinese(srcLanguage) && isJapanese(tgtLanguage)) tgtLangZhName = tgtLangZhName + "（用です・ます礼貌体）";
+        boolean spoken = isChinese(srcLanguage);
         boolean noHints = false;   // the translator may hand over one sentence of a longer text
         for (String t : noHintsFor) if (t.contains(text)) { noHints = true; break; }
+        if (spoken && isJapanese(tgtLanguage)) text = spokenChinese(text);
         List<String[]> terms = noHints ? new ArrayList<>() : termsFor(text, srcLanguage, tgtLanguage);
         if (isJapanese(srcLanguage)) {
             // numbers inside a dictionary term (「お一人様一点限り」) keep their kanji, so the term still matches
@@ -450,7 +487,7 @@ public final class TravelGlossary {
             terms = withNumbers(text, terms);
             if (!noHints) terms = withPatterns(text, terms);
         }
-        if (isChinese(srcLanguage)) text = heights(text);
+        if (spoken) text = heights(text);
         if (terms.isEmpty()) {
             return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;
         }
