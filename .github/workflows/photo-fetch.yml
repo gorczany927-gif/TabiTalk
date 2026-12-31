@@ -10,12 +10,13 @@ jobs:
   fetch:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v4
-      - env: { GH_TOKEN: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", PART: "${{ matrix.part }}" }
         run: |
           pip install -q pillow
-          export S=$(cat ci/photos/run.txt) OUT="$RUNNER_TEMP/out"; export RUN_NAME="photos-$S"; mkdir -p "$OUT"
+          export S=$(cat ci/photos/run.txt) OUT="$RUNNER_TEMP/out"; export RUN_NAME="photos-$S-$PART"; mkdir -p "$OUT"
           ( while sleep 45; do bash ci/phone/publish.sh >/dev/null 2>&1; done ) &
           timeout 2100 python3 "ci/photos/$S.py" 2>&1 | tee "$OUT/photo.log"
           kill %1; bash ci/phone/publish.sh
