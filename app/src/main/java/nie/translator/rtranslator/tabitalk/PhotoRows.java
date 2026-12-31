@@ -39,6 +39,11 @@ final class PhotoRows {
         boolean priceInText;
         Row(T main) { this.main = main; }
 
+        /** Small print without the price that is shown at the right already: 「（使用…扇贝）... 420円」. */
+        String note(PriceLayout.Item n, String translation) {
+            return translation == null || PriceLayout.priceInNote(n.text()) == null ? translation : translation.replaceFirst("[\\s.…‥・·･]*[¥￥]?\\s*\\d[\\d,.]*\\s*(?:円|日元|元)?$", "");
+        }
+
         String chinese(String translation) {
             return priceInText && translation != null ? translation.replaceFirst("\\s*[¥￥]?\\s*\\d[\\d,.]*\\s*(?:円|日元|元)?\\s*(?:[(（](?:税込|含税)[)）])?$", "") : translation;
         }

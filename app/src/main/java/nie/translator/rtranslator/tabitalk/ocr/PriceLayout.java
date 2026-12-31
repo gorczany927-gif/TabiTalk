@@ -94,7 +94,9 @@ public final class PriceLayout {
         double[] d = from(name, price);
         if (Math.abs(d[1]) > 0.55 * h) return Double.NaN;
         double gap = (d[0] - name.box().width() / 2 - price.box().width() / 2) / h;
-        return gap < -0.5 ? Double.NaN : Math.max(0, gap);
+        // 「……280円」: the dots reach into the name
+        boolean dots = price.text().trim().matches("^[…‥・·･.].*");
+        return gap < (dots ? -0.9 : -0.5) ? Double.NaN : Math.max(0, gap);
     }
 
     /** Distance from the name down to the price under it, in letters; NaN when the price is not under it. */

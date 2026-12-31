@@ -279,6 +279,9 @@ public class PhraseBookActivity extends Activity {
                 Button b = ui.smallButton(a.japanese);
                 b.setTextSize(17);
                 b.setOnClickListener(v -> answered(a));
+                b.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+                b.setMaxLines(1);
+                b.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(50), 1f);
                 lp.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
                 line.addView(b, lp);

@@ -189,7 +189,7 @@ final class PhotoResultList extends ScrollView {
         r.zh.setTextColor(t == null || PhotoTranslateActivity.TOO_BLURRY.equals(t) ? ui.secondary : ui.foreground);
         if (r.small != null) {
             StringBuilder sb = new StringBuilder();
-            for (PhotoOverlayView.Label n : r.notes) if (n.translation != null && !PhotoTranslateActivity.TOO_BLURRY.equals(n.translation)) sb.append(sb.length() > 0 ? "\n" : "").append(n.translation);
+            for (PhotoOverlayView.Label n : r.notes) if (n.translation != null && !PhotoTranslateActivity.TOO_BLURRY.equals(n.translation)) sb.append(sb.length() > 0 ? "\n" : "").append(r.row.note(n, n.translation));
             r.small.setText(sb);
             r.small.setVisibility(sb.length() > 0 ? VISIBLE : GONE);
         }

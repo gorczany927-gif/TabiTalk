@@ -444,7 +444,7 @@ public class PhotoTranslateActivity extends Activity {
         for (PhotoRows.Row<PhotoOverlayView.Label> r : PhotoRows.of(labels)) {
             if (r.main.translation == null || r.prices.isEmpty() && PhotoRows.isLeftover(r.main, r.main.translation)) continue;
             sb.append(r.chinese(r.main.translation));
-            for (PhotoOverlayView.Label n : r.notes) if (n.translation != null) sb.append(' ').append(n.translation);
+            for (PhotoOverlayView.Label n : r.notes) if (n.translation != null) sb.append(' ').append(r.note(n, n.translation));
             for (String p : r.prices) sb.append("  ").append(p);
             sb.append('\n');
         }
