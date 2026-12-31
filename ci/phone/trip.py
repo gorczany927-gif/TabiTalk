@@ -113,7 +113,7 @@ start("tabitalk.ListenActivity"); tap("^停止$", scroll=False); shot("收听停
 # round 6: type a sentence, look at what the other person understands, correct it; a phrase with a blank and an answer
 start("tabitalk.TextTranslateActivity", "--es text '我们两个人不要放葱'"); s = wait_for("对方看到的意思|翻译出错|没有译出来", 240, 4, "text"); shot("文字翻译-结果"); check("对方看到的意思" in texts(), "文字翻译：译文下面有“对方看到的意思”", s[-120:])
 tap("给对方看", scroll=False); time.sleep(6); shot("给对方看大字"); check(find("^はい$"), "大字页有对方回答的按钮"); tap("^あります$", scroll=False); time.sleep(3); shot("对方回答"); check("对方回答：有" in texts(), "对方点了回答，显示中文"); back(); back()
-start("tabitalk.PhraseBookActivity"); time.sleep(2); shot("常用语"); tap("搜一句", scroll=False); sh("input text wifi"); time.sleep(3); shot("常用语-搜索"); check("Wi-Fi 密码是什么" in texts(), "常用语能搜到", texts()[:160]); back()
+start("tabitalk.PhraseBookActivity"); time.sleep(2); shot("常用语"); tap("搜一句", scroll=False); sh("input text wifi"); time.sleep(1); sh("input keyevent 62"); time.sleep(2); shot("常用语-搜索"); check("Wi-Fi 密码是什么" in texts(), "常用语能搜到", texts()[:160]); back()
 start("tabitalk.PhraseBookActivity"); tap("^餐厅$", scroll=False); time.sleep(1); tap("^这个请给我"); time.sleep(4); tap("^三个$", scroll=False); time.sleep(3); shot("常用语-换数量"); check("三つ" in texts(), "点一下换数量", texts()[:120]); back()
 start("tabitalk.PhraseBookActivity"); time.sleep(2); shot("常用语-最近用过"); check("最近用过" in texts() and "三个" in texts(), "最近用过的排在最前"); back()
 # the pages that came from upstream, in the app's colours

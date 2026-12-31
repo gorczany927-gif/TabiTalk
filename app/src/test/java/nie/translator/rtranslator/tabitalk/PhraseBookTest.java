@@ -47,6 +47,7 @@ public class PhraseBookTest {
             for (PhraseBook.Hit h : PhraseBook.search(w[0])) found |= h.phrase.chinese(h.option).equals(w[1]);
             assertTrue(w[0], found);
         }
+        assertTrue(PhraseBook.search("WiFi").get(0).phrase.chinese.startsWith("Wi-Fi"));
         assertTrue(PhraseBook.search("量子力学").isEmpty());
     }
 
