@@ -152,8 +152,8 @@ final class PhotoResultList extends ScrollView {
         }
         words.addView(r.ja);
         top.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout end = ui.column();
-        end.setGravity(Gravity.END);
+        LinearLayout end = ui.rowLayout();      // side by side: a menu shows more dishes at a time
+        end.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         top.addView(end);
         if (!row.prices.isEmpty()) {
             boolean unsure = row.prices.contains(PhotoRows.UNSURE_PRICE);
