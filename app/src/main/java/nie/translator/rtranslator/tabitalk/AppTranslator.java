@@ -184,6 +184,7 @@ final class AppTranslator implements MenuEngine.Sure {
         } else if (isJa(to) && whole && s.matches("(?s).*[をは]")) {
             s += s.endsWith("を") ? "お願いします。" : "？";      // もう一杯同じものを
         }
+        if (isJa(to)) s = s.replace("ご飢", "ご飯");             // one stroke group away in the model's vocabulary
         return s;
     }
 

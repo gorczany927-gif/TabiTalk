@@ -211,6 +211,7 @@ public final class DeviceTest {
         int[] chars = new int[2];
         int n = 0;
         long audioMs = 0, workMs = 0;
+        final int addedBefore = SherpaAsr.ADDED.get();
         StringBuilder byCond = new StringBuilder();
         java.util.Map<String, double[]> cond = new java.util.LinkedHashMap<>();
         for (String[] t : readTsv("devicetest/asr/asr.tsv")) {
@@ -238,7 +239,7 @@ public final class DeviceTest {
         double ja = pct(errs[0], chars[0]), zh = pct(errs[1], chars[1]);
         boolean pass = n > 0 && ja <= 20 && zh <= 25;
         report.add(L + "语音识别（" + n + " 段录音）", pass ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, workMs / Math.max(1, n),
-                "日语错字 " + ja + "%，中文错字 " + zh + "%，处理速度 " + String.format(Locale.US, "%.2f", rtf) + " 倍实时（越小越快）。分场景：" + byCond.toString().trim());
+                "日语错字 " + ja + "%，中文错字 " + zh + "%，处理速度 " + String.format(Locale.US, "%.2f", rtf) + " 倍实时（越小越快），第二个日语识别补回 " + (SherpaAsr.ADDED.get() - addedBefore) + " 字。分场景：" + byCond.toString().trim());
         scores.append("dt_asr=ja:").append(ja).append(",zh:").append(zh).append(",rtf:").append(String.format(Locale.US, "%.2f", rtf))
                 .append(',').append(byCond.toString().trim().replace(' ', ',').replace("%", "")).append('\n');
     }
@@ -256,7 +257,10 @@ public final class DeviceTest {
         final long[] stallUntil = {0};
         final java.util.concurrent.atomic.AtomicInteger translatedCount = new java.util.concurrent.atomic.AtomicInteger();
         ListenEngine.Recognizer asr = new ListenEngine.Recognizer() {
-            @Override public String recognize(float[] audio) throws Exception { return Asr.recognize(g, audio, "jpn"); }
+            @Override public String recognize(float[] audio) throws Exception {
+                String t = better ? SherpaAsr.japanese(ctx).recognize(audio) : null;      // as 收听 does
+                return t != null ? t : Asr.recognize(g, audio, "jpn");
+            }
             @Override public boolean inventsTextInNoise() { return !better; }
         };
         ListenEngine.Translator mt = ja -> {
@@ -269,6 +273,8 @@ public final class DeviceTest {
         };
         com.konovalov.vad.silero.VadSilero vad = g.getVad();
         ListenEngine engine = new ListenEngine(sr, frame, pipe, f -> vad != null && vad.isSpeech(f), asr, mt, ui);
+        final SherpaAsr multi = SherpaAsr.chinese(ctx);
+        if (better && multi.isInstalled() && "SenseVoice".equals(multi.engineName())) engine.setSecondOpinion(multi::recognizeAnyLanguage);
         engine.start(9001);
         long[] starts = new long[3];
         List<short[]> frames = new ArrayList<>();

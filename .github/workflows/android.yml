@@ -116,6 +116,12 @@ jobs:
             $S/tabitalk/TranslationBatch.java $S/tabitalk/PhotoRows.java $S/voice_translation/neural_networks/translation/TravelGlossary.java ci/PhotoList.java
           java -Dfile.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" nie.translator.rtranslator.tabitalk.PhotoList app/src/main/assets ci/realset2/lines "$W/none" "$W/missing" "$W/list.txt"
           python ci/realset2/score.py ci/realset2/truth.txt ci/realset2/SOURCES.tsv "$W/list.txt" --gate 100 6
+      - name: Two recognisers become one sentence, right Chinese stays (gate)
+        # what the recognisers wrote is kept in ci/heard/kept
+        run: |
+          W="$RUNNER_TEMP/list"; mkdir -p "$W/heard"
+          javac -encoding UTF-8 -nowarn -d "$W/heard" -sourcepath app/src/main/java ci/HeardJoin.java ci/HeardFix.java
+          python ci/heard/gate.py "$W/heard" app/src/main/assets
       - name: Critical facts (gate) and travel scenes (report)
         env:
           HYMT_FAST: ${{ runner.temp }}/hymt3

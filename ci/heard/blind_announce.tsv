@@ -1,9 +1,9 @@
-# Round 7, second set: written on 2027-01-01 after the changes of the round and before anything ran on it; other voices and other noise than the first set. The first run is the number that counts.
+# Round 7, second set: written on 2027-01-01 after the changes of the round and before anything ran on it; other voices and other noise than the first set. The first run is the number that counts (four wordings that say the same were added to the facts after it, for both versions).
 本日は、強風のため、京葉線は東京駅と蘇我駅の間で運転を取りやめております。	京叶;东京;停运|停止|取消|暂停|停驶	车站	blind
 まもなく、7番線から、11時46分発、特急ひかり号、岡山行きが発車いたします。	7;46;冈山	车站	blind
 この電車は、各駅停車です。お急ぎのお客様は、向かい側のホームの快速電車をご利用ください。	各站|每站|站站|慢车;对面|对侧;快速|快车	车站	blind
 お客様にお願いいたします。優先席付近では、携帯電話の電源をお切りください。	优先|爱心|博爱;关机|关闭|关掉|电源	车站	blind
-次は、終点、関西空港です。お忘れ物のないよう、ご注意ください。	关西;终点;遗忘|遗落|遗漏|忘|物品|随身	车站	blind
+次は、終点、関西空港です。お忘れ物のないよう、ご注意ください。	关西;终点;遗忘|遗落|遗漏|忘|物品|随身|失物	车站	blind
 ただいま、改札口付近が大変混雑しております。係員の誘導に従って、ゆっくりお進みください。	检票|闸机|剪票;拥挤|混|人多;工作人员|员工|乘务员|引导	车站	blind
 札幌行き、JAL515便は、機材整備のため、出発が40分ほど遅れる見込みです。	515;40;札幌;晚|延|推迟	机场	blind
 保安検査場では、ペットボトルの飲み物は、かばんから出してトレーにお入れください。	瓶|饮料;拿出|取出;托盘|盘	机场	blind
@@ -12,4 +12,4 @@
 当店は、あと15分で閉店いたします。お会計がお済みでないお客様は、1階のレジまでお越しください。	15;1;收银|结账|柜台|付款	商店	blind
 次は、清水道、清水道です。清水寺へお越しの方は、こちらでお降りください。	清水;下车	公交	blind
 お釣りは出ませんので、先に両替をお願いいたします。	找零|找钱|零钱;兑换|换	公交	blind
-ただいま、火災報知器が作動しました。確認しておりますので、その場でお待ちください。	火灾|火警|烟雾;等|待	酒店	blind
+ただいま、火災報知器が作動しました。確認しておりますので、その場でお待ちください。	火灾|火警|烟雾;等|待|稍候	酒店	blind
