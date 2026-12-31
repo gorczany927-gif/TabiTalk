@@ -105,9 +105,7 @@ public final class OcrEngine implements Closeable {
 
     public OcrEngine(String detModelPath, String recModelPath, InputStream dictionary, int threads) throws OrtException, IOException {
         env = OrtEnvironment.getEnvironment();
-        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
-        o.setIntraOpNumThreads(threads);
-        o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        OrtSession.SessionOptions o = options(threads);
         det = env.createSession(detModelPath, o);
         rec = env.createSession(recModelPath, o);
         decoder = new CtcDecoder(readLines(dictionary));
@@ -204,8 +202,7 @@ public final class OcrEngine implements Closeable {
         float[] prob;
         int ow, oh;
         try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{1, 3, rh, rw});
-             OrtSession.RunOptions o = lean();
-                 OrtSession.Result res = det.run(Collections.singletonMap(det.getInputNames().iterator().next(), t), o)) {
+             OrtSession.Result res = det.run(Collections.singletonMap(det.getInputNames().iterator().next(), t))) {
             OnnxTensor out = (OnnxTensor) res.get(0);
             long[] shape = out.getInfo().getShape();
             oh = (int) shape[2];
@@ -318,8 +315,7 @@ public final class OcrEngine implements Closeable {
             float[] input = new float[bs * 3 * REC_H * recW];
             for (int k = start; k < end; k++) fillRecInput(crops[order[k]], input, (k - start) * 3 * REC_H * recW, recW);
             try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{bs, 3, REC_H, recW});
-                 OrtSession.RunOptions o = lean();
-                 OrtSession.Result res = session.run(Collections.singletonMap(session.getInputNames().iterator().next(), t), o)) {
+                 OrtSession.Result res = session.run(Collections.singletonMap(session.getInputNames().iterator().next(), t))) {
                 OnnxTensor out = (OnnxTensor) res.get(0);
                 long[] shape = out.getInfo().getShape();
                 int steps = (int) shape[1], classes = (int) shape[2];
@@ -338,9 +334,7 @@ public final class OcrEngine implements Closeable {
      * dakuten more often) that re-reads lines the main recogniser is unsure about.
      */
     public void setSecondRecognizer(String recModelPath, InputStream dictionary, int threads) throws OrtException, IOException {
-        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
-        o.setIntraOpNumThreads(threads);
-        o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        OrtSession.SessionOptions o = options(threads);
         rec2 = env.createSession(recModelPath, o);
         decoder2 = new CtcDecoder(readLines(dictionary));
     }
@@ -376,12 +370,18 @@ public final class OcrEngine implements Closeable {
     }
 
     /**
-     * Gives the working memory of a run back at once. A photograph needs several hundred MB for a moment; kept for the next
-     * one it is what makes the phone close the app when the translation model is in memory too.
+     * A photograph needs several hundred MB for a moment. The runtime keeps such memory for the next picture and plans it anew
+     * for every size of line, 2.5 GB in the end, and the phone closes the app when the translation model is in memory too.
+     * Without its own pool everything goes back at once.
      */
-    static OrtSession.RunOptions lean() throws OrtException {
-        OrtSession.RunOptions o = new OrtSession.RunOptions();
-        o.addRunConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0");
+    static OrtSession.SessionOptions options(int threads) throws OrtException {
+        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
+        o.setIntraOpNumThreads(threads);
+        o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        if (!Boolean.getBoolean("ocr.pool")) {
+            o.setCPUArenaAllocator(false);
+            o.setMemoryPatternOptimization(false);
+        }
         return o;
     }
 

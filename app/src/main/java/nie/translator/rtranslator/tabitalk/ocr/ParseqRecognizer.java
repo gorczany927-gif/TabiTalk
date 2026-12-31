@@ -45,9 +45,7 @@ public final class ParseqRecognizer implements Closeable {
 
     public ParseqRecognizer(String model30, String model50, InputStream charset, int threads) throws OrtException, IOException {
         env = OrtEnvironment.getEnvironment();
-        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
-        o.setIntraOpNumThreads(threads);
-        o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        OrtSession.SessionOptions o = OcrEngine.options(threads);
         short30 = env.createSession(model30, o);
         long50 = model50 != null ? env.createSession(model50, o) : null;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
@@ -80,8 +78,7 @@ public final class ParseqRecognizer implements Closeable {
             x[2 * plane + i] = (p & 0xff) / 127.5f - 1f;
         }
         try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(x), new long[]{1, 3, h, w});
-             OrtSession.RunOptions o = OcrEngine.lean();
-                 OrtSession.Result res = s.run(Collections.singletonMap(s.getInputNames().iterator().next(), t), o)) {
+             OrtSession.Result res = s.run(Collections.singletonMap(s.getInputNames().iterator().next(), t))) {
             OnnxTensor out = (OnnxTensor) res.get(0);
             long[] shape = out.getInfo().getShape();
             int steps = (int) shape[1], classes = (int) shape[2];
