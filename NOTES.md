@@ -260,6 +260,41 @@ Handwriting and small print in a 1024 px picture stay hard.
   price, and the spacing is even. testset2 (dishes above a notice) caught two too greedy versions: keep it in the gate.
 - `ci/phone/update.py` stores the old version's user name directly; typing into that page fails on the emulator.
 
+## Round 7 — from hearing to getting it done (2027-01-01)
+
+No new model, no new download.
+
+**Two recognisers, one sentence** (`HeardJapanese`, used by `SherpaAsr.recognizeJapanese` for 对话 and by `ListenEngine` for 收听). ReazonSpeech drops the beginning of a turn or a
+whole first sentence without a sign; a blank penalty of 1 and 0.5 s of silence around the piece help, the rest comes from SenseVoice, which leaves out little but mistakes more words.
+Aligned character by character: the first one's words where they agree, runs of 3+ characters only the second one has, numbers from the second one. When they differ in more than 35 %:
+across a counter the first, from a loudspeaker the second. A word only one of them hears is a noise unless people do say it alone. SenseVoice is asked for Japanese ("auto" gave Korean in noise) and
+still writes English announcements in English. No extra memory in 对话 (it is open for Chinese anyway); 收听 opens its second instance at the first sentence instead of the first odd one.
+`goingOn` joins two pieces of 收听 when the first does not sound finished and the gap is under 0.9 s.
+
+Test sets in `ci/heard`: `announce/staff/speak` (148 sentences, used for tuning, "held" means only that they were looked at last) and `blind_*` (42, written after the changes, other voices, other noise).
+Sound → text → meaning with the app's own prompts (`score_heard.py`). All voices synthetic; hall = echo as strong as the voice, people talking behind.
+
+| | v1.0.53 | round 7, first run | after fixing with these sentences in view |
+|---|---|---|---|
+| blind announcements, hall, 10 dB: characters wrong | 25.3 % | 7.6 % | 5.6 % |
+| blind staff, 7 dB: characters wrong | 7.4 % | 3.2 % | 3.2 % |
+| blind Japanese, meaning kept (clean + noise) | 30 / 56 | 40 / 56 | – |
+| blind Chinese, meaning kept (clean + noise) | 22 / 28 | 22 / 28 | 26 / 28 |
+| tuning set announcements, hall, 15 and 8 dB: meaning | 35, 38 / 48 | – | 47, 47 / 48 |
+| tuning set staff, 10 and 5 dB: meaning | 44, 44 / 50 | – | 47, 46 / 50 |
+
+Real human voices (20 clips of the device test): 对话 7.4 → 6.8 % characters wrong, 收听 7.4 → 8.5 %: the loudspeaker rule costs a little on a clear voice and wins a lot in a hall.
+Gate: `ci/heard/gate.py` with the recognisers' texts kept in `ci/heard/kept`, seconds, no model.
+
+**Same sound, other word** (`HeardChinese.sameSound`, `assets/heard`): a travel word is put back when what was heard has the same pinyin, shares a character with it and is no word itself.
+Made by `ci/heard/make_sounds.py` from pypinyin and jieba's word list. 0 of 375 right sentences changed.
+
+**点菜** (`Order`, `OrderActivity`): the dish as the menu writes it, fixed Japanese sentences, no translation. Plain Java with unit tests; kept in preferences because Android may end the app.
+
+**Photographs.** Badges find a free place (`PhotoOverlayView.freePlace`). `MenuEngine.leftJapanese`. Tried: finding lines on the 2400-pixel copy but reading low ones from the 12-megapixel original.
+Twelve drawn menus (`ci/testset4`, letters 24 to 64 pixels at full size): 332 of 360 names from the copy, 330 from the original, all prices in both. Nothing gained, left out. No freely licensed photograph of a menu in
+full camera size was at hand, so this says nothing about real glare and shake.
+
 ## Round 6 — the half the owner cannot check (2026-12-31)
 
 Judged by the last thing on the screen, both ways. No new model, no new download.

@@ -169,7 +169,7 @@ public class OrderActivity extends Activity {
         TextView ja = ui.text(l.japanese, l.japanese.length() > 12 ? 24 : 28, true);
         ja.setTypeface(Typeface.DEFAULT_BOLD);
         words.addView(ja);
-        String zh = l.chinese + (l.price > 0 ? "　" + Order.yen(l.price) : "　价格没看清") + (l.unsure ? "　字可能认错，请指着菜单点" : "");
+        String zh = l.chinese + (l.price > 0 ? "　" + Order.yen(l.price) : "　价格请看菜单") + (l.unsure ? "　字可能认错，请指着菜单点" : "");
         words.addView(ui.text(l.soldOut ? l.chinese + "　这个卖完了" : zh, 16, false));
         row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView n = ui.text(l.soldOut ? "売切" : Order.count(l.count), 28, true);

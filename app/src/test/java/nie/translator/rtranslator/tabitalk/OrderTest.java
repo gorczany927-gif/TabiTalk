@@ -39,7 +39,7 @@ public class OrderTest {
         Order o = new Order();
         o.change("枝豆", "毛豆", 380, false, 1, 1);
         o.change("冷奴", "凉拌豆腐", 350, false, 1, 1);
-        o.find("冷奴").soldOut = true;
+        o.find("冷奴", 350).soldOut = true;
         assertEquals(380, o.total());
         assertFalse(o.spoken().contains("冷奴"));
         assertEquals(1, o.portions());
@@ -91,5 +91,22 @@ public class OrderTest {
         for (String[] a : Order.ALLERGIES) assertTrue(Order.allergy(a[1]).startsWith(a[1] + "アレルギー"));
         assertEquals("十", Order.count(10));
         assertEquals("11個", Order.count(11));
+    }
+
+    @Test public void survivesTheAppBeingClosed() {
+        Order o = new Order(), p = new Order();
+        o.change("唐揚げ定食", "炸鸡套餐", 850, false, 2, 1000);
+        o.change("おまかせ\t刺身", "刺身拼盘", 0, true, 1, 2000);
+        o.lines.get(1).soldOut = true;
+        o.toggle(Order.REQUESTS[1]);
+        p.unpack(o.pack());
+        assertEquals(o.chinese(), p.chinese());
+        assertEquals(2, p.countOf("唐揚げ定食", 850));
+        assertEquals(1700, p.total());
+        assertEquals(true, p.lines.get(1).soldOut);
+        assertEquals(true, p.has(Order.REQUESTS[1]));
+        p.freshen(2000 + Order.FORGOTTEN_AFTER_MS + 1);
+        assertEquals(0, p.lines.size());
+        for (String broken : new String[]{null, "", "x", "1\nD\ta", "1\nD\ta\tb\tc\td\te\tf"}) { p.unpack(broken); assertEquals(0, p.lines.size()); }
     }
 }

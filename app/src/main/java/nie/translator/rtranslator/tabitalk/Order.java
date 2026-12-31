@@ -67,21 +67,23 @@ final class Order {
 
     void clear() { lines.clear(); requests.clear(); touched = 0; }
 
-    Line find(String japanese) {
-        for (Line l : lines) if (l.japanese.equals(japanese)) return l;
+    /** The same name at another price is another dish: the large one, or the one with rice. */
+    Line find(String japanese, int price) {
+        for (Line l : lines) if (l.japanese.equals(japanese) && l.price == price) return l;
         return null;
     }
 
-    int countOf(String japanese) { Line l = find(japanese); return l == null ? 0 : l.count; }
+    int countOf(String japanese, int price) { Line l = find(japanese, price); return l == null ? 0 : l.count; }
 
     /** Adds {@code change} portions (may be negative); a dish with none left leaves the order. */
     int change(String japanese, String chinese, int price, boolean unsure, int change, long now) {
         touched = now;
-        Line l = find(japanese);
+        Line l = find(japanese, price);
         if (l == null) {
             if (change <= 0) return 0;
             lines.add(l = new Line(japanese, chinese, price, unsure));
         }
+        if (change > 0) l.soldOut = false;      // asked for again
         l.count = Math.max(0, Math.min(99, l.count + change));
         if (l.count == 0) lines.remove(l);
         return l.count;

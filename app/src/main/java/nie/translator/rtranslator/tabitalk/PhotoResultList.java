@@ -213,8 +213,9 @@ final class PhotoResultList extends ScrollView {
 
     private void count(Row r) {
         if (r.count == null || r.less == null) return;
-        int n = Order.CURRENT.countOf(r.dish);
-        r.count.setText(n > 0 ? Integer.toString(n) : "");
+        Order.Line l = Order.CURRENT.find(r.dish, Order.price(r.row.prices));
+        int n = l == null ? 0 : l.count;
+        r.count.setText(n == 0 ? "" : l.soldOut ? "卖完了" : Integer.toString(n));
         r.count.setVisibility(n > 0 ? VISIBLE : GONE);
         r.less.setVisibility(n > 0 ? VISIBLE : GONE);
     }

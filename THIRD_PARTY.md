@@ -74,6 +74,11 @@ RTranslator's author.
 - 29 photographs of Japanese menus, notices, timetables and signs from Flickr, CC BY 2.0 or CC BY-SA 2.0. Author,
   title, licence and page of each one: `ci/realset/SOURCES.tsv`. Unchanged, 1024 px or smaller as served by Flickr.
 
+## Same-sound correction (assets/heard)
+- `pinyin.tsv` comes from pypinyin (MIT, github.com/mozillazg/python-pinyin); `words_zh.tsv` is our own list of travel words,
+  with the everyday words of the same sound taken from jieba's dictionary (MIT, github.com/fxsjy/jieba) so that they are left alone.
+  Made by `ci/heard/make_sounds.py`.
+
 ## App icon
 - The character 旅 is drawn from Noto Sans JP Bold (SIL Open Font License 1.1).
 
