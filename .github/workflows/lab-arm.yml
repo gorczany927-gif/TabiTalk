@@ -48,9 +48,14 @@ jobs:
           else
             g++ -O3 -mcpu=native -ffast-math -fno-finite-math-only -fopenmp -shared -fPIC -o libquant.so quant.cpp
             (curl -sSfL --retry 4 $B/hymt3.safetensors.part00; curl -sSfL --retry 4 $B/hymt3.safetensors.part01) > $W/m.st
-            python build.py $W/m.st $W/m $A >> $R 2>&1; M=$W/m/model.onnx; rm $W/m.st
+            export TOK=$W/tok.json; set -f; python build.py $W/m.st $W/m $A >> $R 2>&1; set +f; M=$W/m/model.onnx; rm $W/m.st
+          fi
+          if [ "$A" != old ]; then
+            curl -sSfL --retry 4 -o $W/h.zip https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/HY-MT.zip; unzip -q $W/h.zip -d $W; rm $W/h.zip
+            python old_graph.py $W/HY-MT $W/HY-MT/fast.onnx
           fi
           export LD_PRELOAD=$W/asphone.so
+          echo "== old model, same machine" >> $R; [ "$A" = old ] || python speed.py $W/HY-MT/fast.onnx $W/tok.json 2,4 2>/dev/null >> $R; echo "== this model" >> $R
           python speed.py $M $W/tok.json 1,2,4 2>/dev/null >> $R
           pub
           python run_eval.py $M $W/tok.json $W/out/eval.json 4 plan/*.plan 2>> $W/err.txt; tail -5 $W/err.txt >> $R
