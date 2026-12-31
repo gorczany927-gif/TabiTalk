@@ -58,4 +58,13 @@ public class PhotoRowsTest {
         assertFalse(PhotoTranslateActivity.isStray("7", 0.8f, s -> null));
         assertFalse(PhotoTranslateActivity.isStray("止まれ", 0.8f, s -> null));
     }
+
+    @Test
+    public void thePhotoCannotBePushedOutOfSight() {
+        assertEquals(50, PhotoOverlayView.inside(0, 100, 200), 1e-3);         // small: in the middle
+        assertEquals(-150, PhotoOverlayView.inside(200, 300, 200), 1e-3);
+        assertEquals(-30, PhotoOverlayView.inside(30, 430, 200), 1e-3);       // zoomed in: no empty edge
+        assertEquals(20, PhotoOverlayView.inside(-220, 180, 200), 1e-3);
+        assertEquals(0, PhotoOverlayView.inside(-100, 300, 200), 1e-3);
+    }
 }

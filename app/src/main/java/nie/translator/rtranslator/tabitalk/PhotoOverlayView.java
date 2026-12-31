@@ -105,6 +105,7 @@ public class PhotoOverlayView extends View {
                 float target = Math.max(minScale * 0.9f, Math.min(minScale * 8f, current * f));
                 f = target / current;
                 matrix.postScale(f, f, d.getFocusX(), d.getFocusY());
+                keepInView();
                 invalidate();
                 return true;
             }
@@ -113,6 +114,7 @@ public class PhotoOverlayView extends View {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
                 matrix.postTranslate(-dx, -dy);
+                keepInView();
                 invalidate();
                 return true;
             }
@@ -160,8 +162,23 @@ public class PhotoOverlayView extends View {
             float dx = r.left < 0 || r.right > getWidth() ? getWidth() / 2f - r.centerX() : 0;
             float dy = r.top < 0 || r.bottom > getHeight() ? getHeight() / 2f - r.centerY() : 0;
             matrix.postTranslate(dx, dy);
+            keepInView();
         }
         invalidate();
+    }
+
+    /** Someone who wipes over the photo to scroll the page pushed it out of sight and was left with a white field. */
+    private void keepInView() {
+        if (bitmap == null || getWidth() == 0) return;
+        RectF r = new RectF(0, 0, bitmap.getWidth(), bitmap.getHeight());
+        matrix.mapRect(r);
+        matrix.postTranslate(inside(r.left, r.right, getWidth()), inside(r.top, r.bottom, getHeight()));
+    }
+
+    /** How far to move what reaches from a to b: to the middle when it is smaller than the view, else until no side is empty. */
+    static float inside(float a, float b, float view) {
+        if (b - a <= view) return (view - (b - a)) / 2f - a;
+        return a > 0 ? -a : b < view ? view - b : 0;
     }
 
     public List<Label> getLabels() {
