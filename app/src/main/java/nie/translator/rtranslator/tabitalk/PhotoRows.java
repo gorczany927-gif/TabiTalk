@@ -59,7 +59,10 @@ final class PhotoRows {
     }
 
     static String price(PriceLayout.Item p) {
-        return p.confidence() < SURE_PRICE ? UNSURE_PRICE : PriceText.of(p.text());
+        String price = PriceText.of(p.text());
+        // 二 and 一 differ by one stroke, 00円 is the end of a price whose beginning is hidden
+        boolean kanji = p.text().matches(".*[一二三四五六七八九].*");
+        return p.confidence() < (kanji ? 0.90f : SURE_PRICE) || price != null && !price.matches(".*[1-9].*") ? UNSURE_PRICE : price;
     }
 
     static <T extends PriceLayout.Item> List<Row<T>> of(List<T> labels) {

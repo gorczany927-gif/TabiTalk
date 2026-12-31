@@ -260,6 +260,33 @@ Handwriting and small print in a 1024 px picture stay hard.
   price, and the spacing is even. testset2 (dishes above a notice) caught two too greedy versions: keep it in the gate.
 - `ci/phone/update.py` stores the old version's user name directly; typing into that page fails on the emulator.
 
+## Round 6 — the half the owner cannot check (2026-12-31)
+
+Judged by the last thing on the screen, both ways. No new model, no new download.
+
+**Photo list.** `PriceLayout` decides which price and which small print belong to which dish (lists, buttons, vertical columns as a whole
+row fitted over the names), `PriceText` reads prices (kanji too), `PhotoRows` makes the rows; all plain Java, shared by `PhotoResultList` and
+`ci/PhotoList.java`. Test: `ci/realset2`, 37 photographs not used before (Openverse, CC BY / BY-SA, see SOURCES.tsv; 27 held out), truth
+written by eye before the first run. First run, v1.0.45 → new code: Chinese right 57 % → 59 % of 254, prices with their dish 14 → 86 of 150,
+wrong pairs 14 → 3. After the word list and layout were changed with these photographs in view: 74 %, 91, 4. Of the rest, 42 were never
+read by the recogniser. A price belongs to nobody rather than to the wrong dish. `ci/realset2/lines` keeps what the readers saw, so the gate runs in seconds.
+
+**Invented names.** The graph gives its scores as a second output (`HyFast.wantSure`): geometric mean of the probability of the words
+chosen. On 370 short texts, below 0.62 (0.80 for names in kana only) about 9 of 10 answers were wrong; those get 「（推测）」.
+Sentences are not judged: a low value there only means several good wordings. The old model's graph has no fixed size of vocabulary, so nothing is marked with it.
+
+**Chinese → Japanese.** `FactCheck`: numbers, no/not, Chinese characters left over; one retry with plainer words, then a warning. On 311 sentences it
+objects once, rightly (取っておいて for 别留着). `TravelGlossary.spokenChinese` rewrites speech (一千二 → 1200, 借过, 包 → 背包, 吃药 → 服用). `ci/mt_testset/spoken_zh_ja.tsv`
+(124, first run 107 right by meaning, 102 by the strict word check) and `spoken2_zh_ja.tsv` (60, written after the changes, first run 54 / 53). Phrase book lookups are exact now: 芒果 and 苹果 are one letter apart.
+
+**对话.** A turn stays open for `GOES_ON_MS` after its end; speech at the speaker's own level joins it (`TurnTaker.after`), unless it is being read aloud. A sentence
+that does not sound finished is read aloud only when that time is over. SenseVoice ends every Chinese text with 。, which counted as finished: fixed.
+`ci/pause_turns.py` + `ci/PauseSim.java`, 48 turns with 1.2–3.2 s of silence inside, clean and with a café at 10 dB: split 35 → 4 (reading aloud assumed 1.5 s after the end).
+`HeardChinese`: a dozen same-sound mistakes; changes 0 of 311 correct sentences.
+Chinese speech in noise (36 synthetic sentences, SenseVoice): usable down to about 5 dB, not at 0 dB.
+
+**Memory.** ONNX Runtime's arena kept 2.5 GB after three photographs (every width of line is a new size); the OCR sessions run without arena and pattern now: 1.6 GB, same speed, same text.
+
 ## Round 5 — faster, more accurate, new look (2026-12-31)
 
 **New translation model.** Tencent Hy-MT3-1.8B (Apache-2.0) has the architecture and tokenizer of HY-MT1.5. `ci/hymt3/build.py`

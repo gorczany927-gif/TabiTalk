@@ -54,3 +54,7 @@ if "-v" in sys.argv: print("\n".join(out))
 def show(n, c): print(f"{n:6} right {c['right']}/{c['n']} ({100*c['right']/max(1,c['n']):.0f}%)  wrong {c['wrong']}  unclear {c['unclear']}  missing {c['missing']}   prices {c['p_ok']}/{c['p']} right, {c['p_WRONG']} wrong, {c['p_none']} unattached, {c['p_no row']} without row")
 for h in sorted(tot): show(h, tot[h])
 show("TOTAL", sum(tot.values(), collections.Counter()))
+
+if "--gate" in sys.argv:         # smallest number of right prices, largest number of wrong ones (needs no translations)
+    i = sys.argv.index("--gate"); t = sum(tot.values(), collections.Counter())
+    if t["p_ok"] < int(sys.argv[i + 1]) or t["p_WRONG"] > int(sys.argv[i + 2]): sys.exit("prices got worse")
