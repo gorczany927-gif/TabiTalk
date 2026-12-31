@@ -1,0 +1,29 @@
+# Builds the phone's translation model from Tencent's official weights and adds it to the model mirror release.
+name: Lab publish model
+on:
+  push:
+    branches: [ 'lab/**' ]
+    paths: [ '.github/workflows/lab-publish.yml' ]
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euxo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc || true
+          W=$RUNNER_TEMP/w; mkdir -p $W/HY-MT3; cd ci/hymt3; pip install -q onnx tokenizers==0.22.1 numpy
+          B=https://github.com/${GITHUB_REPOSITORY}/releases/download/lab-models
+          curl -sSfL --retry 4 -o $W/HY-MT3/tokenizer.json $B/hymt3-tokenizer.json
+          echo "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a  $W/HY-MT3/tokenizer.json" | sha256sum -c
+          (curl -sSfL --retry 4 $B/hymt3.safetensors.part00; curl -sSfL --retry 4 $B/hymt3.safetensors.part01) > $W/m.st; sha256sum $W/m.st
+          g++ -O3 -march=x86-64-v3 -ffast-math -fno-finite-math-only -fopenmp -shared -fPIC -o libquant.so quant.cpp
+          TOK=$W/HY-MT3/tokenizer.json python build.py $W/m.st $W/HY-MT3 --bits 4 --block 32 --imp imp.npz --vocab 1 --hi 'layers\.(0|1|2|29|30|31)\.' --split 334
+          rm $W/m.st $W/HY-MT3/inv.npy; mkdir $W/up; mv $W/HY-MT3/model.onnx $W/up/hymt3-graph.onnx; mv $W/HY-MT3/model_all.onnx $W/up/hymt3-graph-all.onnx
+          printf '%s\n' "Hy-MT3-1.8B, (c) Tencent, Apache License 2.0: https://huggingface.co/tencent/Hy-MT3-1.8B" "Changed by TabiTalk: quantised to 4 bits (first and last three layers 8 bits) and laid out for ONNX Runtime. Build scripts: ci/hymt3 in this repository." "Licence text: https://www.apache.org/licenses/LICENSE-2.0" > $W/HY-MT3/README-hymt3.txt
+          (cd $W && zip -q -1 -r up/HY-MT3.zip HY-MT3); cp $W/HY-MT3/* $W/up/; mv $W/up/tokenizer.json $W/up/hymt3-tokenizer.json
+          cd $W/up; ls -l; stat -c '%n %s' * > $W/list.txt; sha256sum * > hymt3-sha256.txt; cat $W/list.txt >> hymt3-sha256.txt; cat hymt3-sha256.txt
+          gh release upload models-v1 * -R $GITHUB_REPOSITORY --clobber

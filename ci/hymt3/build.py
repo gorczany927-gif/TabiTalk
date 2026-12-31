@@ -1,18 +1,23 @@
 """Hy-MT (hunyuan_v1_dense 1.8B) safetensors → compact ONNX for the app. usage: mk.py model.safetensors outdir --bits 4 --block 32 [--hi 'regex of 8-bit layers'] [--imp imp.npz]"""
 import sys,json,struct,argparse,ctypes,re,os,numpy as np,onnx,time
 from onnx import helper as h,TensorProto as T,numpy_helper as nh
-p=argparse.ArgumentParser(); p.add_argument("src"); p.add_argument("out"); p.add_argument("--bits",type=int,default=4); p.add_argument("--block",type=int,default=32); p.add_argument("--block8",type=int,default=128); p.add_argument("--hi",default="$^"); p.add_argument("--asym",action="store_true"); p.add_argument("--imp"); p.add_argument("--vocab",type=int,default=0,help="keep the output layer to the first N rows (travel scripts), rows sorted by vocab.py"); p.add_argument("--max",type=int,default=1024); a=p.parse_args()
+p=argparse.ArgumentParser(); p.add_argument("src"); p.add_argument("out"); p.add_argument("--bits",type=int,default=4); p.add_argument("--block",type=int,default=32); p.add_argument("--block8",type=int,default=128); p.add_argument("--hi",default="$^"); p.add_argument("--asym",action="store_true"); p.add_argument("--imp"); p.add_argument("--vocab",type=int,default=0,help="keep the output layer to the first N rows (travel scripts), rows sorted by vocab.py"); p.add_argument("--max",type=int,default=1024); p.add_argument("--split",type=int,default=0,help="start a new weights file after this many MB"); a=p.parse_args()
 os.makedirs(a.out,exist_ok=True); lib=ctypes.CDLL(os.path.dirname(os.path.abspath(__file__))+"/libquant.so"); lib.quant.restype=ctypes.c_double; lib.quant4a.restype=ctypes.c_double
 f=open(a.src,"rb"); n=struct.unpack("<Q",f.read(8))[0]; H=json.loads(f.read(n)); mm=np.memmap(a.src,np.uint8,"r")
 imp=np.load(a.imp) if a.imp else {}
 def w(name):
     e=H[name]; s,t=e["data_offsets"]; raw=np.frombuffer(mm[8+n+s:8+n+t].tobytes(),np.uint16); o=np.empty(raw.size,np.float32)
     lib.bf16_to_f32(raw.ctypes.data_as(ctypes.c_void_p),o.ctypes.data_as(ctypes.c_void_p),ctypes.c_int64(raw.size)); return o.reshape(e["shape"])
-data=open(a.out+"/weights.bin","wb"); inits=[]; nodes=[]
+FILES=[]
+def newfile():
+    FILES.append("weights.bin" if not a.split else "hymt3-%s.bin"%"abcdefgh"[len(FILES)]); return open(a.out+"/"+FILES[-1],"wb")
+data=newfile(); inits=[]; nodes=[]
 def ext(name,arr,dims=None,at=None):
+    global data
     if at is None:
+        if a.split and data.tell()>a.split*1e6: data.close(); data=newfile()
         while data.tell()%4096: data.write(b"\0"*(4096-data.tell()%4096))
-        at=data.tell(); data.write(arr.tobytes())
+        at=(FILES[-1],data.tell()); data.write(arr.tobytes())
     t=T(name=name,data_type=h.np_dtype_to_tensor_dtype(arr.dtype),data_location=T.EXTERNAL); t.dims.extend(dims or arr.shape)
     for k,v in(("location","weights.bin"),("offset",at),("length",arr.nbytes)): x=t.external_data.add(); x.key=k; x.value=str(v)
     inits.append(t); return at
@@ -65,4 +70,18 @@ ins=[vi("input_ids",I,[1,"s"]),vi("position_ids",I,[1,"s"]),vi("seqlens_k",T.INT
 for l in range(L):
     for k in("key","value"): ins.append(vi(f"past_key_values.{l}.{k}",F,[1,KV,"p",D])); outs.append(vi(f"present.{l}.{k}",F,[1,KV,"t",D]))
 data.close(); mdl=h.make_model(h.make_graph(nodes,"hymt",ins,outs,inits),opset_imports=[h.make_opsetid("",21),h.make_opsetid(MS,1)],ir_version=10); onnx.save(mdl,a.out+"/model.onnx")
-errs.sort(reverse=True); print("time",round(time.time()-t0),"size",os.path.getsize(a.out+"/weights.bin")/1e6,"worst",errs[:6],"mean",np.mean([e[0] for e in errs]))
+if a.vocab:   # a second graph that may answer in any language: same weights, whole output layer
+    g=mdl.graph
+    for t in g.initializer:
+        if t.name in("lm.q","lm.s"):
+            full=[V,C//b8,b8] if t.name=="lm.q" else [V*(C//b8)]; del t.dims[:]; t.dims.extend(full)
+            for x in t.external_data:
+                if x.key=="length": x.value=str(int(np.prod(full))*(1 if t.name=="lm.q" else 4))
+    for n in g.node:
+        if n.name=="logits/MatMulNBits":
+            for at_ in n.attribute:
+                if at_.name=="N": at_.i=V
+    for o in g.output:
+        if o.name=="logits": o.type.tensor_type.shape.dim[2].dim_value=V
+    onnx.save(mdl,a.out+"/model_all.onnx")
+errs.sort(reverse=True); print("time",round(time.time()-t0),"size",sum(os.path.getsize(a.out+"/"+f) for f in FILES)/1e6,"worst",errs[:6],"mean",np.mean([e[0] for e in errs]))
