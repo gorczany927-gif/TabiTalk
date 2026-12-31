@@ -204,7 +204,8 @@ public final class OcrEngine implements Closeable {
         float[] prob;
         int ow, oh;
         try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{1, 3, rh, rw});
-             OrtSession.Result res = det.run(Collections.singletonMap(det.getInputNames().iterator().next(), t))) {
+             OrtSession.RunOptions o = lean();
+                 OrtSession.Result res = det.run(Collections.singletonMap(det.getInputNames().iterator().next(), t), o)) {
             OnnxTensor out = (OnnxTensor) res.get(0);
             long[] shape = out.getInfo().getShape();
             oh = (int) shape[2];
@@ -317,7 +318,8 @@ public final class OcrEngine implements Closeable {
             float[] input = new float[bs * 3 * REC_H * recW];
             for (int k = start; k < end; k++) fillRecInput(crops[order[k]], input, (k - start) * 3 * REC_H * recW, recW);
             try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{bs, 3, REC_H, recW});
-                 OrtSession.Result res = session.run(Collections.singletonMap(session.getInputNames().iterator().next(), t))) {
+                 OrtSession.RunOptions o = lean();
+                 OrtSession.Result res = session.run(Collections.singletonMap(session.getInputNames().iterator().next(), t), o)) {
                 OnnxTensor out = (OnnxTensor) res.get(0);
                 long[] shape = out.getInfo().getShape();
                 int steps = (int) shape[1], classes = (int) shape[2];
@@ -371,6 +373,16 @@ public final class OcrEngine implements Closeable {
                 dst[off + 2 * plane + i] = (((p >> 16) & 0xff) / 255f - 0.5f) / 0.5f;
             }
         }
+    }
+
+    /**
+     * Gives the working memory of a run back at once. A photograph needs several hundred MB for a moment; kept for the next
+     * one it is what makes the phone close the app when the translation model is in memory too.
+     */
+    static OrtSession.RunOptions lean() throws OrtException {
+        OrtSession.RunOptions o = new OrtSession.RunOptions();
+        o.addRunConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0");
+        return o;
     }
 
     @Override

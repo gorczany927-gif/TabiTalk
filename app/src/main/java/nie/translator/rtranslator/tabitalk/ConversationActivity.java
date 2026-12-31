@@ -463,6 +463,7 @@ public class ConversationActivity extends Activity {
         rest(t.side);
         t.side.mic.setBusy(true);
         t.confirmed = true;
+        t.confirmedAt = android.os.SystemClock.uptimeMillis();
         t.show();
     }
 
@@ -483,6 +484,7 @@ public class ConversationActivity extends Activity {
         boolean confirmed, heardShown, finished;
         @Nullable TextView view;
         @Nullable LinearLayout own;
+        long confirmedAt;
         final long stoppedAt = android.os.SystemClock.uptimeMillis();
 
         Turn(Side side, float[] audio, int voicedFrames) { this.side = side; this.audio = audio; this.voicedFrames = voicedFrames; }
@@ -496,6 +498,11 @@ public class ConversationActivity extends Activity {
             if (finished) { side.removeActions(); other.removeActions(); }
             side.remove(own);
             other.remove(view);
+        }
+
+        private void readAloud() {
+            if (dropped || isFinishing() || isDestroyed()) return;
+            if (autoSpeak && !recording && fate.compareAndSet(OPEN, SPOKEN)) say(result, "zho".equals(side.lang) ? "jpn" : "zho");
         }
 
         /** Brings the screen up to date with what is known. */
@@ -533,7 +540,9 @@ public class ConversationActivity extends Activity {
             Timings.record("turn", ms);
             if (fromChinese) { lastJapaneseSaid = result; zhSide.offerBig(result, heard); } else lastChineseSaid = result;
             // don't read it aloud over a turn that has already started: the microphone would hear it
-            if (autoSpeak && !recording && fate.compareAndSet(OPEN, SPOKEN)) say(result, fromChinese ? "jpn" : "zho");
+            // a sentence that does not sound finished is shown at once but read aloud only when nothing more has come
+            long wait = audio == null || TurnTaker.finished(heard, side.lang) ? 0 : TurnTaker.GOES_ON_MS - (android.os.SystemClock.uptimeMillis() - confirmedAt);
+            if (wait > 0) main.postDelayed(this::readAloud, wait); else readAloud();
             if (fromChinese) main.postDelayed(() -> lookBack(this), autoSpeak ? 900 : 0);
             final String h = heard, r = result;
             new Thread(() -> History.add(ConversationActivity.this, "对话", h, r), "tabitalk-history").start();

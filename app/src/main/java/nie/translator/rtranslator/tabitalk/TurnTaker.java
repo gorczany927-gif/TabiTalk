@@ -117,18 +117,26 @@ public final class TurnTaker {
 
     private static final Pattern JA_DONE = Pattern.compile("(です|ます|ました|ません|でした|ください|下さい|ましょう|でしょう|ございます|ですか|ますか|ですね|ますね|ですよ|ますよ|お願いします|大丈夫|はい|いいえ|[。？！?!])$");
     private static final Pattern JA_OPEN = Pattern.compile("(あの|えっと|えーと|その|は|が|を|に|で|と|の|も|から|けど|けれど|ので|て|たら|れば|、)$");
-    private static final Pattern ZH_DONE = Pattern.compile("(吗|呢|吧|谢谢|多少钱|在哪里|在哪儿|怎么走|可以|不用|好的|是的|不是|没有|了|[。？！?!])$");
+    private static final Pattern ZH_DONE = Pattern.compile("(吗|呢|吧|谢谢|多少钱|在哪里|在哪儿|怎么走|可以|不用|好的|是的|不是|没有|了|想要这个|就这些|买单|结账|[？！?!])$");
     private static final Pattern ZH_OPEN = Pattern.compile("(那个|这个|嗯|呃|就是|然后|因为|所以|但是|还有|和|跟|的|在|是|要|想|把|给|，|、)$");
 
     /** 「すみません」, 「はい」, 你好: what comes before the actual question, so more usually follows. */
     private static final Pattern OPENING = Pattern.compile("^(あの|えっと|えーと|あ|ああ|はい|ええ|そうですね|すみません|すいません|こんにちは|失礼します|あのすみません|はいすみません|不好意思|请问|请问一下|你好|您好|打扰一下|对不起|谢谢你|是的|好的|嗯)[、，。,.!！?？]?$");
 
-    static boolean finished(String text, String language) {
-        return !OPENING.matcher(text.trim()).matches() && (language.startsWith("j") ? JA_DONE : ZH_DONE).matcher(text.trim()).find();
+    /** The Chinese recogniser puts a full stop after everything (「我的行李。」): it says nothing about the sentence. */
+    private static String said(String text, String language) {
+        String t = text.trim();
+        return language.startsWith("j") ? t : t.replaceFirst("[。.，,]$", "");
+    }
+
+    public static boolean finished(String text, String language) {
+        String t = said(text, language);
+        return !OPENING.matcher(t).matches() && (language.startsWith("j") ? JA_DONE : ZH_DONE).matcher(t).find();
     }
 
     static boolean hanging(String text, String language) {
-        return OPENING.matcher(text.trim()).matches() || !finished(text, language) && (language.startsWith("j") ? JA_OPEN : ZH_OPEN).matcher(text.trim()).find();
+        String t = said(text, language);
+        return OPENING.matcher(t).matches() || !finished(text, language) && (language.startsWith("j") ? JA_OPEN : ZH_OPEN).matcher(t).find();
     }
 
     /** Tells the person speaking into the phone from the voices behind them, by loudness. */

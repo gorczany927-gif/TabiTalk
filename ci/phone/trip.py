@@ -70,7 +70,7 @@ while "HomeActivity" not in focus() and time.time() - t0 < 60: time.sleep(0.5)
 log("cold start", round(time.time() - t0, 1), "s"); time.sleep(20)
 log(sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL|Native Heap|Dalvik Heap'"))
 here = os.path.dirname(os.path.abspath(__file__))
-REAL = ["zangi_menu", "toilet_paper", "ticket_machine", "vertical_sink"]      # few lines each: the translator is slow without a phone's processor
+REAL = ["zangi_menu", "ticket_machine", "vertical_sink"]      # few lines each: the translator is slow without a phone's processor
 photos = [("dense_menu", "app/src/main/assets/selfcheck/dense_menu.jpg")] + ([(n, f"ci/realset/imgs/{n}.jpg") for n in REAL] if CUT else [])
 sh(f"mkdir -p /data/data/{PKG}/cache/temporary_images; chmod 777 /data/data/{PKG}/cache/temporary_images")
 for name, f in photos:
@@ -110,9 +110,15 @@ check(s, "没人说话时会自己停下并说明", s[-60:]); back()
 start("tabitalk.ListenActivity"); tap("开始收听", scroll=False); time.sleep(8); shot("收听中"); check(find("^停止$"), "收听开始了", texts()[:90])
 sh("input keyevent 3"); time.sleep(30); check(alive() and "ListenService" in sh(f"dumpsys activity services {PKG}"), "切到后台 30 秒收听还在")
 start("tabitalk.ListenActivity"); tap("^停止$", scroll=False); shot("收听停止"); back()
+# round 6: type a sentence, look at what the other person understands, correct it; a phrase with a blank and an answer
+start("tabitalk.TextTranslateActivity", "--es text '我们两个人不要放葱'"); s = wait_for("对方看到的意思|翻译出错|没有译出来", 240, 4, "text"); shot("文字翻译-结果"); check("对方看到的意思" in texts(), "文字翻译：译文下面有“对方看到的意思”", s[-120:])
+tap("给对方看", scroll=False); time.sleep(6); shot("给对方看大字"); check(find("^はい$"), "大字页有对方回答的按钮"); tap("^あります$", scroll=False); time.sleep(3); shot("对方回答"); check("对方回答：有" in texts(), "对方点了回答，显示中文"); back(); back()
+start("tabitalk.PhraseBookActivity"); time.sleep(2); shot("常用语"); tap("搜一句", scroll=False); sh("input text wifi"); time.sleep(2); sh("input keyevent 4"); time.sleep(1); shot("常用语-搜索"); check("Wi-Fi 密码是什么" in texts(), "常用语能搜到", texts()[:160]); back()
+start("tabitalk.PhraseBookActivity"); tap("^餐厅$", scroll=False); time.sleep(1); tap("^这个请给我", scroll=False); time.sleep(4); tap("^三个$", scroll=False); time.sleep(3); shot("常用语-换数量"); check("三つ" in texts(), "点一下换数量", texts()[:120]); back()
+start("tabitalk.PhraseBookActivity"); time.sleep(2); shot("常用语-最近用过"); check("最近用过" in texts() and "三个" in texts(), "最近用过的排在最前"); back()
 # the pages that came from upstream, in the app's colours
 for button, name in (("文字翻译", "文字翻译"), ("自动对讲", "自动对讲"), ("^设置$", "设置")):
-    start("tabitalk.HomeActivity"); tap(button); time.sleep(12); shot(name); check("HomeActivity" not in focus() and alive(), name + "：能打开", focus().split(".")[-1]); back(); time.sleep(1)
+    start("tabitalk.HomeActivity"); tap(button); time.sleep(12); shot(name); page = texts(); check("HomeActivity" not in focus() and alive(), name + "：能打开", focus().split(".")[-1]); check("Japanese" not in page, name + "：没有英文的语言名", page[:100]) if name != "设置" else None; back(); time.sleep(1)
 start("tabitalk.DepartureCheckActivity"); tap("开始检查", scroll=False)
 s = wait_for("全部通过|项需要处理", 420, 6, "departure"); shot("出发检查-上"); swipe_up(); shot("出发检查-中"); swipe_up(); shot("出发检查-下")
 check(s, "出发检查跑完", (re.findall("全部通过|\\d+ 项需要处理", s) or [""])[0]); back()

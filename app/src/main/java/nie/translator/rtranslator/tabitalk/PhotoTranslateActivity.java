@@ -373,6 +373,11 @@ public class PhotoTranslateActivity extends Activity {
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
                 for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.box(), b.vertical, MenuDictionary.fixReading(b.text()), b.minConfidence()));
+                // what is too blurred is known before anything is translated: it goes to the end of the list
+                for (int i = 0; i < labels.size(); i++) {
+                    OcrLayout.Block b = blocks.get(i);
+                    if (b.needsTranslation() && b.minConfidence() < UNSURE_CONFIDENCE && words.dictionaryOnly(labels.get(i).original) == null) labels.get(i).translation = TOO_BLURRY;
+                }
                 main.post(() -> { if (myRun == runId) { overlay.setLabels(labels); results.show(labels); } });
                 final int total = labels.size();
                 final int[] done = {0};

@@ -80,7 +80,8 @@ public final class ParseqRecognizer implements Closeable {
             x[2 * plane + i] = (p & 0xff) / 127.5f - 1f;
         }
         try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(x), new long[]{1, 3, h, w});
-             OrtSession.Result res = s.run(Collections.singletonMap(s.getInputNames().iterator().next(), t))) {
+             OrtSession.RunOptions o = OcrEngine.lean();
+                 OrtSession.Result res = s.run(Collections.singletonMap(s.getInputNames().iterator().next(), t), o)) {
             OnnxTensor out = (OnnxTensor) res.get(0);
             long[] shape = out.getInfo().getShape();
             int steps = (int) shape[1], classes = (int) shape[2];

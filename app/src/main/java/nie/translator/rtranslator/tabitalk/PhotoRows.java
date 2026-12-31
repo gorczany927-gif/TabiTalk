@@ -48,6 +48,16 @@ final class PhotoRows {
     static final float SURE_PRICE = 0.80f;
     static final String UNSURE_PRICE = "价格看不清";
 
+    /**
+     * Nothing to read in it: lettering too blurred to translate, and bare numbers and Latin letters that belong to no dish
+     * (the buttons and labels of a ticket machine). They go to the end of the list, folded away.
+     */
+    static boolean isLeftover(PriceLayout.Item i, String translation) {
+        if ("看不清".equals(translation)) return true;
+        String t = i.text().trim();
+        return !nie.translator.rtranslator.tabitalk.ocr.OcrLayout.needsTranslation(t) && !t.matches(".*[¥￥円:：時分%％月日].*");
+    }
+
     static String price(PriceLayout.Item p) {
         return p.confidence() < SURE_PRICE ? UNSURE_PRICE : PriceText.of(p.text());
     }

@@ -145,7 +145,7 @@ public final class PriceLayout {
             double gap = 0;
             if (buttons) {
                 if (u != null) { best = u; gap = gu; } else if (l != null && gl < 1) { best = l; gap = gl; }
-            } else if (l != null && gl < 30) { best = l; gap = gl; }
+            } else if (l != null && gl < 30 && !(gl > 4 && u != null && gu < 0.8)) { best = l; gap = gl; }
             else if (u != null && gu < 0.8) { best = u; gap = gu + 100; }   // only if the dish has no price on its own line
             if (best == null) continue;
             if (notes.containsKey(best)) best = notes.get(best);
@@ -175,7 +175,7 @@ public final class PriceLayout {
                 owner.remove(b);
             }
         }
-        if (buttons) underSmallPrint(items, prices, owner);
+        underSmallPrint(items, prices, owner);
         columns(items, prices, owner);
         return owner;
     }
@@ -185,21 +185,29 @@ public final class PriceLayout {
      * takes the name above it when that name has no price yet and nothing else that is a name or a price stands between.
      */
     private static <T extends Item> void underSmallPrint(List<T> items, List<T> prices, Map<T, T> owner) {
+        Map<T, T> found = new IdentityHashMap<>();
         for (T p : prices) {
             if (p.isVertical() || owner.containsKey(p)) continue;
             T best = null;
-            double near = 3.6;
+            double near = 3.2, next = 99;
             for (T t : items) {
-                if (t == p || t.isVertical() || PriceText.isPrice(t.text()) || !isName(t)) continue;
+                if (t == p || t.isVertical() || !isName(t)) continue;
                 double[] d = from(t, p);
-                double h = Math.min(letter(t), letter(p)), gap = (d[1] - t.box().height() / 2 - p.box().height() / 2) / h;
+                double h = Math.max(letter(t), letter(p)), gap = (d[1] - t.box().height() / 2 - p.box().height() / 2) / h;
                 double over = Math.min(t.box().width() / 2, d[0] + p.box().width() / 2) - Math.max(-t.box().width() / 2, d[0] - p.box().width() / 2);
-                if (gap < 0 || gap >= near || over < 0.6 * Math.min(p.box().width(), t.box().width()) || letter(t) < 0.6 * letter(p)) continue;
-                near = gap;
-                best = t;
+                if (gap < -0.3 || gap >= 3.2 || letter(t) < 0.6 * letter(p)) continue;
+                // the price stands at the right end of the button, sometimes just outside a short name
+                if (over < 0.3 * Math.min(p.box().width(), t.box().width()) && !(d[0] > 0 && -over < 0.9 * h)) continue;
+                if (gap < near) { next = near; near = gap; best = t; } else next = Math.min(next, gap);
             }
-            if (best != null && !owner.containsValue(best)) owner.put(p, best);
+            // another name in between, or two names as near: not sure enough
+            if (best != null && !owner.containsValue(best) && (next > 3.1 || next > near + 0.6)) {
+                if (found.containsValue(best)) { found.values().remove(best); continue; }
+                found.put(p, best);
+            }
         }
+        // one stray hit proves nothing; a page where several prices stand like this does
+        if (found.size() >= 3) owner.putAll(found);
     }
 
     /**

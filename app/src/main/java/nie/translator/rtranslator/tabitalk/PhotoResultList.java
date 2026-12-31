@@ -72,19 +72,43 @@ final class PhotoResultList extends ScrollView {
         list.removeAllViews();
         rows.clear();
         selected = null;
+        unfold = null;
         scrollTo(0, 0);
         int number = 0;
         for (PhotoOverlayView.Label l : labels) l.number = 0;
+        final List<PhotoRows.Row<PhotoOverlayView.Label>> left = new java.util.ArrayList<>();
         for (PhotoRows.Row<PhotoOverlayView.Label> l : PhotoRows.of(labels)) {
+            if (l.prices.isEmpty() && PhotoRows.isLeftover(l.main, l.main.translation)) { left.add(l); continue; }
             l.main.number = ++number;
             for (PhotoOverlayView.Label n : l.notes) n.number = number;
-            if (list.getChildCount() > 0) {
-                View line = new View(ui.context);
-                line.setBackgroundColor(ui.separator);
-                list.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1) / 2)));
-            }
-            list.addView(row(l));
+            add(l);
         }
+        if (left.isEmpty()) return;
+        int blurry = 0;
+        for (PhotoRows.Row<PhotoOverlayView.Label> l : left) { l.main.number = ++number; if (PhotoTranslateActivity.TOO_BLURRY.equals(l.main.translation)) blurry++; }
+        if (list.getChildCount() == 0) { for (PhotoRows.Row<PhotoOverlayView.Label> l : left) add(l); return; }
+        final TextView more = ui.text("还有 " + left.size() + " 处" + (blurry == left.size() ? "看不清" : blurry == 0 ? "只有数字或字母" : "看不清，或只有数字、字母") + "，点开看", 16, false);
+        more.setTextColor(ui.accent);
+        more.setGravity(Gravity.CENTER);
+        more.setMinHeight(ui.dp(56));
+        unfold = () -> {
+            unfold = null;
+            list.removeView(more);
+            for (PhotoRows.Row<PhotoOverlayView.Label> l : left) add(l);
+        };
+        more.setOnClickListener(v -> { if (unfold != null) unfold.run(); });
+        list.addView(more);
+    }
+
+    @Nullable private Runnable unfold;             // shows the rows folded away
+
+    private void add(PhotoRows.Row<PhotoOverlayView.Label> l) {
+        if (list.getChildCount() > 0) {
+            View line = new View(ui.context);
+            line.setBackgroundColor(ui.separator);
+            list.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1) / 2)));
+        }
+        list.addView(row(l));
     }
 
     private View row(PhotoRows.Row<PhotoOverlayView.Label> row) {
@@ -178,6 +202,7 @@ final class PhotoResultList extends ScrollView {
         Row old = selected == null ? null : rows.get(selected);
         if (old != null) { old.box.setBackground(null); old.actions.setVisibility(GONE); }
         selected = l;
+        if (l != null && !rows.containsKey(l) && unfold != null) unfold.run();
         Row r = l == null ? null : rows.get(l);
         if (r == null) return;
         r.box.setBackground(ui.rounded(ui.accentSoft, 14));

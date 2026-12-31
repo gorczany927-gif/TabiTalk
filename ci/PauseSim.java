@@ -60,9 +60,10 @@ public class PauseSim {
                 float[] piece = null;
                 boolean taken = !goingOn, over = false;
                 int waited = 0;
+                int spoken = !goingOn || TurnTaker.finished(hear(lang, so), code) ? SPOKEN : Math.max(SPOKEN, TurnTaker.GOES_ON_MS);
                 for (int k = 0; off + F <= pcm.length && piece == null; off += F, k++) {
                     waited = k * 32;
-                    if (!taken && (waited > SPOKEN || waited > TurnTaker.GOES_ON_MS && !taker.segmenter.isInSpeech())) { over = true; break; }
+                    if (!taken && (waited > spoken || waited > TurnTaker.GOES_ON_MS && !taker.segmenter.isInSpeech())) { over = true; break; }
                     short[] f = Arrays.copyOfRange(pcm, off, off + F);
                     piece = taker.offer(f, vad.isSpeech(f));
                     if (at[0] >= 0 && at[1] == -1) at[1] = k + DELAY / 32;
@@ -80,6 +81,7 @@ public class PauseSim {
             boolean one = heard.size() == 1 || DeviceTestScoring.cer(t[4], heard.get(0)) < 0.35;
             if (one) whole++;
             w.println(String.join("\t", t[0], lang, t[2], t[3], one ? "one" : "SPLIT", t[4], String.join(" / ", heard)));
+            w.flush();
         }
         w.close();
         to.close();

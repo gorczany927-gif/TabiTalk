@@ -3,11 +3,12 @@ voices, clean and with a café behind (other voices at 10 dB below the speaker).
 usage: pause_turns.py <tts dir> <out dir>      writes NN.wav (16 kHz) and truth.tsv: name, language, pause, noise, text"""
 import sys, wave, numpy as np, sherpa_onnx as so
 T, O = sys.argv[1], sys.argv[2]
-S = T + "/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/"; Z = T + "/vits-icefall-zh-aishell3/"
+S = T + "/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/"; Z = T + "/kokoro-int8-multi-lang-v1_1/"
 ja = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, supertonic=so.OfflineTtsSupertonicModelConfig(
     duration_predictor=S + "duration_predictor.int8.onnx", text_encoder=S + "text_encoder.int8.onnx", vector_estimator=S + "vector_estimator.int8.onnx",
     vocoder=S + "vocoder.int8.onnx", tts_json=S + "tts.json", unicode_indexer=S + "unicode_indexer.bin", voice_style=S + "voice.bin"))))
-zh = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, vits=so.OfflineTtsVitsModelConfig(model=Z + "model.onnx", lexicon=Z + "lexicon.txt", tokens=Z + "tokens.txt"))))
+zh = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, kokoro=so.OfflineTtsKokoroModelConfig(model=Z + "model.int8.onnx", voices=Z + "voices.bin",
+    tokens=Z + "tokens.txt", data_dir=Z + "espeak-ng-data", dict_dir=Z + "dict", lexicon=Z + "lexicon-us-en.txt," + Z + "lexicon-zh.txt")), rule_fsts=Z + "date-zh.fst," + Z + "number-zh.fst"))
 JA = [("この電車は", "京都には止まりません"), ("申し訳ございませんが", "本日は満席です"), ("お会計は", "3800円になります"), ("右に曲がって", "二つ目の信号を左です"), ("チェックインは3時からですが", "お荷物は預かれます"),
       ("すみません、こちらの商品は", "免税の対象外です"), ("今日はもう終わりなので", "明日の朝また来てください"), ("ラーメンのほうは", "ニンニクを入れますか"), ("8番線から", "10時15分に出ます"), ("少し待っていただければ", "席をご用意できます"),
       ("パスポートを見せていただいて", "ここに名前を書いてください"), ("そのチケットだと", "この門からは入れません")]
@@ -25,7 +26,7 @@ def say(t, text, sid, lang=None):
     return x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * 0.08
 rng = np.random.default_rng(6); rows = []
 sj = lambda t, s: say(ja, t, s, "ja")
-talk = [sj(a + b, 3 + i % 4) for i, (a, b) in enumerate(JA[:6])] + [say(zh, a + b, 30 + i) for i, (a, b) in enumerate(ZH[:6])]
+talk = [sj(a + b, 3 + i % 4) for i, (a, b) in enumerate(JA[:6])] + [say(zh, a + b, 5 + 3 * i) for i, (a, b) in enumerate(ZH[:6])]
 def babble(n):
     b = np.zeros(n, np.float32)
     for k in range(4):
@@ -38,7 +39,7 @@ def babble(n):
 k = 0
 for lang, L in (("ja", JA), ("zh", ZH)):
     for i, (a, b) in enumerate(L):
-        p = PAUSE[i % 6]; sid = i % 3 if lang == "ja" else 10 + 7 * i
+        p = PAUSE[i % 6]; sid = i % 3 if lang == "ja" else 4 + 5 * i
         f = (lambda t: sj(t, sid)) if lang == "ja" else (lambda t: say(zh, t, sid))
         x = np.concatenate([np.zeros(9600, np.float32), f(a), np.zeros(int(16000 * p), np.float32), f(b), np.zeros(16000 * 5, np.float32)])
         for noise in ("clean", "cafe10"):
