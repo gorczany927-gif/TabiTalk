@@ -21,6 +21,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -352,6 +353,7 @@ public class PhotoTranslateActivity extends Activity {
             try {
                 Bitmap bmp = OcrService.loadPhoto(this, uri, MAX_SIDE);
                 main.post(() -> { if (myRun == runId) overlay.setPhoto(bmp); });
+                final boolean dark = isDark(bmp);
                 setStatus(myRun, "正在识别文字…");
                 long t0 = System.currentTimeMillis();
                 OcrEngine.Timing timing = new OcrEngine.Timing();
@@ -361,7 +363,7 @@ public class PhotoTranslateActivity extends Activity {
                 blocks.removeIf(b -> isStray(b.text(), b.minConfidence(), words::dictionaryOnly));
                 if (myRun != runId) return;
                 if (blocks.isEmpty()) {
-                    setStatus(myRun, "没有找到文字。请靠近一点、拍正、拍清楚再试一次。");
+                    setStatus(myRun, dark ? "没有找到文字。照片太暗：开灯或到亮处再拍一次。" : "没有找到文字。请靠近一点、拍正、拍清楚再试一次。");
                     return;
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
@@ -380,7 +382,8 @@ public class PhotoTranslateActivity extends Activity {
                 long ms = System.currentTimeMillis() - t0;
                 setStatus(myRun, "完成：" + total + " 段，" + String.format(java.util.Locale.US, "%.1f", ms / 1000.0)
                         + " 秒。点一行可圈出位置"
-                        + (blurry > 0 ? "\n有 " + blurry + " 段太模糊，标了“看不清”：走近一点、对好焦再拍。" : ""));
+                        + (dark ? "\n照片太暗，容易认错字和价格：开灯或到亮处再拍一次。"
+                        : blurry > 0 ? "\n有 " + blurry + " 段太模糊，标了“看不清”：走近一点、对好焦再拍。" : ""));
                 History.add(this, "拍照翻译", joinOriginals(labels), joinTranslations(labels));
             } catch (InterruptedException e) {
                 // a newer photo replaced this one
@@ -392,6 +395,22 @@ public class PhotoTranslateActivity extends Activity {
                 setStatus(myRun, "出错了：" + e.getClass().getSimpleName() + "。请换一张照片再试；一直出错就跑一次“一键自检”发给开发者。");
             }
         }, "tabitalk-photo").start();
+    }
+
+    /** A dark photograph loses about a third of its lines, and brightening it afterwards does not bring them back. */
+    private static boolean isDark(Bitmap photo) {
+        Bitmap small = Bitmap.createScaledBitmap(photo, 48, 48, true);
+        int[] p = new int[48 * 48];
+        small.getPixels(p, 0, 48, 0, 0, 48, 48);
+        if (small != photo) small.recycle();
+        long sum = 0;
+        int bright = 0;
+        for (int c : p) {
+            int y = (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10;
+            sum += y;
+            if (y > 110) bright++;
+        }
+        return sum / p.length < 45 && bright < p.length / 20;    // white writing on a black board is not a dark photograph
     }
 
     private void setStatus(int myRun, String text) {

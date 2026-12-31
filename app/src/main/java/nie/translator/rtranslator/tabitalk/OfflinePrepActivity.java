@@ -511,6 +511,6 @@ public class OfflinePrepActivity extends Activity {
     }
 
     static String mb(long bytes) {
-        return String.format(Locale.US, "%.0f MB", bytes / 1_000_000.0);
+        return bytes < 1_000_000_000L ? String.format(Locale.US, "%.0f MB", bytes / 1_000_000.0) : String.format(Locale.US, "%.1f GB", bytes / 1_000_000_000.0);
     }
 }

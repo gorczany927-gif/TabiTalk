@@ -260,6 +260,36 @@ Handwriting and small print in a 1024 px picture stay hard.
   price, and the spacing is even. testset2 (dishes above a notice) caught two too greedy versions: keep it in the gate.
 - `ci/phone/update.py` stores the old version's user name directly; typing into that page fails on the emulator.
 
+## Round 5 — faster, more accurate, new look (2026-12-31)
+
+**New translation model.** Tencent Hy-MT3-1.8B (Apache-2.0) has the architecture and tokenizer of HY-MT1.5. `ci/hymt3/build.py`
+turns its weights into ONNX: 4 bits (symmetric, blocks of 32) weighted by an importance matrix (`imp.npz`, made from our own
+travel sentences), the first and last three layers in 8 bits, and an output layer cut to the 71 449 tokens that Chinese,
+Japanese and ASCII text can contain (`vocab.py` moves them to the front). `hymt3_all.onnx` is the same weights with the whole output layer
+for the other languages. The graphs are in `assets/hy`, the weights on release `models-v1` (`hymt3-a..d.bin`, `HY-MT3.zip`
+for a first install). When a graph changes, raise `HyModel.GRAPHS`. ONNX Runtime looks for the weights beside the graph.
+- The old model stays: `HyModel.usesNew` needs every part of the new one present and checked. People who have the old one
+  are offered the new one in 离线准备 and can switch back.
+- `HyFast` runs both models: fixed KV buffers written in place, ArgMax in the graph, the part of the prompt that is equal to
+  the last one is not computed again, stops on repetition. Same tokens as the Python reference on 25 sentences.
+  If it cannot open, `Translator` uses the upstream engine.
+- `CpuCores`: only the fast cores by default; 实机测试 measures 2 / fast / fast + 2 and keeps the best.
+- Measured on an ARM server, both models on the same machine, 4 threads: 38.6 → 34.1 ms per token, 797 → 669 ms per
+  sentence, 2.32 → 1.70 GB. **Not measured on a phone.**
+
+**Accuracy** (facts that must survive, `ci/bench3/score_mt.py`). Gate, both models: critical 59/59, zh_ja 24/24.
+`scenes2_*` (177 sentences written for this round) were unseen on the first run: old 151, new 157. The word list was then
+corrected with these same sentences (short hints such as たら, いか, タン matched inside other words), so later scores on them are
+not blind.
+
+**对话.** `TurnTaker`: recognition starts at the first 420 ms pause; the text decides how long to wait (finished 750 ms,
+normal 1200, in mid-sentence or only an opening word 2000). `SpeakerLevel` ignores voices clearly softer than the person speaking, because in a café the voice
+detector never stops. `ci/TurnSim.java` replays WAV turns through the real recognisers. 60 Japanese turns with café, street
+and station noise at 10, 5 and 0 dB: turns that never ended by themselves 20 → 1, median wait after the last word 0.99 → 0.49 s.
+Pauses of more than about 1.5 s in the middle of a sentence still split it (11 of 16 such turns; before, 11).
+
+**Look.** `TabiUi` holds the colours (paper, indigo, vermilion), `WaveDrawable` the wave pattern. `PhotoResultList` pairs dish and price.
+
 ## Build and signing (CI)
 
 `.github/workflows/android.yml`, on every push to `main`:
