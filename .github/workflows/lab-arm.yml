@@ -1,0 +1,47 @@
+# Builds candidate translation models and measures speed and quality on an ARM server with the phone's instruction set.
+name: Lab ARM
+on:
+  push:
+    branches: [ 'lab/**' ]
+    paths: [ 'ci/hymt3/**', '.github/workflows/lab-arm.yml' ]
+permissions: { contents: write }
+concurrency: { group: "lab-arm-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { runs: "${{ steps.s.outputs.runs }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - id: s
+        run: |
+          echo "runs=$(grep -v '^#' ci/hymt3/variants.txt | awk 'NF{n=$1;$1="";printf "{\"name\":\"%s\",\"args\":\"%s\"}\n",n,substr($0,2)}' | jq -s -c .)" >> "$GITHUB_OUTPUT"
+  arm:
+    needs: plan
+    name: "arm ${{ matrix.run.name }}"
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { run: "${{ fromJson(needs.plan.outputs.runs) }}" } }
+    steps:
+      - uses: actions/checkout@v5
+      - env: { GH_TOKEN: "${{ github.token }}", N: "${{ matrix.run.name }}", A: "${{ matrix.run.args }}" }
+        run: |
+          set -uxo pipefail
+          W=$RUNNER_TEMP/w; mkdir -p $W/out; cd ci/hymt3; R=$W/out/log.txt; lscpu | head -20 > $R
+          python3 -m venv $W/v; . $W/v/bin/activate; pip install -q onnxruntime==1.32.0 onnx tokenizers==0.22.1 numpy
+          B=https://github.com/${GITHUB_REPOSITORY}/releases/download/lab-models
+          curl -sSfL --retry 4 -o $W/tok.json $B/hymt3-tokenizer.json
+          gcc -shared -fPIC -o $W/asphone.so asphone.c -ldl
+          if [ "$A" = old ]; then
+            curl -sSfL --retry 4 -o $W/h.zip https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/HY-MT.zip; unzip -q $W/h.zip -d $W; rm $W/h.zip
+            python old_graph.py $W/HY-MT $W/HY-MT/fast.onnx; M=$W/HY-MT/fast.onnx
+          else
+            g++ -O3 -mcpu=native -ffast-math -fno-finite-math-only -fopenmp -shared -fPIC -o libquant.so quant.cpp
+            (curl -sSfL --retry 4 $B/hymt3.safetensors.part00; curl -sSfL --retry 4 $B/hymt3.safetensors.part01) > $W/m.st
+            python build.py $W/m.st $W/m $A >> $R 2>&1; M=$W/m/model.onnx; rm $W/m.st
+          fi
+          export LD_PRELOAD=$W/asphone.so
+          python speed.py $M $W/tok.json 1,2,4 2>/dev/null >> $R
+          pub() { ( unset LD_PRELOAD; cd $W/out && rm -rf .git && git init -q && git checkout -q -b x && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" x:refs/heads/ci-results/lab-$N ); }
+          pub
+          python run_eval.py $M $W/tok.json $W/out/eval.json 4 plan/*.plan 2>> $W/err.txt; tail -5 $W/err.txt >> $R
+          pub

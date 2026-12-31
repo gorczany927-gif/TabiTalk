@@ -1,0 +1,5 @@
+# name  arguments of build.py
+old old
+q4s32 --bits 4 --block 32
+q4a32 --bits 4 --block 32 --asym
+q8b128 --bits 8 --block 128
