@@ -1,0 +1,50 @@
+Architecture:                            aarch64
+CPU op-mode(s):                          32-bit, 64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  4
+On-line CPU(s) list:                     0-3
+Vendor ID:                               ARM
+Model name:                              Neoverse-N2
+Model:                                   0
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r0p0
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16
+L1d cache:                               256 KiB (4 instances)
+L1i cache:                               256 KiB (4 instances)
+L2 cache:                                4 MiB (4 instances)
+L3 cache:                                128 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-3
+| model                          |       size |     params | backend    | threads |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | ------: | --------------: | -------------------: |
+| hunyuan-dense 1.8B Q4_K - Medium |   1.25 GiB |     1.79 B | CPU        |       1 |            pp40 |         22.17 ± 0.01 |
+| hunyuan-dense 1.8B Q4_K - Medium |   1.25 GiB |     1.79 B | CPU        |       1 |            tg20 |          8.05 ± 0.03 |
+| hunyuan-dense 1.8B Q4_K - Medium |   1.25 GiB |     1.79 B | CPU        |       2 |            pp40 |         43.74 ± 0.01 |
+| hunyuan-dense 1.8B Q4_K - Medium |   1.25 GiB |     1.79 B | CPU        |       2 |            tg20 |         15.12 ± 0.04 |
+| hunyuan-dense 1.8B Q4_K - Medium |   1.25 GiB |     1.79 B | CPU        |       4 |            pp40 |         84.23 ± 1.46 |
+| hunyuan-dense 1.8B Q4_K - Medium |   1.25 GiB |     1.79 B | CPU        |       4 |            tg20 |         26.67 ± 0.82 |
+
+build: 9bee005 (1)
+| model                          |       size |     params | backend    | threads |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | ------: | --------------: | -------------------: |
+| hunyuan-dense 1.8B Q4_0        | 1022.11 MiB |     1.79 B | CPU        |       1 |            pp40 |         35.95 ± 0.03 |
+| hunyuan-dense 1.8B Q4_0        | 1022.11 MiB |     1.79 B | CPU        |       1 |            tg20 |         11.14 ± 0.02 |
+| hunyuan-dense 1.8B Q4_0        | 1022.11 MiB |     1.79 B | CPU        |       2 |            pp40 |         71.53 ± 0.01 |
+| hunyuan-dense 1.8B Q4_0        | 1022.11 MiB |     1.79 B | CPU        |       2 |            tg20 |         19.81 ± 0.03 |
+| hunyuan-dense 1.8B Q4_0        | 1022.11 MiB |     1.79 B | CPU        |       4 |            pp40 |        137.72 ± 2.49 |
+| hunyuan-dense 1.8B Q4_0        | 1022.11 MiB |     1.79 B | CPU        |       4 |            tg20 |         34.69 ± 1.10 |
+
+build: 9bee005 (1)
+| model                          |       size |     params | backend    | threads |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | ------: | --------------: | -------------------: |
+| hunyuan-dense 1.8B Q8_0        |   1.77 GiB |     1.79 B | CPU        |       1 |            pp40 |         30.34 ± 0.03 |
+| hunyuan-dense 1.8B Q8_0        |   1.77 GiB |     1.79 B | CPU        |       1 |            tg20 |          9.18 ± 0.02 |
+| hunyuan-dense 1.8B Q8_0        |   1.77 GiB |     1.79 B | CPU        |       2 |            pp40 |         59.70 ± 0.02 |
+| hunyuan-dense 1.8B Q8_0        |   1.77 GiB |     1.79 B | CPU        |       2 |            tg20 |         16.74 ± 0.04 |
+| hunyuan-dense 1.8B Q8_0        |   1.77 GiB |     1.79 B | CPU        |       4 |            pp40 |        116.36 ± 2.75 |
+| hunyuan-dense 1.8B Q8_0        |   1.77 GiB |     1.79 B | CPU        |       4 |            tg20 |         30.27 ± 0.59 |
+
+build: 9bee005 (1)
