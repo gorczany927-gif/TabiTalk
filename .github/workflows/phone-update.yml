@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       matrix:
-        v: [ { name: old, ref: 90345f8c8fad9f52db4d5acb2a1224d5858cd296, code: 90000 }, { name: new, ref: '', code: 100000 } ]
+        v: [ { name: old, ref: 1425d523f562dd588b39f0854dfb89b3b69321de, code: 90000 }, { name: new, ref: '', code: 100000 } ]
     steps:
       - uses: actions/checkout@v5
         with: { submodules: recursive, fetch-depth: 1, ref: "${{ matrix.v.ref }}" }

@@ -15,48 +15,15 @@ def texts(): return " ".join(n.text for n in dump())
 
 watch_log()
 log("old", re.findall(r"version(?:Name|Code)=\S+", sh(f"dumpsys package {PKG}")))
-# The old version asked for a name first. Typing into that page does not work on this emulator, so the answer is stored the way the page stores it.
-D = f"/data/data/{PKG}"
-own = sh(f"stat -c %U {D}").strip()
-sh(f"""mkdir -p {D}/shared_prefs; echo '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="name">Lin</string></map>' > {D}/shared_prefs/default.xml; chown -R {own}:{own} {D}/shared_prefs; chmod 771 {D}/shared_prefs; chmod 660 {D}/shared_prefs/default.xml; restorecon -R {D}/shared_prefs""")
-sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5)
-tap("cancel_button|^取消$|稍后", optional=True, scroll=False)
-shot("旧版-下载")
-t0 = time.time()
-while time.time() - t0 < 900 and not find("腾讯"): time.sleep(6)
-check(find("腾讯"), "旧版：第一部分下完", f"{time.time()-t0:.0f}s"); shot("旧版-选翻译模型")
-nodes = dump(); q = find("腾讯", nodes); row = [n for n in nodes if n.desc == "开始下载" and abs(n.b[1] - q.b[1]) < 260]
-if row: x, y = row[0].center; sh(f"input tap {x} {y}")
-time.sleep(5); shot("旧版-下载HY-MT"); t0 = time.time()
-while time.time() - t0 < 1200:
-    n = sh(f"ls {F}/Translation/ 2>/dev/null"); time.sleep(10)
-    if "HY-MT.zip" not in n and "HY" in n and not find("正在解压|检查|校验|暂停"): break
-shot("旧版-HY-MT下完"); log(sh(f"ls -la {F}/Translation {F}/Translation/*")[:900])
-sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(8)
-for _ in range(3):
-    if "HomeActivity" in focus(): break
-    d = dump(); q = find("腾讯", d); r = [n for n in d if n.cls == "RadioButton" and q and 0 <= q.b[1] - n.b[1] < 260]
-    if r: sh("input tap %d %d" % r[0].center); time.sleep(2)
-    tap("^应用$", optional=True); time.sleep(8); shot("旧版-选好模型")
-shot("旧版-首页"); log(focus())
-# the old version rewrites this page all the time, so its texts can't be read: tap by position, wait by the files
-def tap_blue():
-    """Taps the wide blue button (全部下载), wherever it is on the screen."""
-    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binary=True))).convert("RGB")
-    rows = [y for y in range(200, im.height - 200, 10) if sum(b > 200 and r < 60 for r, g, b in (im.getpixel((x, y)) for x in range(100, im.width - 100, 20))) > 30]
-    if rows: sh(f"input tap {im.width // 4} {rows[len(rows) // 2]}")
-    return bool(rows)
-
-
-from PIL import Image
-start("tabitalk.OfflinePrepActivity"); time.sleep(2); hit = tap_blue()
-for _ in range(8):
-    if hit: break
-    swipe_up(); hit = tap_blue()
-time.sleep(10); log("全部下载 tapped:", hit, sh(f"ls {F}/tabitalk").split()); check(hit, "旧版：点到“全部下载”"); t0 = time.time(); calm = 0
-while time.time() - t0 < 1200 and calm < 3:
-    d = sh(f"ls {F}/tabitalk").split(); time.sleep(6)
-    calm = calm + 1 if sum(x.startswith(("asr-", "ocr-", "tts-")) and "." not in x for x in d) >= 6 and not sh(f"find {F}/tabitalk -name '*.part' -o -name '*.download'").strip() else 0
+# the previous release downloads both parts by itself, then opens its home screen
+sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); tap("开始下载"); shot("旧版-下载"); t0 = time.time()
+while time.time() - t0 < 2400 and "HomeActivity" not in focus(): time.sleep(15); log("old", int(time.time() - t0), texts()[-90:].replace("\n", " "))
+check("HomeActivity" in focus(), "旧版：两部分下完进首页", f"{time.time()-t0:.0f}s"); shot("旧版-首页")
+start("tabitalk.OfflinePrepActivity"); tap("全部下载"); t0 = time.time()
+while time.time() - t0 < 1500:
+    d = dump()
+    if d and not [x for x in d if x.text.startswith(("正在下载，还剩", "全部下载"))]: break
+    time.sleep(10)
 shot("旧版-离线准备"); before = files(); log(len(before), "files", sum(before.values()) // 1000000, "MB"); check(len(before) >= 20, "旧版：模型都在", str(len(before)))
 sh(f"am force-stop {PKG}")
 
@@ -76,6 +43,23 @@ sh(f"mkdir -p {C}; cp /data/local/tmp/p.jpg {C}/p.jpg; chown -R $(stat -c %u:%g 
 start("tabitalk.PhotoTranslateActivity", f"--es image_file {C}/p.jpg"); t0 = time.time(); s = ""
 while time.time() - t0 < 300 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
 shot("新版-断网拍照"); check("完成：" in s, "新版：断网拍照翻译", (re.findall("完成：[^。]*", s) or [s[-80:]])[0])
+# the owner chooses the newer translation model: download, use, go back, return, delete the old one
+def translate_seen(name):
+    start("tabitalk.PhotoTranslateActivity", f"--es image_file {C}/p.jpg"); t0 = time.time(); s = ""
+    while time.time() - t0 < 300 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
+    shot(name); check("完成：" in s, name, (re.findall("完成：[^。]*", s) or [s[-80:]])[0]); back()
+sh("cmd connectivity airplane-mode disable"); time.sleep(8); start("tabitalk.OfflinePrepActivity"); time.sleep(2); tap("^下载$|^继续$"); t0 = time.time()
+while time.time() - t0 < 1500 and not find("可以换回或删除"):
+    time.sleep(12)
+    if int(time.time() - t0) % 60 < 14: log("new model", int(time.time() - t0), sh(f"du -sm {F}/tabitalk").split()[:1])
+    if time.time() - t0 > 60 and find("^下载$|^继续$"): tap("^下载$|^继续$", optional=True)
+    if sh(f"ls {F}/tabitalk/mt-hymt3 2>/dev/null").count("hymt3-") >= 4: start("tabitalk.OfflinePrepActivity")
+check(find("可以换回或删除"), "新一代翻译模型下好了", f"{time.time()-t0:.0f}s"); shot("新一代-下好"); back()
+sh("cmd connectivity airplane-mode enable"); time.sleep(2); translate_seen("新一代-断网拍照"); log(sh(f"ls -la {F}/tabitalk/mt-hymt3 {F}/Translation/HY-MT | tail -20"))
+start("tabitalk.OfflinePrepActivity"); tap("旧一代"); time.sleep(1); shot("新旧选择"); tap("改用旧一代"); time.sleep(1); back(); translate_seen("换回旧一代")
+start("tabitalk.OfflinePrepActivity"); tap("旧一代"); time.sleep(1); tap("删除旧一代"); time.sleep(1); shot("删除前再问"); tap("^删除$"); time.sleep(8); shot("删除旧一代后")
+check(not sh(f"ls {F}/Translation/HY-MT 2>/dev/null").strip() and not find("旧一代"), "旧模型删掉了"); back(); translate_seen("只剩新一代")
+sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(12); check("HomeActivity" in focus() and not find("去下载"), "删掉旧模型后重开：直接进首页", focus())
 # downloads that ended while the app was closed, before the first start was finished: straight home, no expert page
 sh(f"am force-stop {PKG}"); P = f"/data/data/{PKG}/shared_prefs/default.xml"
 sh(f"""sed -i 's/name="firstStart" value="false"/name="firstStart" value="true"/' {P}"""); log("first start again:", sh(f"grep -c 'firstStart. value=.true' {P}").strip())

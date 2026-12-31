@@ -68,6 +68,7 @@ public final class DeviceTest {
         int thermal0 = thermal();
         long pss0 = pssMb();
         step("拍照识字", this::ocr);
+        step("翻译用几个核最快", this::cores);
         step("翻译", this::mt);
         step("语音识别", this::asr);
         step("收听排队", this::listenTransport);
@@ -95,6 +96,18 @@ public final class DeviceTest {
             scores.append("dt_err_").append(name.hashCode() & 0xffff).append('=').append(t.getClass().getSimpleName()).append('\n');
         }
         notePss();
+    }
+
+    /** The phone itself says how many cores make the translation fastest; the app keeps that number. */
+    private void cores() {
+        nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator t = g.getTranslator();
+        if (t == null || !t.hasFastPath()) return;
+        int fast = CpuCores.threads();
+        java.util.TreeSet<Integer> tries = new java.util.TreeSet<>(java.util.Arrays.asList(2, fast, Math.min(Runtime.getRuntime().availableProcessors(), fast + 2)));
+        String line = t.tuneThreads(tries.stream().mapToInt(i -> i).toArray());
+        if (line == null) return;
+        report.add(L + "翻译用几个核最快", SelfCheckReport.Status.INFO, -1, line);
+        scores.append("dt_mt_cores=").append(HyModel.threads(ctx)).append('\n');
     }
 
     // ---------- OCR ----------

@@ -263,8 +263,8 @@ public class SelfCheckActivity extends Activity {
         report.add("语音识别模型（Whisper）", whisper ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, -1,
                 whisper ? "已下载" + (global.isWhisperReducedRam() ? "（省内存模式）" : "") : "没有下载完：请重新打开应用按提示下载");
         boolean hy = dm.checkDownloadCompleted(global.getHyMtDownloadInfo());
-        report.add("翻译模型 HY-MT", hy ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, -1,
-                hy ? "已下载" : "没有下载：设置 → 管理模型 → 选 HY-MT 并下载");
+        report.add("中日翻译模型", hy ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, -1,
+                hy ? HyModel.usesNew(this) ? "已下载（新一代）" : "已下载（旧一代；离线准备里有更准更快的新一代）" : "没有下载：到首页 → 离线准备 下载");
         int mode = global.getTranslationMode();
         String modeName = mode == Translator.HY_MT ? "HY-MT" : mode == Translator.MOZILLA ? "Mozilla"
                 : (mode == Translator.MADLAD || mode == Translator.MADLAD_CACHE) ? "Madlad" : ("模式 " + mode);
@@ -320,7 +320,11 @@ public class SelfCheckActivity extends Activity {
         final AtomicReference<String> error = new AtomicReference<>(null);
         long t0 = System.currentTimeMillis();
         try {
-            translator.translateQueued(text, from, to, 1, Global.RTranslatorMode.WALKIE_TALKIE_MODE, new Translator.TranslateListener() {
+            if (translator.hasFastPath()) {
+                String out = new AppTranslator((Global) getApplication()).translate(text, from.getCode(), to.getCode());
+                if (out == null) error.set("没有结果"); else result.set(out);
+                done.countDown();
+            } else translator.translateQueued(text, from, to, 1, Global.RTranslatorMode.WALKIE_TALKIE_MODE, new Translator.TranslateListener() {
                 @Override
                 public void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                     if (isFinal) {

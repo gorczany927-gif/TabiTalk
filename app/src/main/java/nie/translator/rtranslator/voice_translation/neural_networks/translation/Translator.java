@@ -249,7 +249,7 @@ public class Translator extends NeuralNetworkApi {
             boolean useNew = nie.translator.rtranslator.tabitalk.HyModel.usesNew(global);
             java.io.File graph = nie.translator.rtranslator.tabitalk.HyModel.graph(global, useNew, everyLanguage);
             tokenizer = new Tokenizer(nie.translator.rtranslator.tabitalk.HyModel.tokenizer(global, useNew).getPath(), Tokenizer.HY_MT);
-            int threads = nie.translator.rtranslator.tabitalk.CpuCores.threads();
+            int threads = nie.translator.rtranslator.tabitalk.HyModel.threads(global);
             hyFast = new HyFast(onnxEnv, graph.getPath(), threads, tokenizer.PieceToID("<｜hy_place▁holder▁no▁2｜>"));
             hyNew = useNew;
             hyEveryLanguage = everyLanguage || !useNew;
@@ -268,6 +268,40 @@ public class Translator extends NeuralNetworkApi {
     /** What the self-check shows about the last sentence: first word, whole time, tokens, threads. */
     @Nullable public HyFast fastEngine() { return hyFast; }
     public boolean usesNewModel() { return hyNew; }
+
+    /**
+     * Tries the model with several numbers of cores on one sentence and keeps the fastest. Takes the model for a while.
+     * Returns a line for the report, like "2: 95 ms, 4: 61 ms, 6: 70 ms per word".
+     */
+    @Nullable
+    public String tuneThreads(int[] choices) {
+        if (!hasFastPath()) return null;
+        CustomLocale ja = new CustomLocale(global, "jpn"), zh = new CustomLocale(global, "zho");
+        StringBuilder log = new StringBuilder();
+        int best = 0, before = nie.translator.rtranslator.tabitalk.HyModel.threads(global);
+        double bestMs = Double.MAX_VALUE;
+        hyLock.lock();
+        try {
+            for (int n : choices) {
+                nie.translator.rtranslator.tabitalk.HyModel.setThreads(global, n);
+                if (!openFast(false)) continue;
+                double ms = Double.MAX_VALUE;
+                for (int k = 0; k < 3; k++) {
+                    translatePiece("台風の影響で、本日の運転は20時をもちまして終了いたします。お急ぎのお客様は、振替輸送をご利用ください。", ja, zh, null);
+                    if (k > 0) ms = Math.min(ms, (double) (hyFast.totalMs - hyFast.firstMs) / Math.max(1, hyFast.tokens - 1));
+                }
+                log.append(log.length() == 0 ? "" : "，").append(n).append(" 核 ").append(Math.round(ms)).append(" 毫秒");
+                if (ms < bestMs * 0.97) { bestMs = ms; best = n; }
+            }
+        } catch (Exception e) {
+            Log.e("translator", "tune", e);
+        } finally {
+            nie.translator.rtranslator.tabitalk.HyModel.setThreads(global, best > 0 ? best : before);
+            openFast(false);
+            hyLock.unlock();
+        }
+        return log.append("（每个字词）；选用 ").append(best > 0 ? best : before).append(" 核").toString();
+    }
 
     public interface Partial {
         /** The translation so far. Return false to stop: the answer is no longer wanted. */
@@ -306,6 +340,8 @@ public class Translator extends NeuralNetworkApi {
         hyLock.lockInterruptibly();
         try {
             if (hyFast == null) throw new IllegalStateException("no model");
+            // the owner downloaded the newer model, or went back to the old one, since this was opened
+            if (hyNew != nie.translator.rtranslator.tabitalk.HyModel.usesNew(global) && !openFast(false)) throw new IllegalStateException("no model");
             if (!hyEveryLanguage && !isCjk(to) && !openFast(true)) throw new IllegalStateException("no model");
             int[] ids = tokenize(text, from, to).getInputIDs();
             int source = tokenize(text, from, to, true).getInputIDs().length;

@@ -37,10 +37,14 @@ public final class HyModel {
 
     private HyModel() { }
 
-    public static File newDir(Context c) { return ModelCatalog.installDir(c, ModelCatalog.HYMT3); }
+    /** From 离线准备 the model goes to the catalogue's folder, from the first-run download to upstream's. */
+    public static File newDir(Context c) {
+        File first = new File(c.getFilesDir(), "Translation/HY-MT3");
+        return ModelCatalog.isInstalled(first, ModelCatalog.HYMT3) ? first : ModelCatalog.installDir(c, ModelCatalog.HYMT3);
+    }
     public static File oldDir(Context c) { return new File(c.getFilesDir(), OLD_DIR); }
 
-    public static boolean hasNew(Context c) { return ModelCatalog.isInstalled(c, ModelCatalog.HYMT3); }
+    public static boolean hasNew(Context c) { return ModelCatalog.isInstalled(newDir(c), ModelCatalog.HYMT3); }
 
     public static boolean hasOld(Context c) {
         return new File(oldDir(c), "model_int8_final.onnx").isFile() && new File(oldDir(c), "tokenizer.json").isFile();
@@ -50,6 +54,28 @@ public final class HyModel {
     public static boolean usesNew(Context c) {
         return hasNew(c) && !(hasOld(c) && c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_OLD, false));
     }
+
+    /** Frees the space of the old model; only offered when the new one is there. */
+    static void deleteOld(nie.translator.rtranslator.Global g) {
+        if (!hasNew(g)) return;
+        preferOld(g, false);
+        nie.translator.rtranslator.downloader.DownloadGroupInfo old = g.getOldHyMtDownloadInfo();
+        for (nie.translator.rtranslator.downloader.DownloadGroupInfo i : nie.translator.rtranslator.downloader.DownloadManager.getSavedDownloadStatus(g))
+            if (i.equals(old)) nie.translator.rtranslator.tools.DownloaderTools.deleteDownloadGroupInfoPreference(g, i);
+        ModelInstaller.deleteRecursively(oldDir(g));
+    }
+
+    /** Cores for the translation model: what 实机测试 measured on this phone, else the fast ones. */
+    public static int threads(Context c) {
+        int n = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("threads", 0);
+        return n > 0 ? n : CpuCores.threads();
+    }
+
+    public static void setThreads(Context c, int n) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("threads", n).apply();
+    }
+
+    static void deleteNew(Context c) { ModelInstaller.deleteRecursively(newDir(c)); }
 
     public static void preferOld(Context c, boolean old) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_OLD, old).apply();

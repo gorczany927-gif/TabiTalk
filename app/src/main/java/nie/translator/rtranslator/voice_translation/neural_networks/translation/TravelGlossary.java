@@ -123,11 +123,25 @@ public final class TravelGlossary {
             {"お下げして", "撤走餐具"},
             {"乗車券", "乘车票"},
             {"特急券", "特急票"},
+            {"試着", "试穿"},
+            {"並んでいる", "正在排队的"},
+            {"ひったくり", "抢包、飞车抢夺"},
+            {"のぼせ", "泡澡泡到头晕"},
+            {"カッパ", "雨衣"},
+            {"ハイオク", "高标号汽油（98号）"},
+            {"レギュラー", "普通汽油（92号）"},
+            {"おおきに", "谢谢"},
+            {"なんぼ", "多少钱"},
+            {"お賽銭", "香火钱"},
+            {"試食", "试吃"},
+            {"割り勘", "AA制"},
+            {"お釣り", "找的零钱"},
     };
 
     /** Menu-dictionary words that are something else inside a sentence; never given as hints there. */
     private static final java.util.Set<String> NOT_IN_SENTENCES = new java.util.HashSet<>(java.util.Arrays.asList(
             "いくら", "アイス", "一品", "中止", "食事", "カウンター", "押してください", "警報", "下り", "付き", "いり", "入り", "抜き",
+            "締め", "ご案内", "受付", "期間", "増し", "タン", "たら", "変更", "交換", "2駐車場", "駐車場",
             "東京", "大阪", "京都", "横浜", "品川", "神戸", "奈良", "名古屋", "福岡", "札幌", "広島", "仙台", "上野", "新宿", "渋谷", "池袋"));
 
     /**
@@ -174,6 +188,14 @@ public final class TravelGlossary {
             {"不要冰", "氷なし"},
             {"发票", "領収書"},
             {"排队", "列に並ぶ"},
+            {"手机卡", "SIMカード"},
+            {"电话卡", "SIMカード"},
+            {"走散", "はぐれる"},
+            {"不要放", "入れないでください"},
+            {"别放", "入れないでください"},
+            {"游乐项目", "アトラクション"},
+            {"项目要排", "アトラクションに並ぶ時間"},
+            {"落在", "置き忘れる"},
     };
 
     private static final java.util.regex.Pattern METRES = java.util.regex.Pattern.compile("(?<![0-9〇一二两三四五六七八九十百千.])([1一])米([0-9〇一二三四五六七八九]{1,2})(?![0-9〇一二三四五六七八九十百千]|米|左右的?距离|远|外|处|开外)");
@@ -288,7 +310,7 @@ public final class TravelGlossary {
         for (String[] entry : candidates) {
             if (result.size() >= 6) break;
             if (NOT_IN_SENTENCES.contains(entry[0]) || modelKnowsPlainWords && table == JA_TO_ZH && PLAIN.contains(entry[0])
-                    || !standsAlone(text, entry[0])) {
+                    || !text.contains(entry[0]) || !isFirst(entry) && !standsAlone(text, entry[0])) {
                 continue;
             }
             boolean coveredByLonger = false;
@@ -317,11 +339,17 @@ public final class TravelGlossary {
             if (kind == 2) {
                 if (!isKatakana(before) && !isKatakana(after)) return true;
             } else {
-                boolean start = !isHiragana(before) || "のとやはがをにもで".indexOf(before) >= 0;
+                // 出たら, 見たら: after a kanji a short hiragana word is the ending of a verb
+                boolean start = !isHiragana(before) && !(term.length() <= 2 && before >= '一' && before <= '鿿') || "のとやはがをにもで".indexOf(before) >= 0;
                 boolean end = !isHiragana(after) || "のとやはをにもで".indexOf(after) >= 0 || term.length() >= 4;
                 if (start && end) return true;
             }
         }
+        return false;
+    }
+
+    private static boolean isFirst(String[] entry) {
+        for (String[] f : JA_FIRST) if (f == entry) return true;
         return false;
     }
 

@@ -128,7 +128,7 @@ public class OfflinePrepActivity extends Activity {
         root.addView(sourceGroup);
         StringBuilder names = new StringBuilder();
         for (ModelCatalog.Model m : ModelCatalog.ALL) for (ModelCatalog.Part p : m.parts) names.append("\n• ").append(p.fileName).append("（").append(mb(p.sizeBytes)).append("）");
-        TextView importHint = ui.text("下得慢或下不动就换个来源；选中的来源下不了会自动试别的。语音识别和 HY-MT 翻译模型只有 GitHub 一个来源。\n网络太慢时，可以先用浏览器下载下面的文件，再点“从手机存储导入”，会自动认出是哪个模型：" + names, 18, false);
+        TextView importHint = ui.text("下得慢或下不动就换个来源；选中的来源下不了会自动试别的。语音识别和翻译模型只有 GitHub 一个来源。\n网络太慢时，可以先用浏览器下载下面的文件，再点“从手机存储导入”，会自动认出是哪个模型：" + names, 18, false);
         importHint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
         importHint.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(importHint);
@@ -149,13 +149,17 @@ public class OfflinePrepActivity extends Activity {
 
     private void buildList() {
         list.removeAllViews();
+        statusViews.clear();
+        buttons.clear();
         Global global = (Global) getApplication();
         DownloadManager dm = new DownloadManager(this);
         boolean whisper = dm.checkDownloadCompleted(global.getInitialDownloadInfo());
-        addUpstreamRow("基础语音识别和词典", "约 0.4 GB", whisper, new Intent(this, nie.translator.rtranslator.access.AccessActivity.class));
-        Intent manager = new Intent(this, SettingsActivity.class);
-        manager.putExtra("start_mode", SettingsActivity.MODEL_MANAGER);
-        addUpstreamRow("中日翻译（HY-MT）", "约 1.8 GB", dm.checkDownloadCompleted(global.getHyMtDownloadInfo()), manager);
+        addUpstreamRow("基础语音识别和词典", "约 0.4 GB", whisper, new Intent(this, nie.translator.rtranslator.access.AccessActivity.class), null);
+        hadOld = HyModel.hasOld(this);
+        if (hadOld) {
+            boolean both = HyModel.hasNew(this);
+            addUpstreamRow("中日翻译（旧一代）", "", true, null, both ? v -> askAboutOld() : null);
+        }
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
             View row = ui.addRow(list, nie.translator.rtranslator.R.drawable.tt_download, ui.accent,
                     m.displayName, " ", null, null);
@@ -163,17 +167,41 @@ public class OfflinePrepActivity extends Activity {
             Button b = ui.smallButton("下载");
             b.setOnClickListener(v -> onModelButton(m));
             ((LinearLayout) row).addView(b);
+            View bin = ui.barIcon(nie.translator.rtranslator.R.drawable.tt_trash, "删除" + m.displayName, v -> onModelButton(m));
+            bin.setAlpha(0.6f);
+            ((LinearLayout) row).addView(bin);
             statusViews.put(m.id, status);
             buttons.put(m.id, b);
         }
         refreshRows();
     }
 
-    /** The two models upstream's own downloader handles; tapping a missing one opens the page that downloads it. */
-    private void addUpstreamRow(String name, String size, boolean installed, Intent downloadPage) {
+    private boolean hadOld;
+
+    /** Both generations are on the phone: which one works, and whether the old one may go. */
+    private void askAboutOld() {
+        boolean useNew = HyModel.usesNew(this);
+        ui.choose(this, useNew ? "现在用的是新一代" : "现在用的是旧一代", new String[]{useNew ? "改用旧一代" : "改用新一代（更准、更快）", "删除旧一代，腾出约 2.1 GB"}, k -> {
+            if (k == 0) {
+                HyModel.preferOld(this, useNew);
+                Toast.makeText(this, useNew ? "下一句开始用旧一代" : "下一句开始用新一代", Toast.LENGTH_SHORT).show();
+            } else {
+                ui.ask(this, "删除旧一代翻译模型？", "新一代已经装好，删掉旧的不影响翻译，能腾出约 2.1 GB。", "删除", () -> {
+                    all.setEnabled(false);
+                    new Thread(() -> {
+                        HyModel.deleteOld((Global) getApplication());
+                        main.post(() -> { if (!isDestroyed()) { all.setEnabled(true); buildList(); } });
+                    }, "tabitalk-delete").start();
+                }, "先留着", null);
+            }
+        });
+    }
+
+    /** What upstream's own downloader handles; tapping a missing one opens the page that downloads it. */
+    private void addUpstreamRow(String name, String size, boolean installed, Intent downloadPage, View.OnClickListener more) {
         ui.addRow(list, installed ? nie.translator.rtranslator.R.drawable.tt_check : nie.translator.rtranslator.R.drawable.tt_download,
-                installed ? ui.green : ui.orange, name, installed ? "✅ 已下载，不需要联网。" : "还没下载，" + size + "。点这里去下载", null,
-                installed ? null : v -> startActivity(downloadPage));
+                installed ? ui.green : ui.orange, name, installed ? more == null ? "已装好" : "已装好，可以换回或删除" : "还没下载，" + size + "。点这里去下载", null,
+                installed ? more : v -> startActivity(downloadPage));
     }
 
     /** The grey second line of a row made by {@link TabiUi#addRow}. */
@@ -194,7 +222,7 @@ public class OfflinePrepActivity extends Activity {
         android.view.ViewGroup.LayoutParams lp = row.getChildAt(0).getLayoutParams();
         row.removeViewAt(0);
         row.addView(ui.iconTile(installed ? nie.translator.rtranslator.R.drawable.tt_check : nie.translator.rtranslator.R.drawable.tt_download,
-                installed ? ui.green : ui.orange, 32), 0, lp);
+                installed ? ui.green : ui.orange, 38), 0, lp);
     }
 
     private void refreshRows() {
@@ -209,27 +237,29 @@ public class OfflinePrepActivity extends Activity {
             TextView status = statusViews.get(m.id);
             Button button = buttons.get(m.id);
             if (status == null || button == null) continue;
-            boolean installed = ModelCatalog.isInstalled(this, m);
-            showInstalled((LinearLayout) button.getParent(), installed);
+            boolean installed = installed(m);
+            LinearLayout row = (LinearLayout) button.getParent();
+            showInstalled(row, installed);
+            button.setVisibility(installed ? View.GONE : View.VISIBLE);
+            row.getChildAt(row.getChildCount() - 1).setVisibility(installed && !(m == ModelCatalog.HYMT3 && !hadOld) ? View.VISIBLE : View.GONE);
             if (busy && job.model == m) {
                 int pct = job.total > 0 ? (int) (job.done * 100 / job.total) : 0;
                 set(status, job.status + "  " + pct + "%（" + mb(job.done) + " / " + mb(job.total) + "）");
                 set(button, "暂停");
             } else if (installed) {
-                set(status, "✅ 已安装，不需要联网。" + m.purpose);
-                set(button, "删除");
+                set(status, "已装好。" + m.purpose);
             } else {
                 long partial = partialBytes(m);
-                String err = job != null && job.model == m && job.error != null ? "❌ " + job.error + "\n" : "";
+                String err = job != null && job.model == m && job.error != null ? "没下成：" + job.error + "\n" : "";
                 boolean waiting;
                 synchronized (queue) { waiting = queue.contains(m); }
-                set(status, err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "约 " + mb(m.sizeBytes()) + "。" + m.purpose));
+                set(status, err + (waiting ? "排队中，前一个下载完就开始…" : partial > 0 ? "已下载 " + mb(partial) + "，点“继续”接着下" : "约 " + mb(m.sizeBytes()) + "。" + (m == ModelCatalog.HYMT3 && hadOld ? "比现在的更准、更快、更省内存。不下也能照常用旧的。" : m.purpose)));
                 set(button, partial > 0 ? "继续" : "下载");
             }
         }
         long used = ModelInstaller.folderSize(getFilesDir());
         long left = 0;
-        for (ModelCatalog.Model m : ModelCatalog.ALL) if (!ModelCatalog.isInstalled(this, m)) left += m.sizeBytes() - Math.min(m.sizeBytes(), partialBytes(m));
+        for (ModelCatalog.Model m : ModelCatalog.ALL) if (!installed(m) && !optional(m)) left += m.sizeBytes() - Math.min(m.sizeBytes(), partialBytes(m));
         all.setVisibility(left == 0 ? View.GONE : View.VISIBLE);
         boolean queued;
         synchronized (queue) { queued = !queue.isEmpty(); }
@@ -237,6 +267,11 @@ public class OfflinePrepActivity extends Activity {
         set(all, busy ? "正在下载，还剩 " + mb(left) : "全部下载（" + mb(left) + "）");
         set(storageText, "旅日通已用 " + mb(used) + "，手机剩余 " + mb(freeBytes()));
     }
+
+    private boolean installed(ModelCatalog.Model m) { return m == ModelCatalog.HYMT3 ? HyModel.hasNew(this) : ModelCatalog.isInstalled(this, m); }
+
+    /** The newer translation model is the owner's choice while the old one does the work. */
+    private boolean optional(ModelCatalog.Model m) { return m == ModelCatalog.HYMT3 && hadOld; }
 
     private long partialBytes(ModelCatalog.Model m) {
         long n = 0;
@@ -255,18 +290,14 @@ public class OfflinePrepActivity extends Activity {
             Toast.makeText(this, "已暂停，下次点“继续”接着下载", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (ModelCatalog.isInstalled(this, m)) {
+        if (installed(m)) {
             // one stray tap must not cost a download of hundreds of MB over a slow VPN
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle("删除“" + m.displayName + "”？")
-                    .setMessage("删除后，要用它得联网重新下载约 " + mb(m.sizeBytes()) + "。")
-                    .setPositiveButton("保留", null)
-                    .setNegativeButton("删除", (d, w) -> {
-                        ModelInstaller.deleteRecursively(ModelCatalog.installDir(this, m));
-                        Toast.makeText(this, "已删除" + m.displayName, Toast.LENGTH_SHORT).show();
-                        refreshRows();
-                    })
-                    .show();
+            ui.ask(this, "删除“" + m.displayName + "”？", "删除后，要用它得联网重新下载约 " + mb(m.sizeBytes()) + "。", "保留", null, "删除", () -> {
+                if (m == ModelCatalog.HYMT3) HyModel.deleteNew(this);
+                else ModelInstaller.deleteRecursively(ModelCatalog.installDir(this, m));
+                Toast.makeText(this, "已删除" + m.displayName, Toast.LENGTH_SHORT).show();
+                buildList();
+            });
             return;
         }
         enqueue(m);
@@ -275,7 +306,7 @@ public class OfflinePrepActivity extends Activity {
     private void downloadAll() {
         boolean any = false;
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
-            if (!ModelCatalog.isInstalled(this, m)) { enqueue(m); any = true; }
+            if (!installed(m) && !optional(m)) { enqueue(m); any = true; }
         }
         if (!any) Toast.makeText(this, "这些都下好了。上面标“还没下载”的，请点它去下载", Toast.LENGTH_LONG).show();
     }
@@ -289,7 +320,7 @@ public class OfflinePrepActivity extends Activity {
         ModelCatalog.Model next;
         synchronized (queue) {
             next = queue.poll();
-            while (next != null && ModelCatalog.isInstalled(this, next)) next = queue.poll();
+            while (next != null && installed(next)) next = queue.poll();
         }
         if (next != null) startDownload(next);
     }
@@ -304,7 +335,7 @@ public class OfflinePrepActivity extends Activity {
     }
 
     private void startDownload(ModelCatalog.Model model) {
-        if (ModelCatalog.isInstalled(this, model)) return;
+        if (installed(model)) return;
         Job current = runningJob;
         if (current != null && !current.finished) return;
         long needed = (long) (model.sizeBytes() * (model.isArchive() ? 2.3 : 1.1)) - partialBytes(model);

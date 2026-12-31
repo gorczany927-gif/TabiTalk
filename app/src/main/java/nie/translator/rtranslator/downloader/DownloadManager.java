@@ -203,6 +203,12 @@ public class DownloadManager implements ServiceConnection {
 
     public boolean checkDownloadCompleted(@Nullable DownloadGroupInfo downloadGroupInfo){
         boolean found = false;
+        // either generation of the Hunyuan model will do
+        if (downloadGroupInfo != null && context.getApplicationContext() instanceof nie.translator.rtranslator.Global
+                && nie.translator.rtranslator.tabitalk.HyModel.hasNew(context)) {
+            nie.translator.rtranslator.Global g = (nie.translator.rtranslator.Global) context.getApplicationContext();
+            if (downloadGroupInfo.equals(g.getHyMtDownloadInfo()) || downloadGroupInfo.equals(g.getOldHyMtDownloadInfo())) return true;
+        }
         if(downloadGroupInfo != null) {
             for (DownloadGroupInfo downloadGroupInfoItem : getSavedDownloadStatus()) {
                 if (downloadGroupInfoItem.equals(downloadGroupInfo)) {

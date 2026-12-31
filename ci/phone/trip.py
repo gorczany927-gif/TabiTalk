@@ -28,7 +28,7 @@ sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(5); shot("欢迎")
 t0 = time.time(); tap("开始下载"); time.sleep(6); shot("第1步")
 if CUT:
     def part():
-        n = sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT.zip.part 2>/dev/null").strip()
+        n = sh(f"stat -c %s /data/data/{PKG}/files/Translation/HY-MT3.zip.part 2>/dev/null").strip()
         return int(n) if n.isdigit() else 0
     end = time.time() + 900
     while part() < 500_000_000 and time.time() < end: time.sleep(0.5)
@@ -83,7 +83,9 @@ for name, f in photos:
         sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); shot("拍照-横屏")
         check("完成：" in texts(), "转成横屏结果还在"); sh("settings put system user_rotation 0"); time.sleep(3)
         check("完成：" in texts(), "转回来结果还在")
-        x, y = 600, 1500; sh(f"input tap {x} {y}"); time.sleep(1.5); shot("拍照-点译文"); back()
+        tap("唐揚げ定食|炸鸡", scroll=False); time.sleep(1.5); shot("拍照-点一行"); check(find("读日语"), "点一行：圈出位置，出现读日语和放大")
+        tap("^放大$", scroll=False); time.sleep(1.5); shot("拍照-放大"); check(find("读中文"), "放大：大字、两种朗读"); back()
+        tap("看原文", scroll=False); time.sleep(1); shot("拍照-看原文")
     back()
 start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
 if CUT:
@@ -94,7 +96,7 @@ if CUT:
         if button: tap(button, scroll=False); time.sleep(3)
         asked = find("permission_deny_button|permission_deny_and_dont_ask_again_button|^不允许$|^拒绝$"); shot(name + "-要权限")
         if asked: sh("input tap %d %d" % asked.center); time.sleep(3)
-        shot(name + "-不给权限"); check(re.search("没有(相机|麦克风)权限", texts()), name + "：不给权限时说明怎么办", texts()[:120]); back()
+        shot(name + "-不给权限"); check(re.search("没有(相机|麦克风)权限|相机权限没打开", texts()), name + "：不给权限时说明怎么办", texts()[:120]); back()
     for p in ("CAMERA", "RECORD_AUDIO"): sh(f"pm grant {PKG} android.permission.{p}")
     # Android throws the app away in the background: it must come back without a crash
     start("tabitalk.HomeActivity"); sh("input keyevent 3"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(2)

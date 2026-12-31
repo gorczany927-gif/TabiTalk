@@ -134,7 +134,7 @@ public class LiveCameraActivity extends ComponentActivity {
         bar.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(16));
         bar.setBackgroundColor(Color.argb(170, 0, 0, 0));
         torchButton = barButton(bar, "开灯", v -> toggleTorch());
-        barButton(bar, "定格", v -> freeze());
+        barButton(bar, "定格", v -> freeze()).setBackground(ui.pressable(ui.shu, 30));   // the one thing most people press here
         barButton(bar, "暂停", v -> togglePause((Button) v));
         root.addView(bar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         setContentView(root);

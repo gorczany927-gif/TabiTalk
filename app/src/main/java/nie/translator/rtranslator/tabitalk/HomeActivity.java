@@ -64,8 +64,9 @@ public class HomeActivity extends Activity {
         }
         if (prepValue != null) {
             boolean ready = voice && ocr && asr;
-            prepValue.setText(ready ? "已就绪" : "需下载");
-            prepValue.setTextColor(ready ? ui.green : ui.orange);
+            boolean newer = ready && HyModel.hasOld(this) && !HyModel.hasNew(this);
+            prepValue.setText(newer ? "有新模型" : ready ? "已就绪" : "需下载");
+            prepValue.setTextColor(newer ? ui.accent : ready ? ui.green : ui.orange);
         }
     }
 

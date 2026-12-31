@@ -142,13 +142,14 @@ public class DepartureCheckActivity extends Activity {
         DownloadManager dm = new DownloadManager(this);
         boolean whisper = DiagnosticReport.safe(() -> dm.checkDownloadCompleted(g.getInitialDownloadInfo()));
         boolean hy = DiagnosticReport.safe(() -> dm.checkDownloadCompleted(g.getHyMtDownloadInfo()));
-        out.add(new Line(hy, true, "翻译模型", hy ? "已下载" : "没有下载完：请连 Wi-Fi，点进去下载 HY-MT", "去下载", () -> {
+        out.add(new Line(hy, true, "翻译模型", hy ? "已下载" : "没有下载完：请连 Wi-Fi，点进去下载", "去下载", () -> {
             Intent i = new Intent(this, nie.translator.rtranslator.settings.SettingsActivity.class);
             i.putExtra("start_mode", nie.translator.rtranslator.settings.SettingsActivity.MODEL_MANAGER);
             startActivity(i);
         }));
         out.add(new Line(whisper, true, "基础语音识别模型", whisper ? "已下载" : "没有下载完：请连 Wi-Fi，点进去下载", "去下载", () -> startActivity(new Intent(this, nie.translator.rtranslator.access.AccessActivity.class))));
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
+            if (m == ModelCatalog.HYMT3) continue;   // the line above covers either generation
             boolean required = m == ModelCatalog.OCR || m == ModelCatalog.JAPANESE_ASR || m == ModelCatalog.CHINESE_ASR
                     || (m == ModelCatalog.JAPANESE_VOICE && !systemHasJapaneseVoice());
             String state = modelState(m);

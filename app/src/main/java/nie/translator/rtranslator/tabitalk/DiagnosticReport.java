@@ -81,11 +81,13 @@ public final class DiagnosticReport {
         boolean whisper = safe(() -> dl.checkDownloadCompleted(g.getInitialDownloadInfo()));
         boolean hy = safe(() -> dl.checkDownloadCompleted(g.getHyMtDownloadInfo()));
         sb.append("m_whisper=").append(whisper).append(" low_ram=").append(g.isWhisperReducedRam())
-                .append(" m_hymt=").append(hy).append(" mt_mode=").append(g.getTranslationMode()).append('\n');
+                .append(" m_hymt=").append(hy).append(" mt_mode=").append(g.getTranslationMode())
+                .append(" mt_gen=").append(HyModel.usesNew(context) ? "3" : "1.5").append(" mt_threads=").append(HyModel.threads(context))
+                .append(" mt_fast=").append(g.getTranslator() != null && g.getTranslator().fastEngine() != null).append('\n');
         StringBuilder models = new StringBuilder();
         for (ModelCatalog.Model m : ModelCatalog.ALL) {
-            boolean ok = ModelCatalog.isInstalled(context, m);
-            long size = folderSize(ModelCatalog.installDir(context, m)) >> 20;
+            boolean ok = m == ModelCatalog.HYMT3 ? HyModel.hasNew(context) : ModelCatalog.isInstalled(context, m);
+            long size = folderSize(m == ModelCatalog.HYMT3 ? HyModel.newDir(context) : ModelCatalog.installDir(context, m)) >> 20;
             models.append(shortName(m.id)).append('=').append(ok ? "ok" : (size > 0 ? "part" : "no")).append(':').append(size).append("MB ");
         }
         sb.append("m_").append(models.toString().trim().replace(" ", " m_")).append('\n');

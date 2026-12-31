@@ -24,14 +24,13 @@ import java.util.regex.Pattern;
 
 /**
  * How many cores should share one model. A step waits for its slowest thread, so the small power-saving cores of a
- * phone hold the fast ones back: only the fast ones are counted. What the self-check measured on this phone wins.
+ * phone hold the fast ones back: only the fast ones are counted.
  */
 public final class CpuCores {
     /** Arm's small cores: A53, A35, A55, A510, A520, and Kirin's and others' A7 class. */
     private static final Pattern PART = Pattern.compile("(?m)^CPU part\\s*:\\s*0x([0-9a-fA-F]+)");
     private static final java.util.Set<Integer> SMALL = new java.util.HashSet<>(java.util.Arrays.asList(
             0xd03, 0xd04, 0xd05, 0xd07, 0xd46, 0xd80, 0xc07, 0x803, 0x805));   // 803/805: Qualcomm's silver cores
-    public static volatile int measured;          // set from the self-check's result, 0 = none
     private static int cached;
 
     private CpuCores() { }
@@ -53,7 +52,6 @@ public final class CpuCores {
     }
 
     public static int threads() {
-        if (measured > 0) return measured;
         if (cached == 0) {
             int fast = 0;
             try {

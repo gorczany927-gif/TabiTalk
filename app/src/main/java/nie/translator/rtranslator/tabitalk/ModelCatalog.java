@@ -234,12 +234,31 @@ public final class ModelCatalog {
             "中日翻译（新一代）",
             "把日文和中文互相翻译，所有页面都用它。",
             new Part[]{
-                    new Part("hymt3-a.bin", 1L, "0", GITHUB_MIRROR + "hymt3-a.bin"),
+                    new Part("tokenizer.json", 9527287L,
+                            "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a",
+                            GITHUB_MIRROR + "hymt3-tokenizer.json"),
+                    new Part("hymt3-a.bin", 342732800L,
+                            "37c77877aa482231c517d41fed0140bd899168401ca741783707ab7db8328f29",
+                            GITHUB_MIRROR + "hymt3-a.bin"),
+                    new Part("hymt3-b.bin", 334430208L,
+                            "8f470efe1edba288a57d06fcc5213e808ced6aa91900a299ff3426f43df770f7",
+                            GITHUB_MIRROR + "hymt3-b.bin"),
+                    new Part("hymt3-c.bin", 334233600L,
+                            "8f6cae71ec379eb96048fdfc8922342641fa95e8cdd9fd362f91f70edb9b150a",
+                            GITHUB_MIRROR + "hymt3-c.bin"),
+                    new Part("hymt3-d.bin", 327483392L,
+                            "0c321cb5106f331f9c968cde672bd757680ba11792849c00983e3d7e9fba940c",
+                            GITHUB_MIRROR + "hymt3-d.bin"),
             },
             null,
-            new String[]{"hymt3-a.bin", "tokenizer.json"});
+            new String[]{"hymt3-a.bin", "hymt3-b.bin", "hymt3-c.bin", "hymt3-d.bin", "tokenizer.json"});
 
-    public static final Model[] ALL = {OCR, OCR_PLUS, OCR_JA, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
+    /** The same files as one archive, for the first-run download. */
+    public static final Part HYMT3_ZIP = new Part("HY-MT3.zip", 1256049543L,
+            "6ea8130679fc7f2132dc886c053d8eafa2a2e4a5faa5f047069b1b60b8588ea1",
+            GITHUB_MIRROR + "HY-MT3.zip");
+
+    public static final Model[] ALL = {HYMT3, OCR, OCR_PLUS, OCR_JA, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
 
     /** Finds the part that a file of this size could be (for “import from phone storage”). */
     public static Model modelForSize(long size) {

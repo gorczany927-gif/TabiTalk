@@ -319,7 +319,7 @@ public class PhotoTranslateActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode != REQUEST_CAMERA) return;
         if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto();
-        else Toast.makeText(this, "没有相机权限：可以先用手机相机拍照，再点“相册”选这张照片。", Toast.LENGTH_LONG).show();
+        else ui.ask(this, "没有相机权限", "可以先用手机自带的相机拍照，再从相册里选。想在这里直接拍，请到手机“设置 → 应用 → 旅日通 → 权限”打开相机。", "从相册选", this::pickPhoto, "知道了", null);
     }
 
     @Override

@@ -279,8 +279,10 @@ public class ConversationActivity extends Activity {
         TextView t = ui.text(label, 16, false);
         t.setTextColor(side.blue ? Color.WHITE : ui.accent);
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(ui.dp(56));
-        t.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+        t.setHeight(ui.dp(60));
+        t.setMaxLines(2);
+        t.setAutoSizeTextTypeUniformWithConfiguration(12, 17, 1, TypedValue.COMPLEX_UNIT_SP);
+        t.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         t.setBackground(ui.pressable(side.blue ? Color.argb(34, 255, 255, 255) : ui.accentSoft, 18));
         t.setOnClickListener(l);
         return t;

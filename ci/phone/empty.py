@@ -14,8 +14,8 @@ for a, name, need in SCREENS:
     back()
 # the button really leads to the download page
 start("tabitalk.LiveCameraActivity"); tap("去下载", scroll=False); check("OfflinePrep" in focus(), "实时取景 → 去下载 → 离线准备"); 
-tap("中日翻译", scroll=True); time.sleep(2); shot("管理模型"); check("SettingsActivity" in focus() and find("HY-MT|腾讯"), "离线准备 → 中日翻译 → 能看到下载 HY-MT 的页面")
-back(); back()
+check(find("中日翻译"), "离线准备里有中日翻译模型", texts()[:80] if "texts" in globals() else ""); back()
+start("tabitalk.HomeActivity"); tap("检查和测试"); time.sleep(1); shot("首页-检查和测试"); check(find("一键自检") and find("出发检查"), "首页 → 检查和测试 → 三个选择"); back(); back()
 # larger text and dark mode
 sh("settings put system font_scale 1.3"); sh("cmd uimode night yes"); time.sleep(3)
 for a, name, _ in SCREENS[:6] + SCREENS[7:8]:

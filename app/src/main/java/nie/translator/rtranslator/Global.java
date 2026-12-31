@@ -684,7 +684,20 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
+    /**
+     * The translation model: the newer Hy-MT3 on a phone that has neither, the old HY-MT where it was downloaded (or
+     * begun) already. Moving from old to new is the owner's choice in 离线准备.
+     */
     public DownloadGroupInfo getHyMtDownloadInfo(){
+        DownloadGroupInfo old = getOldHyMtDownloadInfo();
+        if (nie.translator.rtranslator.tabitalk.HyModel.hasOld(this) || DownloadManager.getSavedDownloadStatus(this).contains(old)) return old;
+        nie.translator.rtranslator.tabitalk.ModelCatalog.Part zip = nie.translator.rtranslator.tabitalk.ModelCatalog.HYMT3_ZIP;
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                new DownloadInfo(zip.fileName, zip.urls[0], getFilesDir().getAbsolutePath() + "/Translation/", (int) (zip.sizeBytes / 1000), true, true)
+        });
+    }
+
+    public DownloadGroupInfo getOldHyMtDownloadInfo(){
         String downloadFolder = getFilesDir().getAbsolutePath();
         String baseUrl = "https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/";
         return new DownloadGroupInfo(new DownloadInfo[]{

@@ -2,8 +2,13 @@
 Input lines: source \\t facts \\t prompt (written by the app's TravelGlossary.buildHyUserPrompt).
 usage: python score_mt.py <prompts.tsv> <ja|zh>"""
 import sys, re, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import hymt
-m = hymt.HyMT(4)
+if os.environ.get("HYMT_FAST"):      # the new model (Hy-MT3): folder with its graph, weights and tokenizer.json
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hymt3"))
+    import engine
+    m = engine.Fast(os.environ["HYMT_FAST"] + "/hymt3.onnx", os.environ["HYMT_FAST"] + "/tokenizer.json", 4)
+else:
+    import hymt
+    m = hymt.HyMT(4)
 LEAK = "们这吗说话请问为东车门见语银钱对过还让给买卖饭馆厅时间场气关开线进头发么吧该谢您钟边离远队两样个"
 def norm(s): return re.sub(r"[\s、。，,.!?！？「」『』・\-（）()…：:；;]", "", s.translate({c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}))
 CN = "零一二三四五六七八九"

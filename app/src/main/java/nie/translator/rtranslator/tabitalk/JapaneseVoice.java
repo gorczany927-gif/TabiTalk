@@ -131,11 +131,8 @@ public final class JapaneseVoice {
         }
     }
 
-    /** Big cores on a typical 8-core phone; fewer on small phones. */
-    static int numThreads() {
-        int cpus = Runtime.getRuntime().availableProcessors();
-        return cpus >= 8 ? 4 : Math.max(1, Math.min(2, cpus));
-    }
+    /** The fast cores (see {@link CpuCores}), at most four: more do not help models this small. */
+    static int numThreads() { return Math.min(4, CpuCores.threads()); }
 
     /**
      * Speaks asynchronously and reports through the same callbacks as Android's TextToSpeech,

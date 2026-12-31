@@ -34,6 +34,10 @@ final class AppTranslator implements TranslationBatch.Engine {
         this.global = global;
     }
 
+    private static final java.util.Map<String, String> recent = new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) { return size() > 300; }
+    };
+
     private static PhraseTable jaToZh, zhToJa;
     private static MenuDictionary menu;
 
@@ -85,6 +89,13 @@ final class AppTranslator implements TranslationBatch.Engine {
     public String translate(String text, String from, String to, @Nullable Translator.Partial partial) throws InterruptedException {
         String fixed = fixedTranslation(global, text, from, to);
         if (fixed != null) return fixed;
+        // announcements and menu lines repeat: the same words get the same answer at once
+        Translator now = global.getTranslator();
+        String key = (now != null && now.usesNewModel() ? "3" : "1") + from + '>' + to + '\n' + text;
+        synchronized (recent) {
+            String known = recent.get(key);
+            if (known != null) return known;
+        }
         long t0 = System.currentTimeMillis();
         String out = model(text, from, to, partial == null ? null : t -> partial.onText(tidy(t, to, false)));
         if (out != null) out = tidy(out, to, true);
@@ -107,6 +118,7 @@ final class AppTranslator implements TranslationBatch.Engine {
             }
         }
         Timings.record(isJa(from) ? "mt_ja_zh" : "mt_zh_ja", System.currentTimeMillis() - t0);
+        if (out != null && !out.endsWith("…（只译了一部分）")) synchronized (recent) { recent.put(key, out); }
         return out;
     }
 

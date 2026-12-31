@@ -82,8 +82,51 @@ jobs:
             echo "held-out (report only): $(tail -n 1 "$RUNNER_TEMP/heldout.log")"; grep -h "^BAD" "$RUNNER_TEMP"/*.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$a" != "0" ] || [ "$b" != "0" ]; then echo "::error title=关键信息检查没通过::有价格、时间、站台、数量、过敏原或否定没翻对（或检查程序没跑完），见 Summary 和日志"; exit 1; fi
 
+  # The same gate for the new model (Hy-MT3, 4 bits), with the graph that is packed into the app and the files the
+  # phone downloads. The travel scenes are reported, not gated.
+  mt-gate-new:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Download the new model
+        run: |
+          set -e
+          M="https://github.com/${GITHUB_REPOSITORY}/releases/download/models-v1"; D="$RUNNER_TEMP/hymt3"; mkdir -p "$D"; cd "$D"
+          for p in a b c d; do curl -sSfL --retry 4 -o hymt3-$p.bin "$M/hymt3-$p.bin" & done; wait
+          curl -sSfL --retry 4 -o tokenizer.json "$M/hymt3-tokenizer.json"
+          cat > sums <<'X'
+          37c77877aa482231c517d41fed0140bd899168401ca741783707ab7db8328f29  hymt3-a.bin
+          8f470efe1edba288a57d06fcc5213e808ced6aa91900a299ff3426f43df770f7  hymt3-b.bin
+          8f6cae71ec379eb96048fdfc8922342641fa95e8cdd9fd362f91f70edb9b150a  hymt3-c.bin
+          0c321cb5106f331f9c968cde672bd757680ba11792849c00983e3d7e9fba940c  hymt3-d.bin
+          b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a  tokenizer.json
+          X
+          sha256sum -c sums
+          cp "$GITHUB_WORKSPACE/app/src/main/assets/hy/hymt3.onnx" .
+      - name: Critical facts (gate) and travel scenes (report)
+        env:
+          HYMT_FAST: ${{ runner.temp }}/hymt3
+        run: |
+          set -e
+          pip install -q onnxruntime==1.32.0 tokenizers==0.22.1 numpy
+          mkdir -p "$RUNNER_TEMP/cls"; S=app/src/main/java/nie/translator/rtranslator
+          javac -encoding UTF-8 -nowarn -d "$RUNNER_TEMP/cls" $S/tabitalk/ocr/JapaneseText.java $S/tabitalk/MenuDictionary.java $S/tabitalk/PhraseTable.java $S/tabitalk/PhraseBook.java \
+            $S/voice_translation/neural_networks/translation/TravelGlossary.java ci/MtPlan.java
+          run() { java -Dstdout.encoding=UTF-8 -Dmt3=true -cp "$RUNNER_TEMP/cls" MtPlan app/src/main/assets "ci/mt_testset/$1.tsv" "$2" > "$RUNNER_TEMP/$1.plan"
+                  python ci/bench3/score_mt.py "$RUNNER_TEMP/$1.plan" "$2" $3 > "$RUNNER_TEMP/$1.log"; local r=$?; cat "$RUNNER_TEMP/$1.log"; return $r; }
+          set +e
+          run critical ja gate; a=$?; run zh_ja zh gate; b=$?
+          run critical_heldout ja; run scenes_ja_zh ja; run scenes_zh_ja zh; run scenes2_ja_zh ja; run scenes2_zh_ja zh
+          { echo "### 关键信息检查（新一代翻译模型）"; echo '```'; for s in critical zh_ja critical_heldout scenes_ja_zh scenes_zh_ja scenes2_ja_zh scenes2_zh_ja; do echo "$s: $(tail -n 1 "$RUNNER_TEMP/$s.log")"; done
+            grep -h "^BAD" "$RUNNER_TEMP"/*.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$a" != "0" ] || [ "$b" != "0" ]; then echo "::error title=新模型的关键信息检查没通过::见 Summary 和日志"; exit 1; fi
+
   build:
-    needs: mt-gate
+    needs: [mt-gate, mt-gate-new]
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:

@@ -14,16 +14,16 @@
         <item name="colorDeactivated">@color/gray</item>
         <item name="colorDeactivatedLite">@color/very_very_light_gray</item>
 
-        <item name="colorBackground">@color/white</item>
-        <item name="colorBackgroundStrong">@color/very_very_light_gray</item>
+        <item name="colorBackground">@color/paper</item>
+        <item name="colorBackgroundStrong">@color/paper_fill</item>
         <item name="colorBackgroundLite">@color/accent_white</item>
-        <item name="colorBackgroundColored">@color/primary_very_lite</item>
+        <item name="colorBackgroundColored">@color/paper</item>
 
         <item name="colorBackgroundColoredDialog">@color/primary_very_lite</item>
         <item name="colorBackgroundDialog">@color/accent_white</item>
 
-        <item name="colorBackgroundMessageSend">@color/secondary_very_lite</item>
-        <item name="colorBackgroundMessageReceived">@color/very_very_light_gray</item>
+        <item name="colorBackgroundMessageSend">@color/primary_very_lite</item>
+        <item name="colorBackgroundMessageReceived">@color/accent_white</item>
 
         <item name="colorTextLevel0">@color/accent_black</item>
         <item name="colorTextLevel1">@color/light_black</item>
@@ -38,7 +38,7 @@
 
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@color/accent_white</item>
+        <item name="android:navigationBarColor">@color/paper</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="cardViewStyle">@style/CardView</item>
@@ -48,9 +48,9 @@
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen.IconBackground">
         <!-- Set the splash screen background -->
-        <item name="windowSplashScreenBackground">@android:color/white</item>
+        <item name="windowSplashScreenBackground">@color/paper</item>
         <!-- Set a background behind the splash screen icon. -->
-        <item name="windowSplashScreenIconBackgroundColor">@android:color/white</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/paper</item>
         <!-- Use windowSplashScreenAnimatedIcon to add a drawable or an animated drawable. -->
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_screen</item>
         <!-- Set the theme of the Activity that follows your splash screen. -->
