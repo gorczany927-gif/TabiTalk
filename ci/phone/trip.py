@@ -85,7 +85,23 @@ for name, f in photos:
         check("完成：" in texts(), "转回来结果还在")
         tap("唐揚げ定食|炸鸡", scroll=False); time.sleep(1.5); shot("拍照-点一行"); check(find("读日语"), "点一行：圈出位置，出现读日语和放大")
         tap("^放大$", scroll=False); time.sleep(1.5); shot("拍照-放大"); check(find("读中文"), "放大：大字、两种朗读"); back()
-        tap("看原文", scroll=False); time.sleep(1); shot("拍照-看原文")
+        tap("看原文", scroll=False); time.sleep(1); shot("拍照-看原文"); tap("看译文", scroll=False)
+        # round 7: put dishes on the order, look at it, hand it to the staff
+        plus = lambda: [n for n in dump() if n.desc.startswith("点一份") and n.click]
+        for _ in range(6): swipe_down()
+        a = plus(); check(len(a) >= 2, "菜单每行有＋", str([n.desc for n in a])[:160])
+        for n in a[:2] + a[:1]: sh("input tap %d %d" % n.center); time.sleep(0.8)
+        shot("点菜-选了三份"); check("已点 3 份" in texts(), "点了三份，底部有合计", texts()[-120:])
+        sh("settings put system user_rotation 1"); time.sleep(3); check("已点 3 份" in texts(), "横屏后点的菜还在"); shot("点菜-横屏"); sh("settings put system user_rotation 0"); time.sleep(3)
+        tap("给店员看", scroll=False); time.sleep(5); s = texts(); shot("点菜单"); check("注文をお願いします" in s and "二つ" in s and "一つ" in s and "合计" in s, "点菜单：日语菜名、数量、合计", s[:200])
+        tap("売り切れがあります"); time.sleep(1); shot("点菜单-卖完了"); d = [n for n in dump() if n.click and "2 份" in n.desc]
+        if d: sh("input tap %d %d" % d[0].center); time.sleep(2)
+        s = texts(); shot("点菜单-划掉"); check("卖完了" in s and "売切" in s, "店员点卖完的菜，中文显示卖完了", s[:200])
+        tap("^水$"); time.sleep(1); shot("点菜单-加要求"); tap("过敏…"); time.sleep(1); shot("点菜单-过敏"); tap("^花生$", scroll=False); time.sleep(1)
+        for _ in range(4): swipe_down()
+        s = texts(); shot("点菜单-齐全"); check("ピーナッツアレルギーがあります" in s and "お水をお願いします" in s, "要求和过敏写在点菜单上", s[:260])
+        sh("settings put system user_rotation 1"); time.sleep(3); shot("点菜单-横屏"); check("ピーナッツ" in texts(), "点菜单转成横屏还在"); sh("settings put system user_rotation 0"); time.sleep(3)
+        back(); check("已点 1 份" in texts(), "回到照片，份数一致", texts()[-120:])
     back()
 start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
 if CUT:

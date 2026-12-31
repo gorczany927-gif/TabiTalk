@@ -175,8 +175,8 @@ public class ListenService extends Service {
             }
         };
         ListenEngine e = new ListenEngine(SAMPLE_RATE, FRAME, pipe, f -> vad != null && vad.isSpeech(f), asr, mt, ui);
-        // English announcements: the downloaded Chinese recogniser (SenseVoice) also knows English and says which
-        // language it heard; without it such speech is labelled instead of translated as Japanese
+        // the downloaded Chinese recogniser (SenseVoice) hears every sentence too: it has the words ReazonSpeech leaves out, and
+        // writes English announcements; without it such speech is labelled instead of translated as Japanese
         SherpaAsr multi = SherpaAsr.chinese(this);
         if (better && multi.isInstalled() && "SenseVoice".equals(multi.engineName())) e.setSecondOpinion(multi::recognizeAnyLanguage);
         return e;

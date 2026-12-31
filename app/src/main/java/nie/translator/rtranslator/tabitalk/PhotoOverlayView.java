@@ -260,6 +260,7 @@ public class PhotoOverlayView extends View {
         canvas.drawBitmap(bitmap, 0, 0, bitmapPaint);
         if (showLabels) {
             edge.setStrokeWidth(2f / Math.max(0.01f, currentScale()));
+            badges.clear();
             for (Label l : labels) drawLabel(canvas, l);
         }
         if (selected != null) {
@@ -277,6 +278,21 @@ public class PhotoOverlayView extends View {
         if (l.vertical || !l.oneLine) return 0;
         double a = Math.toDegrees(Math.atan2(l.box.y[1] - l.box.y[0], l.box.x[1] - l.box.x[0]));
         return Math.abs(a) < 1 || Math.abs(a) > 40 ? 0 : (float) a;
+    }
+
+    /** Numbers drawn so far: on a dense menu they would lie on top of each other and none could be read. */
+    private final List<RectF> badges = new java.util.ArrayList<>();
+
+    /** Beside its line, or one or two widths along it where the neighbour's number already stands; null when all are taken. */
+    @androidx.annotation.Nullable
+    static RectF freePlace(List<RectF> taken, float cx, float cy, float w, float h) {
+        for (int step : new int[]{0, 1, -1, 2, -2, 3}) {
+            RectF b = new RectF(cx - w / 2 + step * w * 1.12f, cy - h / 2, cx + w / 2 + step * w * 1.12f, cy + h / 2);
+            boolean free = true;
+            for (RectF o : taken) if (b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) { free = false; break; }
+            if (free) return b;
+        }
+        return null;
     }
 
     private void drawLabel(Canvas canvas, Label l) {
@@ -317,9 +333,12 @@ public class PhotoOverlayView extends View {
             String n = Integer.toString(l.number);
             float w = Math.max(size * 1.35f, textPaint.measureText(n) + size * 0.6f), cx = Math.min(r.left + w / 2, r.centerX()), cy = r.centerY();
             canvas.rotate(-lean, cx, cy);
-            RectF badge = new RectF(cx - w / 2, cy - size * 0.68f, cx + w / 2, cy + size * 0.68f);
-            canvas.drawRoundRect(badge, size * 0.4f, size * 0.4f, paper);
-            canvas.drawText(n, cx - textPaint.measureText(n) / 2, cy + size * 0.36f, textPaint);
+            RectF badge = freePlace(badges, cx, cy, w, size * 1.36f);
+            if (badge != null) {
+                badges.add(badge);
+                canvas.drawRoundRect(badge, size * 0.4f, size * 0.4f, paper);
+                canvas.drawText(n, badge.centerX() - textPaint.measureText(n) / 2, cy + size * 0.36f, textPaint);
+            }
             canvas.restore();
             return;
         }

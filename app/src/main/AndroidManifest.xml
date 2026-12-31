@@ -110,6 +110,10 @@
             android:exported="false"
             android:label="拍照翻译" />
         <activity
+            android:name="nie.translator.rtranslator.tabitalk.OrderActivity"
+            android:exported="false"
+            android:label="点菜单" />
+        <activity
             android:name="nie.translator.rtranslator.tabitalk.HistoryActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"

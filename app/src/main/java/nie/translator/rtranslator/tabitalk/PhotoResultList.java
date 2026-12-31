@@ -42,6 +42,8 @@ final class PhotoResultList extends ScrollView {
         void onSelect(PhotoOverlayView.Label label);
         void onSpeak(PhotoOverlayView.Label label);
         void onOpen(PhotoOverlayView.Label label);
+        /** A dish was put on the order or taken off it. */
+        default void onOrder() { }
     }
 
     private static final class Row {
@@ -50,7 +52,13 @@ final class PhotoResultList extends ScrollView {
         PhotoOverlayView.Label main;
         PhotoRows.Row<PhotoOverlayView.Label> row;
         List<PhotoOverlayView.Label> notes;
+        /** Name of the dish for 点菜, null when the row is none. */
+        @Nullable String dish;
+        @Nullable TextView count;
+        @Nullable View less;
     }
+
+    private boolean menu;                          // several dishes: rows get a ＋
 
     private final TabiUi ui;
     private final LinearLayout list;
@@ -76,8 +84,16 @@ final class PhotoResultList extends ScrollView {
         scrollTo(0, 0);
         int number = 0;
         for (PhotoOverlayView.Label l : labels) l.number = 0;
-        final List<PhotoRows.Row<PhotoOverlayView.Label>> left = new java.util.ArrayList<>();
-        for (PhotoRows.Row<PhotoOverlayView.Label> l : PhotoRows.of(labels)) {
+        final List<PhotoRows.Row<PhotoOverlayView.Label>> left = new java.util.ArrayList<>(), all = PhotoRows.of(labels);
+        int priced = 0, food = 0;
+        for (PhotoRows.Row<PhotoOverlayView.Label> l : all) {
+            String name = dish(l);
+            if (name == null) continue;
+            if (!l.prices.isEmpty()) priced++;
+            if (Order.looksLikeFood(name)) food++;
+        }
+        menu = priced >= 2 || food >= 3;
+        for (PhotoRows.Row<PhotoOverlayView.Label> l : all) {
             if (l.prices.isEmpty() && PhotoRows.isLeftover(l.main, l.main.translation)) { left.add(l); continue; }
             l.main.number = ++number;
             for (PhotoOverlayView.Label n : l.notes) n.number = number;
@@ -136,14 +152,20 @@ final class PhotoResultList extends ScrollView {
         }
         words.addView(r.ja);
         top.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout end = ui.column();
+        end.setGravity(Gravity.END);
+        top.addView(end);
         if (!row.prices.isEmpty()) {
             boolean unsure = row.prices.contains(PhotoRows.UNSURE_PRICE);
             TextView p = ui.text(String.join("\n", row.prices), unsure ? 16 : 19, !unsure);
             p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             p.setGravity(Gravity.END);
             p.setPadding(ui.dp(12), 0, 0, 0);
-            top.addView(p);
+            end.addView(p);
         }
+        r.dish = menu ? dish(row) : null;
+        if (r.dish != null && (!row.prices.isEmpty() || Order.looksLikeFood(r.dish))) end.addView(stepper(r));
+        else r.dish = null;
         box.addView(top);
         LinearLayout actions = ui.rowLayout();
         actions.setPadding(0, ui.dp(10), 0, ui.dp(2));
@@ -159,6 +181,46 @@ final class PhotoResultList extends ScrollView {
         paint(l, r);
         return box;
     }
+
+    /** What can be ordered: a name with Japanese letters that is no notice and was read. */
+    @Nullable
+    private static String dish(PhotoRows.Row<PhotoOverlayView.Label> row) {
+        if (PhotoTranslateActivity.TOO_BLURRY.equals(row.main.translation) || PriceText.isPrice(row.main.original)) return null;
+        String name = Order.dishName(row.main.original, row.priceInText);
+        return Order.isDish(name) ? name : null;
+    }
+
+    private View stepper(Row r) {
+        LinearLayout s = ui.rowLayout();
+        s.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        r.less = ui.stepButton("－", false, "少点一份", v -> order(r, -1));
+        r.count = ui.text("", 20, true);
+        r.count.setGravity(Gravity.CENTER);
+        r.count.setMinWidth(ui.dp(28));
+        s.addView(r.less);
+        s.addView(r.count);
+        s.addView(ui.stepButton("＋", false, "点一份" + (r.main.translation == null ? "" : r.main.translation), v -> order(r, 1)));
+        count(r);
+        return s;
+    }
+
+    private void order(Row r, int change) {
+        String zh = r.row.chinese(r.main.translation);
+        Order.CURRENT.change(r.dish, zh == null ? "" : zh, Order.price(r.row.prices), r.main.confidence < 0.85f, change, System.currentTimeMillis());
+        count(r);
+        listener.onOrder();
+    }
+
+    private void count(Row r) {
+        if (r.count == null || r.less == null) return;
+        int n = Order.CURRENT.countOf(r.dish);
+        r.count.setText(n > 0 ? Integer.toString(n) : "");
+        r.count.setVisibility(n > 0 ? VISIBLE : GONE);
+        r.less.setVisibility(n > 0 ? VISIBLE : GONE);
+    }
+
+    /** The order was changed on its own page. */
+    void recount() { for (Row r : rows.values()) if (r.dish != null) count(r); }
 
     private View action(int icon, String title, OnClickListener click) {
         LinearLayout b = ui.rowLayout();

@@ -61,7 +61,10 @@ public final class ListenEngine {
         default String translate(String japanese, java.util.function.Consumer<String> soFar) throws Exception { return translate(japanese); }
     }
 
-    /** A multilingual recogniser asked when the Japanese text doesn't fit the speech (see LanguageCheck). */
+    /**
+     * A second recogniser that hears every sentence too: it has what the first one left out ({@link HeardJapanese}), and says
+     * when it was English (see LanguageCheck).
+     */
     public interface SecondOpinion {
         /** @return {language code, text}, or null when it can't run */
         String[] recognize(float[] audio16k) throws Exception;
@@ -85,6 +88,10 @@ public final class ListenEngine {
         public volatile String chinese;   // null while translating
         public volatile String soFar;     // the beginning of it, while translating
         public volatile long recognisedAt, translatedAt;
+        /** The recognisers got far less text than was spoken: part of it is missing, and the owner is told. */
+        public volatile boolean incomplete;
+        /** The next piece went on with this sentence: its row took this one's place. */
+        volatile boolean replaced;
         Row(int session, int id, long startSample, long endSample, long wallTimeMs) {
             this.session = session; this.id = id; this.startSample = startSample; this.endSample = endSample; this.wallTimeMs = wallTimeMs;
         }
@@ -95,14 +102,14 @@ public final class ListenEngine {
         public final AtomicInteger pieces = new AtomicInteger(), recognised = new AtomicInteger(), empty = new AtomicInteger(),
                 filtered = new AtomicInteger(), failed = new AtomicInteger(), translated = new AtomicInteger(),
                 framesHighWater = new AtomicInteger(), asrHighWater = new AtomicInteger(), mtHighWater = new AtomicInteger(),
-                partials = new AtomicInteger(), staleDropped = new AtomicInteger(), otherLanguage = new AtomicInteger();
+                partials = new AtomicInteger(), staleDropped = new AtomicInteger(), otherLanguage = new AtomicInteger(), added = new AtomicInteger();
         public final AtomicLong lostMs = new AtomicLong(), maxAsrWaitMs = new AtomicLong();
 
         public String summary() {
             return "段 " + pieces + "，识别 " + recognised + "，空 " + empty + "，过滤 " + filtered + "，出错 " + failed
                     + "，翻译 " + translated + "，丢失 " + lostMs + " ms，录音队列最高 " + framesHighWater
                     + " 帧，识别队列最高 " + asrHighWater + "，翻译队列最高 " + mtHighWater
-                    + "，识别最长等待 " + maxAsrWaitMs + " ms，非日语 " + otherLanguage;
+                    + "，识别最长等待 " + maxAsrWaitMs + " ms，非日语 " + otherLanguage + "，补回 " + added + " 字";
         }
     }
 
@@ -260,44 +267,57 @@ public final class ListenEngine {
             if (p.session != session) return;
             if (text == null) { stats.failed.incrementAndGet(); return; }
             text = text.trim();
-            if (text.isEmpty()) { stats.empty.incrementAndGet(); return; }
-            if (isNoise(text, asr.inventsTextInNoise(), p.voicedMs)) { stats.filtered.incrementAndGet(); return; }
-            stats.recognised.incrementAndGet();
-            Row row = new Row(p.session, p.id, p.start, p.end, p.wall);
-            row.japanese = text;
             int sm = Math.max(p.speechMs, p.voicedMs);
             double speechSec = (sm > 0 ? sm : p.audio.length * 1000L / sampleRate) / 1000.0;
-            // Whisper is told the language and has its own detector; ReazonSpeech only knows Japanese
-            if (!asr.inventsTextInNoise() && LanguageCheck.suspicious(text, speechSec)) {
+            String[] other = null;
+            boolean english = false;
+            // Whisper is told the language and has its own detector; ReazonSpeech only knows Japanese and skips words
+            if (!asr.inventsTextInNoise()) {
                 SecondOpinion so = second;
-                String[] other = null;
                 if (so != null) {
                     try { other = so.recognize(p.audio); } catch (InterruptedException e) { return; } catch (Throwable ignored) { }
                     if (p.session != session) return;
                 }
-                boolean nothing = other != null && other[1] != null && !other[1].trim().isEmpty() && LanguageCheck.length(other[1]) == 0;
-                if (nothing) {
-                    // the second recogniser heard only "。": with 「えっ」 or 「はい」 from the first it was a noise, not a sentence
-                    if (LanguageCheck.length(text) <= 2) { stats.recognised.decrementAndGet(); stats.filtered.incrementAndGet(); return; }
-                } else if (other != null && other[1] != null && !other[1].trim().isEmpty()) {
-                    String lang = other[0] == null ? "" : other[0];
-                    String t2 = other[1].trim();
-                    if (lang.equals("ja")) {
-                        // the Japanese recogniser stopped halfway: keep the longer reading
-                        if (LanguageCheck.length(t2) >= LanguageCheck.length(text) + 4) row.japanese = t2;
-                    } else if (lang.equals("en")) {
-                        // only English is taken: in noise SenseVoice now and then calls garbled Japanese Korean
-                        row.language = lang;
-                        row.japanese = t2;
-                        stats.otherLanguage.incrementAndGet();
+                if (other != null && other[1] != null) {
+                    // only English is taken: in noise SenseVoice now and then calls garbled Japanese Korean
+                    english = "en".equals(other[0]) && other[1].trim().split("\\s+").length >= 3 && LanguageCheck.suspicious(text, speechSec);
+                    if (!english && ("ja".equals(other[0]) || LanguageCheck.length(other[1]) == 0)) {
+                        String both = joined(text, other[1]);
+                        if (both.isEmpty() && !text.isEmpty()) { stats.filtered.incrementAndGet(); return; }   // one of them made 「えっ」 of a noise
+                        text = both;
                     }
-                } else if (LanguageCheck.probablyForeign(text, speechSec)) {
+                }
+            }
+            if (!english && text.isEmpty()) { stats.empty.incrementAndGet(); return; }
+            if (!english && isNoise(text, asr.inventsTextInNoise(), p.voicedMs)) { stats.filtered.incrementAndGet(); return; }
+            stats.recognised.incrementAndGet();
+            Row row = new Row(p.session, p.id, p.start, p.end, p.wall);
+            row.japanese = text;
+            if (english) {
+                row.language = "en";
+                row.japanese = other[1].trim();
+                stats.otherLanguage.incrementAndGet();
+            } else if (!asr.inventsTextInNoise() && LanguageCheck.suspicious(text, speechSec)) {
+                if (other == null && LanguageCheck.probablyForeign(text, speechSec)) {
                     row.language = "?";
                     stats.otherLanguage.incrementAndGet();
-                }
+                } else row.incomplete = LanguageCheck.length(text) / speechSec < LanguageCheck.SHORT_RATE;
             }
             row.recognisedAt = System.currentTimeMillis();
             synchronized (rows) {
+                Row before = rows.isEmpty() ? null : rows.get(rows.size() - 1);
+                String both = before == null || asr.inventsTextInNoise() || before.session != row.session || !"ja".equals(before.language) || !"ja".equals(row.language)
+                        || before.startSample >= row.startSample ? null : HeardJapanese.goingOn(before.japanese, (row.startSample - before.endSample) * 1000 / sampleRate, row.japanese);
+                if (both != null) {        // one sentence, one row, translated as a whole
+                    Row whole = new Row(p.session, before.id, before.startSample, row.endSample, before.wallTimeMs);
+                    whole.japanese = both;
+                    whole.soFar = before.chinese != null ? before.chinese : before.soFar;
+                    whole.recognisedAt = row.recognisedAt;
+                    whole.incomplete = before.incomplete || row.incomplete;
+                    before.replaced = true;
+                    rows.remove(before);
+                    row = whole;
+                }
                 int i = rows.size();
                 while (i > 0 && rows.get(i - 1).startSample > row.startSample) i--;   // keep recording order
                 rows.add(i, row);
@@ -306,7 +326,8 @@ public final class ListenEngine {
             listener.changed();
             mtPending.incrementAndGet();
             if (mtPending.get() > stats.mtHighWater.get()) stats.mtHighWater.set(mtPending.get());
-            mtThread.execute(() -> translate(row));
+            final Row toDo = row;
+            mtThread.execute(() -> translate(toDo));
         } finally {
             asrRunning.decrementAndGet();
             listener.changed();
@@ -315,7 +336,7 @@ public final class ListenEngine {
 
     private void translate(Row row) {
         try {
-            if (row.session != session) return;
+            if (row.session != session || row.replaced) return;
             String zh;
             if ("?".equals(row.language)) {
                 // not Japanese: label it rather than translate a Japanese reading of it
@@ -333,14 +354,23 @@ public final class ListenEngine {
             }
             if (row.session != session) return;
             row.chinese = zh == null || zh.trim().isEmpty() ? "（没译出来）"
-                    : ("ja".equals(row.language) ? "" : LanguageCheck.label(row.language)) + zh.trim();
+                    : ("ja".equals(row.language) ? "" : LanguageCheck.label(row.language)) + zh.trim() + (row.incomplete ? "（没听全）" : "");
             row.translatedAt = System.currentTimeMillis();
             stats.translated.incrementAndGet();
-            if (zh != null && !zh.trim().isEmpty()) listener.translated(row);
+            if (zh != null && !zh.trim().isEmpty() && !row.replaced) listener.translated(row);
         } finally {
             mtPending.decrementAndGet();
             listener.changed();
         }
+    }
+
+    /** Counts what the second recogniser added. */
+    private String joined(String first, String second) {
+        if (second == null) return first;
+        String s = HeardJapanese.join(first, second, true);
+        int more = LanguageCheck.length(s) - LanguageCheck.length(first);
+        if (more >= HeardJapanese.GAP) stats.added.addAndGet(more);
+        return s;
     }
 
     /** Words of the sentence still being spoken, only when nothing final waits. */

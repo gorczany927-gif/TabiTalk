@@ -5,7 +5,7 @@ on:
     branches: [ 'phone/**' ]
     paths: [ 'ci/photos/**', '.github/workflows/photo-fetch.yml' ]
 permissions: { contents: write }
-concurrency: { group: photos, cancel-in-progress: true }
+concurrency: { group: "photos-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   fetch:
     runs-on: ubuntu-latest

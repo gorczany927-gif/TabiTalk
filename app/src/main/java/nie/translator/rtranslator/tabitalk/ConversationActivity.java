@@ -220,6 +220,10 @@ public class ConversationActivity extends Activity {
         ModelRegistry.focus(this, ModelRegistry.Screen.CONVERSATION);
         SherpaAsr.japanese(this).preload();
         SherpaAsr.chinese(this).preload();
+        new Thread(() -> {
+            try { HeardChinese.load(getAssets().open("heard/pinyin.tsv"), getAssets().open("heard/words_zh.tsv")); }
+            catch (java.io.IOException e) { Log.e(TAG, "word sounds", e); }
+        }, "tabitalk-words").start();
         ui = new TabiUi(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ui.applyWindow(this);

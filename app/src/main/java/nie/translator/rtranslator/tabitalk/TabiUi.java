@@ -456,6 +456,21 @@ final class TabiUi {
         return f;
     }
 
+    /** ＋ and － of a number: a round button with one character, 44 dp to look at and 48 to touch. */
+    TextView stepButton(String sign, boolean filled, String description, View.OnClickListener listener) {
+        TextView t = new TextView(context);
+        t.setText(sign);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24);
+        t.setTextColor(filled ? onAccent : accent);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setBackground(new android.graphics.drawable.InsetDrawable(pressable(filled ? accentFill : accentSoft, 22), dp(4)));
+        t.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+        t.setContentDescription(description);
+        t.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); listener.onClick(v); });
+        return t;
+    }
+
     /** A panel that slides up from the bottom edge, within reach of the thumb. */
     android.app.Dialog sheet(Activity a, View content) {
         android.app.Dialog d = new android.app.Dialog(a, android.R.style.Theme_Material_Light_NoActionBar);

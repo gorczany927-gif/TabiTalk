@@ -136,6 +136,10 @@ public final class TravelGlossary {
             {"試食", "试吃"},
             {"割り勘", "AA制"},
             {"お釣り", "找的零钱"},
+            // round 7: loudspeakers and staff
+            {"デッキ", "车厢连接处"}, {"運転を見合わせ", "停运"}, {"運転見合わせ", "停运"}, {"運休", "停运"}, {"振替輸送", "改乘其他线路的替代运送"}, {"再入場", "再次入场"},
+            {"料金箱", "投币箱"}, {"運賃", "车费"}, {"お降りの際", "下车时"}, {"迷子のお知らせ", "寻找走失儿童的家长"}, {"熱くなって", "很烫"}, {"お熱い", "很烫"}, {"乗り越し", "坐过站"},
+            {"開封後", "拆封后"}, {"お席", "座位"}, {"順路", "参观路线"}, {"安全バー", "安全压杆"}, {"駆け込み乗車", "赶在关门前冲上车"}, {"つり革", "吊环"}, {"始発から", "从首班车起"},
     };
 
     /** Menu-dictionary words that are something else inside a sentence; never given as hints there. */
@@ -196,6 +200,10 @@ public final class TravelGlossary {
             {"游乐项目", "アトラクション"},
             {"项目要排", "アトラクションに並ぶ時間"},
             {"落在", "置き忘れる"},
+            // round 7
+            {"投币储物柜", "コインロッカー"}, {"游乐设施", "アトラクション"}, {"没有反应", "反応しない"}, {"小碗", "小さなお椀"}, {"炸鸡", "唐揚げ"}, {"白饭", "ご飯"}, {"米饭", "ご飯"}, {"止泻的药", "下痢止め"},
+            {"淀屋桥", "淀屋橋"}, {"心斋桥", "心斎橋"}, {"难波", "なんば"}, {"环球影城", "ユニバーサル・スタジオ・ジャパン"}, {"秋叶原", "秋葉原"}, {"道顿堀", "道頓堀"}, {"涩谷", "渋谷"}, {"黑门市场", "黒門市場"}, {"通天阁", "通天閣"},
+            {"晴空塔", "東京スカイツリー"}, {"台场", "お台場"}, {"关西机场", "関西空港"}, {"御堂筋线", "御堂筋線"}, {"山手线", "山手線"}, {"未拆封", "未開封"}, {"没拆封", "未開封"},
             // round 6: words that came out wrong or were left out in everyday speech, and their neighbours
             {"后天", "明後日"}, {"大后天", "しあさって"}, {"前天", "一昨日"}, {"大蒜", "にんにく"}, {"蒜", "にんにく"}, {"芥末", "わさび"},
             {"放题", "食べ放題"}, {"饮料放题", "飲み放題"}, {"交通卡", "ICカード"}, {"葱", "ネギ"}, {"毛巾", "タオル"}, {"托运", "預け荷物に入れる"}, {"支付宝", "アリペイ"}, {"银联", "銀聯"},
@@ -229,6 +237,9 @@ public final class TravelGlossary {
                 .replaceAll("(?<![信用交通银行房门手机会员礼品贺])卡里", "交通卡里").replaceAll("不用找(了|钱了?|零)?(?=$|，|。|！)", "零钱不用找给我了").replaceAll("(麻烦|请)?让一让|(麻烦|请)让一下", "请让我过去一下").replaceAll("里头", "里面").replaceAll("包不包(在里面|含在内)?", "包含在内吗")
                 .replaceAll("(?<![面书钱红打沙荷手背挎一二两三四五六七八九十几个小大腰豆汤肉])包(?=(可以|能|要|太|放|丢|落|忘|在|被|是|很|得|坏|带|不能))", "背包").replaceAll("(我|他|她|这|那)的包(?![子装括含])", "$1的背包")
                 .replaceAll("(?<![门车机船彩钞发邮选小张指席座程月])票(?=(丢|没|找不|在|弄|能|可以|买|多少|怎么|要|是|，))", "门票");
+        t = t.replaceAll("(寄存|存放?|放)(行李|东西|箱子|包)的(柜子|箱子)", "投币储物柜").replaceAll("(交通卡|西瓜卡|车票|票)(刷不(出来|了|上|过去?)|刷了没反应)", "$1在闸机上刷了没有反应")
+                .replaceAll("(左转|右转|拐弯|路口)就停(?!车)", "$1以后马上停车").replaceAll("放在?(.{1,6})忘(了拿|记拿)了?", "忘在$1");
+        if (t.matches("(?s).*项目.*(小孩|孩子|多高|身高|排队|排多久|要排|刺激|淋湿|坐|玩).*|(?s).*(小孩|孩子|排队|刺激|淋湿|玩|坐).*项目.*")) t = t.replaceAll("(?<!游乐)项目", "游乐设施");
         if (t.matches("(?s).*(药|怀孕|孕妇|哺乳|片|粒|胶囊|空腹|饭前|饭后).*")) t = t.replaceAll("能吃(?=吗|么|$|，|。|？)", "能服用").replaceAll("(一天|一次|每天|每次)吃", "$1服用").replaceAll("怎么吃(?=$|，|。|？)", "怎么服用");
         if (t.matches("(?s).*(身高|厘米|一米|过山车|项目|孩子多高).*")) t = t.replaceAll("(能|可以)坐(?=吗|么|$|，|。|？|得|不)", "$1乘坐");
         return t;
@@ -302,6 +313,8 @@ public final class TravelGlossary {
 
     /** A traffic light to walk past, not the railway signal of 信号故障 or 信号確認. */
     private static final java.util.regex.Pattern SIGNAL = java.util.regex.Pattern.compile("信号(?=を|の手前|の先|のところ|のある|の角|が青|が赤|機)|つ目の信号");
+    /** 前から3両目: the third car, not "the former third". */
+    private static final java.util.regex.Pattern CAR = java.util.regex.Pattern.compile("前から([0-9一二三四五六七八九十]+)両目");
     private static final java.util.regex.Pattern ALL_OF = java.util.regex.Pattern.compile("([0-9０-９]+)枚とも");
 
     /**
@@ -313,8 +326,11 @@ public final class TravelGlossary {
         java.util.regex.Matcher m = TERMINUS.matcher(text);
         while (m.find()) {
             String place = m.group(1);
+            if (place.endsWith("駅") && place.length() == 2) { out.add(new String[]{place + "止まり", "本站是终点站，不再前进"}); continue; }    // 当駅止まり
             out.add(new String[]{place + "止まり", "开往" + place + "（" + place + "是终点站）"});
         }
+        m = CAR.matcher(text);
+        if (m.find()) out.add(new String[]{m.group(), "从前面数第" + kanjiNumbersToDigits(m.group(1) + "人").replace("人", "") + "节车厢"});
         m = SIGNAL.matcher(text);
         if (m.find()) out.add(new String[]{"信号", "红绿灯"});
         m = ALL_OF.matcher(text);
@@ -401,7 +417,7 @@ public final class TravelGlossary {
     private static final java.util.regex.Pattern KANJI_COUNT = java.util.regex.Pattern.compile(
             // a kanji number right before a counter: 三十分, 二時間, 五百円, 二階, 三名…
             // Not 一時 (いちじ, "for a while"), not 十分 alone (じゅうぶん, "enough") unless 前/後/以内… follows.
-            "([一二三四五六七八九十百千]+)(?=(分前|分後|分以内|分ほど|分程度|分間|分|時間|時半|時|円|人|名|個|階|日間|日|回|枚|本|杯|歳|泊|件|年|か月|ヶ月|ケ月|週間))");
+            "([一二三四五六七八九十百千]+)(?=(番線|番のりば|番乗り場|番出口|号車|号室|号線|分前|分後|分以内|分ほど|分程度|分間|分|時間|時半|時|円|人|名|個|階|日間|日|回|枚|本|杯|歳|泊|件|年|か月|ヶ月|ケ月|週間))");
 
     /**
      * HY-MT reads kanji numbers badly (「閉店の三十分前」 came out as 打烊前三分钟), so numbers written in
@@ -424,7 +440,7 @@ public final class TravelGlossary {
         while (m.find()) {
             String num = m.group(1), counter = m.group(2);
             String replacement = num;
-            boolean bareJuubun = num.equals("十") && counter.equals("分");
+            boolean bareJuubun = num.equals("十") && counter.equals("分") && !text.substring(m.end()+1).matches("(?s)(くらい|ぐらい|ごろ|頃|で(着|行|つき|終|戻|来)|かかり|かかる|遅れ|待).*");
             boolean clock = m.start() >= 2 && (text.startsWith("午前", m.start() - 2) || text.startsWith("午後", m.start() - 2));
             boolean ichiji = num.equals("一") && counter.equals("時") && !clock;
             boolean kept = false;

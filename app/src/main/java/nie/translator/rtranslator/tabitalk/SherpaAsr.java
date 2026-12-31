@@ -110,6 +110,8 @@ public final class SherpaAsr {
             config.setFeatConfig(new FeatureConfig());
             config.setModelConfig(mc);
             config.setDecodingMethod("greedy_search");
+            // Without this ReazonSpeech skips words, most of all the first ones (NOTES, round 7)
+            if (!senseVoice) config.setBlankPenalty(1f);
             recognizer = new OfflineRecognizer(null, config);
             Log.i(TAG, engineName() + " loaded in " + (System.currentTimeMillis() - t0) + " ms");
             ModelRegistry.loaded(senseVoice ? "zh_asr" : "ja_asr", ModelRegistry.mb(dir), System.currentTimeMillis() - t0);
@@ -128,8 +130,7 @@ public final class SherpaAsr {
             StringBuilder out = new StringBuilder();
             for (int start = 0; start < audio16k.length; start += max) {
                 int end = Math.min(audio16k.length, start + max);
-                float[] piece = new float[end - start];
-                System.arraycopy(audio16k, start, piece, 0, piece.length);
+                float[] piece = padded(audio16k, start, end, senseVoice ? 300 : 500);
                 OfflineStream stream = r.createStream();
                 try {
                     stream.acceptWaveform(piece, 16000);
@@ -147,11 +148,42 @@ public final class SherpaAsr {
         }
     }
 
+    /** Both models miss words that stand right at the edge of the sound: a little silence on both sides. */
+    private static float[] padded(float[] audio, int from, int to, int ms) {
+        int p = 16 * ms;
+        float[] out = new float[to - from + 2 * p];
+        System.arraycopy(audio, from, out, p, to - from);
+        return out;
+    }
+
+    /** Characters the second recogniser added so far, for 实机测试 and the self-check. */
+    static final java.util.concurrent.atomic.AtomicInteger ADDED = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Japanese across the counter, for 对话: ReazonSpeech, and what it left out from the SenseVoice that is open for Chinese
+     * anyway, so it takes no more memory. Null when ReazonSpeech is missing or failed.
+     */
+    @Nullable
+    static String recognizeJapanese(Context context, float[] audio16k) {
+        String first = japanese(context).recognize(audio16k);
+        SherpaAsr other = chinese(context);
+        if (first == null || !other.isInstalled()) return first;
+        return joined(first, other.recognize(audio16k), false);
+    }
+
+    static String joined(String first, @Nullable String second, boolean loudspeaker) {
+        if (second == null) return first;
+        String s = HeardJapanese.join(first, second, loudspeaker);
+        int more = LanguageCheck.length(s) - LanguageCheck.length(first);
+        if (more >= HeardJapanese.GAP) ADDED.addAndGet(more);
+        return s;
+    }
+
     @Nullable private OfflineRecognizer anyLanguage;
 
     /**
-     * SenseVoice with its own language detection, for 收听 when the Japanese text doesn't fit the speech (an
-     * English announcement). Returns {language code, text} or null. Loaded the first time it is needed and
+     * SenseVoice asked for Japanese, for 收听: it hears what ReazonSpeech leaves out, and still tells and writes
+     * an English announcement. Returns {language code, text} or null. Loaded the first time it is needed and
      * freed with the other models. Only for the SenseVoice model.
      */
     @Nullable
@@ -163,7 +195,7 @@ public final class SherpaAsr {
                 String d = dir.getAbsolutePath() + "/";
                 OfflineSenseVoiceModelConfig sv = new OfflineSenseVoiceModelConfig();
                 sv.setModel(d + "model.int8.onnx");
-                sv.setLanguage("auto");
+                sv.setLanguage("ja");
                 sv.setUseInverseTextNormalization(true);
                 OfflineModelConfig mc = new OfflineModelConfig();
                 mc.setSenseVoice(sv);
@@ -179,7 +211,7 @@ public final class SherpaAsr {
             }
             OfflineStream stream = anyLanguage.createStream();
             try {
-                stream.acceptWaveform(audio16k, 16000);
+                stream.acceptWaveform(padded(audio16k, 0, audio16k.length, 300), 16000);
                 anyLanguage.decode(stream);
                 OfflineRecognizerResult res = anyLanguage.getResult(stream);
                 if (res == null || res.getText() == null) return null;

@@ -50,7 +50,7 @@ final class Asr {
     static String recognize(Global g, float[] audio16k, String languageCode) throws InterruptedException {
         SherpaAsr better = SherpaAsr.forLanguage(g, languageCode);
         if (better != null && better.isInstalled()) {
-            String t = better.recognize(audio16k);
+            String t = isJapanese(languageCode) ? SherpaAsr.recognizeJapanese(g, audio16k) : better.recognize(audio16k);
             if (t != null) return t;  // on failure fall back to Whisper
         }
         synchronized (LOCK) {

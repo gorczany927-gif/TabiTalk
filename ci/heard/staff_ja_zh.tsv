@@ -1,6 +1,6 @@
-# Round 7: what staff say to a traveller's face, at natural speed. Written before anything ran on it.
+# Round 7: what staff say to a traveller's face, at natural speed. Written before anything ran on it. (Nine wordings that say the same were added to the facts after the first run; both versions are scored with them.)
 ただいま満席でして、30分ほどお待ちいただくことになりますが、よろしいですか。	30;满|没有座|没有空;等	餐厅	held
-お席は禁煙と喫煙、どちらになさいますか。	禁烟|无烟|非吸烟;吸烟	餐厅	tune
+お席は禁煙と喫煙、どちらになさいますか。	禁烟|无烟|非吸烟|禁止吸烟;吸烟	餐厅	tune
 申し訳ございません、生姜焼き定食は売り切れてしまいました。	姜;卖完|售罄|售完|没有了	餐厅	held
 お子様用の椅子をお持ちしましょうか。	儿童|孩子|小孩;椅	餐厅	held
 ラストオーダーは9時半になります。	9;最后|末次	餐厅	held
@@ -20,7 +20,7 @@ Mサイズは在庫を切らしておりまして、来週入荷予定です。	
 こちらの商品は、開封後の返品はお受けできません。	开封|拆封|打开|拆;不|无法;退	商店	held
 保証書は無くさないようにお持ちください。	保修|保证|质保;不要|请勿|别|勿|妥善|保管	商店	held
 お支払い回数は、一回でよろしいですか。	1|一次;付|支付	商店	held
-こちら、税込みで1万2800円になります。	12800|1万2800;税	商店	held
+こちら、税込みで1万2800円になります。	12800|1万2800|一万二千八百;税	商店	held
 試着室は、突き当たりを右でございます。	试衣|试穿|更衣;右	商店	held
 お買い上げ金額が5千円以上ですと、免税になります。	5000|5千;免税	商店	held
 こちらは一日3回、食後に2錠ずつお飲みください。	3;2;饭后|餐后	药店	held

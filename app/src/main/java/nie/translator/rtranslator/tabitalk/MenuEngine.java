@@ -67,6 +67,7 @@ public final class MenuEngine implements TranslationBatch.Engine {
         if (out == null) return null;
         out = clean(out.trim());
         if (!plausible(p.core, out)) return UNSURE + p.core + p.extra;
+        if (leftJapanese(out)) return UNSURE + out + p.extra;     // 星ン stays 星ン: that is no Chinese name
         boolean invented = model instanceof Sure && isGuess(p.core, out, ((Sure) model).sureOf(p.core));
         return TranslationBatch.tidy(p.core, out) + (invented ? GUESS : "") + p.extra;
     }
@@ -84,6 +85,16 @@ public final class MenuEngine implements TranslationBatch.Engine {
     static boolean isGuess(String source, String out, float sure) {
         int n = source.codePointCount(0, source.length());
         return sure < (source.matches("[ぁ-んァ-ヺー・\\s]+") ? SURE_KANA : SURE_NAME) && n >= 2 && n <= 14 && !out.equals(source) && !GRAMMAR.matcher(source).find();
+    }
+
+    /** At least a third of the answer is still kana. */
+    static boolean leftJapanese(String out) {
+        int kana = 0, all = 0;
+        for (int i = 0; i < out.length(); i++) {
+            char c = out.charAt(i);
+            if (c >= 'ぁ' && c <= 'ゖ' || c >= 'ァ' && c <= 'ヺ') { kana++; all++; } else if (Character.isLetter(c)) all++;
+        }
+        return kana > 0 && kana * 3 >= all;
     }
 
     /** Dictionary only, for text the camera could not read clearly: no guessing by the model. */

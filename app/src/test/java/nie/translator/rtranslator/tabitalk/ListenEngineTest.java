@@ -16,7 +16,7 @@ public class ListenEngineTest {
     static final int SR = 16000, FRAME = 512;
     static final short A = 3000, B = 4000, C = 5000;
     /** What the fake recogniser "hears" for each sentence: Japanese-length text, so LanguageCheck leaves it alone. */
-    static final String WA = "あいうえおかきくけこ", WB = "さしすせそたちつてと", WC = "なにぬねのはひふへほ";
+    static final String WA = "あいうえおかきくけこです。", WB = "さしすせそたちつてとです。", WC = "なにぬねのはひふへほです。";
     static String word(char c) { return c == 'A' ? WA : c == 'B' ? WB : WC; }
 
     /** Recognises which "sentences" (constant levels) a piece holds. */
@@ -180,5 +180,64 @@ public class ListenEngineTest {
         assertTrue(ListenEngine.isNoise("ありがとうございました", true, 200));           // Whisper, barely any voice
         assertTrue(ListenEngine.isNoise("ご視聴ありがとうございました", true, 2000));    // the classic Whisper invention
         assertFalse(ListenEngine.isNoise("はい", true, 300));
+    }
+
+    /** Three pieces, each with its own words. */
+    static ListenEngine.Recognizer says(String a, String b, String c) {
+        return new ListenEngine.Recognizer() {
+            @Override public String recognize(float[] x) {
+                for (float v : x) { int s = Math.round(v * 32768); if (s == A) return a; if (s == B) return b; if (s == C) return c; }
+                return "";
+            }
+            @Override public boolean inventsTextInNoise() { return false; }
+        };
+    }
+
+    @Test
+    public void whatOnlyTheSecondOneHeardIsPutIn() throws Exception {
+        ListenEngine e = engine(says("これ。", "", "はい。"), new FakeMt(0), true);
+        ListenEngine.Recognizer two = says("この切符では、特急にはお乗りいただけません。", "ドアが閉まります。", "。");
+        e.setSecondOpinion(a -> new String[]{"ja", two.recognize(a)});
+        e.start(1);
+        speak(e, 4);
+        assertTrue(e.awaitIdle(60_000));
+        assertEquals("この切符では、特急にはお乗りいただけません=译この切符では、特急にはお乗りいただけません ドアが閉まります=译ドアが閉まります", texts(e));   // はい, of which the second one heard nothing, was a noise
+        assertTrue(e.stats.added.get() > 20);
+        assertTrue(e.stats.summary().contains("补回"));
+        e.shutdown();
+    }
+
+    @Test
+    public void tooLittleTextForTheTimeSaysSo() throws Exception {
+        ListenEngine e = engine(says("ただいま到着の電車は", "", ""), new FakeMt(0), true);
+        e.setSecondOpinion(a -> new String[]{"ja", "ただいま到着の電車は"});
+        e.start(1);
+        // 8 s of voice, ten syllables
+        int frames = 8 * SR / FRAME;
+        for (int i = 0; i < 20; i++) e.offerFrame(new short[FRAME]);
+        for (int i = 0; i < frames; i++) { short[] f = new short[FRAME]; java.util.Arrays.fill(f, A); e.offerFrame(f); if (i % 50 == 0) Thread.sleep(20); }
+        for (int i = 0; i < 100; i++) e.offerFrame(new short[FRAME]);
+        e.finishInput();
+        assertTrue(e.awaitIdle(60_000));
+        assertTrue(texts(e), texts(e).contains("（没听全）"));
+        e.shutdown();
+    }
+
+    /** 「中央線は、およそ20分」, half a second, 「遅れて運転しております」: one sentence, one row. */
+    @Test
+    public void aSentenceCutAtAPauseIsOneRow() throws Exception {
+        ListenEngine e = engine(says("中央線は、人身事故の影響で、およそ20分、", "遅れて運転しております。", "ご迷惑をおかけいたします。"), new FakeMt(0), true);
+        e.start(1);
+        int[][] script = {{0, 500}, {A, 2000}, {0, 700}, {B, 2000}, {0, 700}, {C, 2000}, {0, 1500}};
+        for (int[] part : script) for (int i = 0; i < part[1] * SR / 1000 / FRAME; i++) {
+            short[] f = new short[FRAME];
+            java.util.Arrays.fill(f, (short) part[0]);
+            e.offerFrame(f);
+            if (i % 10 == 0) Thread.sleep(30);
+        }
+        e.finishInput();
+        assertTrue(e.awaitIdle(60_000));
+        assertEquals("中央線は、人身事故の影響で、およそ20分、遅れて運転しております。=译中央線は、人身事故の影響で、およそ20分、遅れて運転しております。 ご迷惑をおかけいたします。=译ご迷惑をおかけいたします。", texts(e));
+        e.shutdown();
     }
 }

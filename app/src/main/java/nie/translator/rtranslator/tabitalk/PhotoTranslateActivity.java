@@ -68,7 +68,8 @@ public class PhotoTranslateActivity extends Activity {
     private TabiUi ui;
     private PhotoOverlayView overlay;
     private TextView status;
-    private LinearLayout body, panel, dock;
+    private LinearLayout body, panel, dock, orderBar;
+    private TextView orderText;
     private View empty;
     private PhotoResultList results;
     private TextView toggleText;
@@ -163,10 +164,30 @@ public class PhotoTranslateActivity extends Activity {
             @Override public void onSelect(PhotoOverlayView.Label l) { select(l, false); }
             @Override public void onSpeak(PhotoOverlayView.Label l) { speak(l.original, "jpn"); }
             @Override public void onOpen(PhotoOverlayView.Label l) { showLabel(l); }
+            @Override public void onOrder() { OrderActivity.keep(PhotoTranslateActivity.this); paintOrder(); }
         });
         panel.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         body.addView(panel);
         root.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 点菜: what has been picked, one touch away from the page for the staff
+        orderBar = ui.rowLayout();
+        orderBar.setBackground(ui.pressable(ui.accentFill, 18));
+        orderBar.setPadding(ui.dp(18), ui.dp(8), ui.dp(14), ui.dp(8));
+        orderBar.setMinimumHeight(ui.dp(56));
+        orderText = ui.text("", 17, true);
+        orderText.setTextColor(ui.onAccent);
+        orderBar.addView(orderText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView show = ui.text("给店员看", 17, true);
+        show.setTextColor(ui.onAccent);
+        orderBar.addView(show);
+        orderBar.addView(ui.icon(nie.translator.rtranslator.R.drawable.tt_chevron_right, ui.onAccent, 22));
+        orderBar.setOnClickListener(v -> startActivity(new Intent(this, OrderActivity.class)));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        op.setMargins(ui.dp(16), ui.dp(6), ui.dp(16), 0);
+        root.addView(orderBar, op);
+        OrderActivity.restore(this);
+        paintOrder();
 
         // everything the thumb needs, along the bottom
         dock = ui.rowLayout();
@@ -191,6 +212,13 @@ public class PhotoTranslateActivity extends Activity {
             String file = getIntent().getStringExtra(EXTRA_IMAGE_FILE);
             if (file != null) processFile(new File(file));
         }
+    }
+
+    private void paintOrder() {
+        Order o = Order.CURRENT;
+        int n = o.portions();
+        orderBar.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        if (n > 0) orderText.setText("已点 " + n + " 份" + (o.totalInChinese().isEmpty() ? "" : "\n" + o.totalInChinese()));
     }
 
     /** Portrait: photo above the list. Landscape: side by side. */
@@ -269,6 +297,7 @@ public class PhotoTranslateActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (orderBar != null) { OrderActivity.restore(this); paintOrder(); results.recount(); }
         if (OcrService.get(this).isInstalled() && waitingForModel) {
             recreate();
         }
