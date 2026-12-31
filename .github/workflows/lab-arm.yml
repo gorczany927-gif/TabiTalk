@@ -5,7 +5,7 @@ on:
     branches: [ 'lab/**' ]
     paths: [ 'ci/hymt3/**', '.github/workflows/lab-arm.yml' ]
 permissions: { contents: write }
-concurrency: { group: "lab-arm-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "lab-arm-${{ github.sha }}", cancel-in-progress: true }
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -31,6 +31,17 @@ jobs:
           B=https://github.com/${GITHUB_REPOSITORY}/releases/download/lab-models
           curl -sSfL --retry 4 -o $W/tok.json $B/hymt3-tokenizer.json
           gcc -shared -fPIC -o $W/asphone.so asphone.c -ldl
+          pub() { ( unset LD_PRELOAD; cd $W/out && rm -rf .git && git init -q && git checkout -q -b x && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" x:refs/heads/ci-results/lab-$N ); }
+          if [ "$A" = llama ]; then
+            H=https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main
+            curl -sSfL --retry 4 -o $W/q4.gguf $H/Hy-MT3-1.8B-Q4_K_M.gguf; curl -sSfL --retry 4 -o $W/q8.gguf $H/Hy-MT3-1.8B-Q8_0.gguf
+            git clone -q --depth 1 https://github.com/ggml-org/llama.cpp $W/lc; cd $W/lc
+            cmake -B b -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod -DLLAMA_CURL=OFF -DBUILD_SHARED_LIBS=OFF >/dev/null 2>&1
+            cmake --build b -j4 --target llama-bench llama-quantize > $W/out/build.txt 2>&1 || true
+            b/bin/llama-quantize --allow-requantize $W/q8.gguf $W/q40.gguf Q4_0 >/dev/null 2>&1 || true
+            for m in q4 q40 q8; do b/bin/llama-bench -m $W/$m.gguf -t 1,2,4 -p 40 -n 20 -r 3 2>/dev/null >> $R || true; done
+            pub; exit 0
+          fi
           if [ "$A" = old ]; then
             curl -sSfL --retry 4 -o $W/h.zip https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/HY-MT.zip; unzip -q $W/h.zip -d $W; rm $W/h.zip
             python old_graph.py $W/HY-MT $W/HY-MT/fast.onnx; M=$W/HY-MT/fast.onnx
@@ -41,7 +52,6 @@ jobs:
           fi
           export LD_PRELOAD=$W/asphone.so
           python speed.py $M $W/tok.json 1,2,4 2>/dev/null >> $R
-          pub() { ( unset LD_PRELOAD; cd $W/out && rm -rf .git && git init -q && git checkout -q -b x && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" x:refs/heads/ci-results/lab-$N ); }
           pub
           python run_eval.py $M $W/tok.json $W/out/eval.json 4 plan/*.plan 2>> $W/err.txt; tail -5 $W/err.txt >> $R
           pub

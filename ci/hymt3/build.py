@@ -29,7 +29,7 @@ def mmul(name,i,o,key):
     bits=8 if re.search(a.hi,name) else a.bits; bl=a.block8 if bits==8 else a.block; x=w(name+".weight"); zp=None
     if a.asym and bits==4: c,s,zp,e=q4a(x,bl,imp[key] if key in imp else None)
     else: c,s,e=q(x,bits,bl,imp[key] if key in imp else None)
-     errs.append((e,name,bits))
+    errs.append((e,name,bits))
     ext(name+".q",c); ext(name+".s",s); z=[]
     if zp is not None: ext(name+".z",zp); z=[name+".z"]
     return add("MatMulNBits",[i,name+".q",name+".s"]+z,[o],MS,K=x.shape[1],N=x.shape[0],bits=bits,block_size=bl,accuracy_level=4)
