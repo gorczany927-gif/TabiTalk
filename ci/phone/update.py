@@ -22,7 +22,7 @@ check("HomeActivity" in focus(), "旧版：两部分下完进首页", f"{time.ti
 start("tabitalk.OfflinePrepActivity"); tap("全部下载"); t0 = time.time()
 while time.time() - t0 < 1500:
     d = dump()
-    if d and not [x for x in d if x.text.startswith(("正在下载，还剩", "正在安装", "全部下载"))]: break
+    if d and not [x for x in d if x.text.startswith(("正在下载，还剩", "正在安装", "全部下载"))] and not sh(f"ls {F}/tabitalk/*.download {F}/tabitalk/*.part 2>/dev/null").strip(): break
     time.sleep(10)
 shot("旧版-离线准备"); before = files(); log(len(before), "files", sum(before.values()) // 1000000, "MB"); check(len(before) >= 20, "旧版：模型都在", str(len(before)))
 sh(f"am force-stop {PKG}")

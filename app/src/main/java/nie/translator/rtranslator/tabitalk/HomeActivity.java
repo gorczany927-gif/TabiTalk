@@ -57,10 +57,14 @@ public class HomeActivity extends Activity {
                 && ModelCatalog.isInstalled(this, ModelCatalog.CHINESE_ASR);
         if (banner != null) {
             long mb = 0;
+            boolean unpacked = true;
             for (ModelCatalog.Model m : new ModelCatalog.Model[]{ModelCatalog.OCR, ModelCatalog.JAPANESE_ASR, ModelCatalog.CHINESE_ASR, ModelCatalog.JAPANESE_VOICE})
-                if (!ModelCatalog.isInstalled(this, m)) mb += m.sizeBytes() / 1_000_000;
+                if (!ModelCatalog.isInstalled(this, m)) {
+                    mb += m.sizeBytes() / 1_000_000;
+                    unpacked &= OfflinePrepActivity.downloaded(this, m);
+                }
             banner.setVisibility(mb == 0 ? View.GONE : View.VISIBLE);
-            bannerText.setText((ocr ? "还差约 " : "拍照翻译还不能用，还差约 ") + mb + " MB 没下载。请连 Wi-Fi 下好再出发。");
+            bannerText.setText(unpacked ? "模型已经下好，还差最后一步安装，不用联网。请点进去等它装完。" : (ocr ? "还差约 " : "拍照翻译还不能用，还差约 ") + mb + " MB 没下载。请连 Wi-Fi 下好再出发。");
         }
         if (prepValue != null) {
             boolean ready = voice && ocr && asr;

@@ -138,6 +138,8 @@ public class OfflinePrepActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // a model that was downloaded but not unpacked when the app was closed needs no network and no tap
+        for (ModelCatalog.Model m : ModelCatalog.ALL) if (!installed(m) && downloaded(this, m) && !(runningJob != null && runningJob.model == m)) enqueue(m);
         main.post(refresher);
     }
 
@@ -334,6 +336,12 @@ public class OfflinePrepActivity extends Activity {
     /** Where a part is downloaded to before it is installed. */
     static File downloadFile(android.content.Context c, ModelCatalog.Model m, ModelCatalog.Part p) {
         return new File(ModelCatalog.rootDir(c), m.id + "." + p.fileName + ".download");
+    }
+
+    /** Every byte is on the phone; only the installing is left. */
+    static boolean downloaded(android.content.Context c, ModelCatalog.Model m) {
+        for (ModelCatalog.Part p : m.parts) if (downloadFile(c, m, p).length() != p.sizeBytes) return false;
+        return true;
     }
 
     private void startDownload(ModelCatalog.Model model) {

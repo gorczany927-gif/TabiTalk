@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
  */
 public final class TurnTaker {
     static final int PAUSE_MS = 420, SOON_MS = 750, NORMAL_MS = 1200, THINKING_MS = 2000;
+    /** One turn with everything added to it. */
+    static final int LONGEST_MS = 25000;
     static int DROWNED_MS = 900;      // somebody can still be heard, but not as loud as the speaker
 
     public interface Early {
@@ -51,7 +53,7 @@ public final class TurnTaker {
         segmenter.endSilenceMs = THINKING_MS;
         segmenter.preRollMs = 500;
         segmenter.minSpeechMs = 120;     // a short 「はい」 is a real answer here: the user pressed the button
-        segmenter.maxSegmentMs = 25000;
+        segmenter.maxSegmentMs = LONGEST_MS;
         this.early = early;
         frameMs = frame * 1000 / rate;
         level = new SpeakerLevel(SpeakerLevel.SMOOTH_MS / frameMs);
@@ -69,7 +71,7 @@ public final class TurnTaker {
         segmenter.endSilenceMs = THINKING_MS;
         segmenter.preRollMs = 300;
         segmenter.minSpeechMs = 120;
-        segmenter.maxSegmentMs = 25000;
+        segmenter.maxSegmentMs = LONGEST_MS;
     }
 
     /** How long after its end a turn stays open for the same person to go on with it, as long as nothing was read aloud. */

@@ -633,6 +633,7 @@ public class ConversationActivity extends Activity {
                 final Turn done = t;
                 main.post(() -> confirm(done));
                 if (stopRequested) break;          // the owner ended it with a tap: nothing more comes
+                if (t.audio.length > RATE * TurnTaker.LONGEST_MS / 1000 - 5 * RATE) break;   // steady noise never pauses: it must not keep the turn open for ever
                 before = t;
             }
         } catch (Throwable t) {
@@ -668,6 +669,7 @@ public class ConversationActivity extends Activity {
         };
         TurnTaker taker = self[0] = before == null ? new TurnTaker(RATE, FRAME, e) : last[0].after(e);
         last[0] = taker;
+        if (before != null) taker.segmenter.maxSegmentMs = TurnTaker.LONGEST_MS - before.audio.length / (RATE / 1000);
         short[] frame = new short[FRAME];
         long began = System.currentTimeMillis();
         float[] result = null;

@@ -429,13 +429,25 @@ public class PhotoTranslateActivity extends Activity {
 
     static String joinOriginals(List<PhotoOverlayView.Label> labels) {
         StringBuilder sb = new StringBuilder();
-        for (PhotoOverlayView.Label l : labels) sb.append(l.original).append('\n');
+        for (PhotoRows.Row<PhotoOverlayView.Label> r : PhotoRows.of(labels)) {
+            if (r.main.translation == null || r.prices.isEmpty() && PhotoRows.isLeftover(r.main, r.main.translation)) continue;
+            sb.append(r.main.original);
+            for (PhotoOverlayView.Label n : r.notes) sb.append(' ').append(n.original);
+            sb.append('\n');
+        }
         return sb.toString().trim();
     }
 
     static String joinTranslations(List<PhotoOverlayView.Label> labels) {
+        // as in the list on the screen: every dish with its small print and its price, what could not be read left out
         StringBuilder sb = new StringBuilder();
-        for (PhotoOverlayView.Label l : labels) sb.append(l.translation == null ? "" : l.translation).append('\n');
+        for (PhotoRows.Row<PhotoOverlayView.Label> r : PhotoRows.of(labels)) {
+            if (r.main.translation == null || r.prices.isEmpty() && PhotoRows.isLeftover(r.main, r.main.translation)) continue;
+            sb.append(r.chinese(r.main.translation));
+            for (PhotoOverlayView.Label n : r.notes) if (n.translation != null) sb.append(' ').append(n.translation);
+            for (String p : r.prices) sb.append("  ").append(p);
+            sb.append('\n');
+        }
         return sb.toString().trim();
     }
 
