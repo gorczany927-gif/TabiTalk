@@ -113,7 +113,7 @@ def back():
 def watch_log():
     """The app's own log and the system's word on its processes and services, written while the walk goes on."""
     f = open(os.path.join(OUT, "app.log"), "w", encoding="utf-8")
-    subprocess.Popen("adb logcat -v time | grep --line-buffered -iE 'tabitalk|rtranslator|download|AndroidRuntime|lowmemory|am_kill|ANR in'", shell=True, stdout=f, stderr=subprocess.DEVNULL)
+    subprocess.Popen("adb logcat -v time | grep --line-buffered -iE 'tabitalk|rtranslator|HyFast|download|AndroidRuntime|lowmemory|am_kill|ANR in'", shell=True, stdout=f, stderr=subprocess.DEVNULL)
 
 
 def shot(name):

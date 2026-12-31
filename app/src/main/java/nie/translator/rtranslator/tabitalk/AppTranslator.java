@@ -90,8 +90,8 @@ final class AppTranslator implements TranslationBatch.Engine {
         String fixed = fixedTranslation(global, text, from, to);
         if (fixed != null) return fixed;
         // announcements and menu lines repeat: the same words get the same answer at once
-        Translator now = global.getTranslator();
-        String key = (now != null && now.usesNewModel() ? "3" : "1") + from + '>' + to + '\n' + text;
+        // the model chosen, not the one still open: after a switch the old one stays open until the next sentence
+        String key = (HyModel.usesNew(global) ? "3" : "1") + from + '>' + to + '\n' + text;
         synchronized (recent) {
             String known = recent.get(key);
             if (known != null) return known;

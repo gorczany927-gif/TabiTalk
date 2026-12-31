@@ -41,13 +41,18 @@ here = os.path.dirname(os.path.abspath(__file__)); C = f"/data/data/{PKG}/cache/
 adb("push", os.path.join(here, "../realset/imgs/toilet_paper.jpg"), "/data/local/tmp/p.jpg")
 sh(f"mkdir -p {C}; cp /data/local/tmp/p.jpg {C}/p.jpg; chown -R $(stat -c %u:%g /data/data/{PKG}/cache) {C}; chmod 666 {C}/p.jpg; restorecon -R /data/data/{PKG}/cache")
 start("tabitalk.PhotoTranslateActivity", f"--es image_file {C}/p.jpg"); t0 = time.time(); s = ""
-while time.time() - t0 < 300 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
+while time.time() - t0 < 500 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
 shot("新版-断网拍照"); check("完成：" in s, "新版：断网拍照翻译", (re.findall("完成：[^。]*", s) or [s[-80:]])[0])
 # the owner chooses the newer translation model: download, use, go back, return, delete the old one
-def translate_seen(name):
+def opened(): return re.findall(r"HyFast (hymt\w+?)_g", sh("logcat -d -s performance_init:I translator:E", timeout=60))
+
+
+def translate_seen(name, model):
+    n = len(opened())
     start("tabitalk.PhotoTranslateActivity", f"--es image_file {C}/p.jpg"); t0 = time.time(); s = ""
-    while time.time() - t0 < 300 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
+    while time.time() - t0 < 500 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
     shot(name); check("完成：" in s, name, (re.findall("完成：[^。]*", s) or [s[-80:]])[0]); back()
+    if model: got = opened(); check(len(got) > n and got[-1] == model, name + "：真的换了模型", " ".join(got[-4:]))
 sh("cmd connectivity airplane-mode disable"); time.sleep(8); start("tabitalk.OfflinePrepActivity"); time.sleep(2); tap("^下载$|^继续$"); t0 = time.time()
 while time.time() - t0 < 1500 and not find("可以换回或删除"):
     time.sleep(12)
@@ -55,10 +60,10 @@ while time.time() - t0 < 1500 and not find("可以换回或删除"):
     if time.time() - t0 > 60 and find("^下载$|^继续$"): tap("^下载$|^继续$", optional=True)
     if sh(f"ls {F}/tabitalk/mt-hymt3 2>/dev/null").count("hymt3-") >= 4: start("tabitalk.OfflinePrepActivity")
 check(find("可以换回或删除"), "新一代翻译模型下好了", f"{time.time()-t0:.0f}s"); shot("新一代-下好"); back()
-sh("cmd connectivity airplane-mode enable"); time.sleep(2); translate_seen("新一代-断网拍照"); log(sh(f"ls -la {F}/tabitalk/mt-hymt3 {F}/Translation/HY-MT | tail -20"))
-start("tabitalk.OfflinePrepActivity"); tap("旧一代"); time.sleep(1); shot("新旧选择"); tap("改用旧一代"); time.sleep(1); back(); translate_seen("换回旧一代")
+sh("cmd connectivity airplane-mode enable"); time.sleep(2); translate_seen("新一代-断网拍照", "hymt3"); log(sh(f"ls -la {F}/tabitalk/mt-hymt3 {F}/Translation/HY-MT | tail -20"))
+start("tabitalk.OfflinePrepActivity"); tap("旧一代"); time.sleep(1); shot("新旧选择"); tap("改用旧一代"); time.sleep(1); back(); translate_seen("换回旧一代", "hymt15")
 start("tabitalk.OfflinePrepActivity"); tap("旧一代"); time.sleep(1); tap("删除旧一代"); time.sleep(1); shot("删除前再问"); tap("^删除$"); time.sleep(8); shot("删除旧一代后")
-check(not sh(f"ls {F}/Translation/HY-MT 2>/dev/null").strip() and not find("旧一代"), "旧模型删掉了"); back(); translate_seen("只剩新一代")
+check(not sh(f"ls {F}/Translation/HY-MT 2>/dev/null").strip() and not find("旧一代"), "旧模型删掉了"); back(); translate_seen("只剩新一代", "hymt3")
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/{CLS}LoadingActivity"); time.sleep(12); check("HomeActivity" in focus() and not find("去下载"), "删掉旧模型后重开：直接进首页", focus())
 # downloads that ended while the app was closed, before the first start was finished: straight home, no expert page
 sh(f"am force-stop {PKG}"); P = f"/data/data/{PKG}/shared_prefs/default.xml"
