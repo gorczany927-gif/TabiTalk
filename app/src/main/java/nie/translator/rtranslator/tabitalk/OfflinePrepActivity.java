@@ -260,11 +260,13 @@ public class OfflinePrepActivity extends Activity {
         long used = ModelInstaller.folderSize(getFilesDir());
         long left = 0;
         for (ModelCatalog.Model m : ModelCatalog.ALL) if (!installed(m) && !optional(m)) left += m.sizeBytes() - Math.min(m.sizeBytes(), partialBytes(m));
-        all.setVisibility(left == 0 ? View.GONE : View.VISIBLE);
+        all.setVisibility(left == 0 && !busy ? View.GONE : View.VISIBLE);
         boolean queued;
         synchronized (queue) { queued = !queue.isEmpty(); }
         all.setEnabled(!busy || !queued);
-        set(all, busy ? "正在下载，还剩 " + mb(left) : "全部下载（" + mb(left) + "）");
+        // the optional newer model does not count in "left"; with every byte here the last model is still being unpacked
+        if (busy && left == 0) left = Math.max(0, job.total - job.done);
+        set(all, busy ? (left > 0 ? "正在下载，还剩 " + mb(left) : "正在安装，先别关旅日通") : "全部下载（" + mb(left) + "）");
         set(storageText, "旅日通已用 " + mb(used) + "，手机剩余 " + mb(freeBytes()));
     }
 

@@ -53,7 +53,7 @@ if CUT:
     time.sleep(12); net(False); time.sleep(14); swipe_up(); shot("离线准备断网"); check("自动重试" in texts() or "网络断了" in texts(), "离线准备断网提示", ""); swipe_down(); net(True)
 t1 = time.time()
 while time.time() - t1 < 1500:
-    d = dump(); n = [x for x in d if x.text.startswith(("正在下载，还剩", "全部下载"))]
+    d = dump(); n = [x for x in d if x.text.startswith(("正在下载，还剩", "正在安装", "全部下载"))]
     if d and not n: break
     if not n: continue
     log("prep", n[0].text); time.sleep(12)
