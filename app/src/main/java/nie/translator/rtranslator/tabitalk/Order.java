@@ -99,6 +99,8 @@ final class Order {
         return false;
     }
 
+    boolean hasAllergy() { for (String[] r : requests) if (r[1].contains("アレルギー")) return true; return false; }
+
     int portions() { int n = 0; for (Line l : lines) if (!l.soldOut) n += l.count; return n; }
 
     int total() { int n = 0; for (Line l : lines) if (!l.soldOut) n += l.count * l.price; return n; }

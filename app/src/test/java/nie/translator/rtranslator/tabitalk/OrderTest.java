@@ -103,6 +103,9 @@ public class OrderTest {
         assertEquals(o.chinese(), p.chinese());
         assertEquals(2, p.countOf("唐揚げ定食", 850));
         assertEquals(1700, p.total());
+        assertEquals(false, p.hasAllergy());
+        o.toggle(new String[]{"对花生过敏", Order.allergy("ピーナッツ")});
+        assertEquals(true, o.hasAllergy());
         assertEquals(true, p.lines.get(1).soldOut);
         assertEquals(true, p.has(Order.REQUESTS[1]));
         p.freshen(2000 + Order.FORGOTTEN_AFTER_MS + 1);

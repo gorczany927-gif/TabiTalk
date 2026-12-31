@@ -48,7 +48,9 @@ public class OrderActivity extends Activity {
     private ScrollView scroll;
     @Nullable private TTS tts;
     private boolean ready;
-    private boolean pickSoldOut;                  // the staff said something is sold out: their next touch says what
+    private static final int SOLD_OUT = 1, ALLERGEN = 2;
+    private int pick;                             // the staff said something is sold out, or holds the allergen: their next touch says what
+    private LinearLayout allergy;                 // their answers about it, only while the page asks
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,15 +86,15 @@ public class OrderActivity extends Activity {
         all.addView(sheet);
 
         // the staff answer
-        answer = ui.text("こちらを押して答えられます（店员可以点按钮回答）", 16, false);
+        answer = ui.text("こちらを押して答えられます\n店员可以点按钮回答", 16, false);
         answer.setGravity(Gravity.CENTER);
         answer.setPadding(0, ui.dp(16), 0, ui.dp(6));
         all.addView(answer);
         LinearLayout replies = ui.rowLayout();
         reply(replies, "かしこまりました", "好的，收到了", null);
         reply(replies, "売り切れがあります", null, () -> {
-            pickSoldOut = true;
-            answer.setText("売り切れの料理を押してください（请店员点一下卖完的菜）");
+            pick = SOLD_OUT;
+            answer.setText("売り切れの料理を押してください\n请店员点一下卖完的菜");
             answer.setTextColor(ui.alarm());
             scroll.smoothScrollTo(0, 0);
         });
@@ -101,6 +103,16 @@ public class OrderActivity extends Activity {
         reply(replies, "少々お待ちください", "请稍等", null);
         reply(replies, "先にお会計です", "请先付款", null);
         all.addView(replies);
+
+        allergy = ui.rowLayout();
+        reply(allergy, "入っている料理があります", null, () -> {
+            pick = ALLERGEN;
+            answer.setText("アレルギーの食材が入っている料理を押してください\n请店员点一下含有过敏食材的菜");
+            answer.setTextColor(ui.alarm());
+            scroll.smoothScrollTo(0, 0);
+        });
+        reply(allergy, "入っていません", "这些菜里没有你过敏的东西", null);
+        all.addView(allergy);
 
         // for the owner
         TextView more = ui.sectionHeader("顺便说一句");
@@ -151,6 +163,7 @@ public class OrderActivity extends Activity {
             paper.addView(box);
         }
         if (paper.getChildCount() == 0) paper.addView(ui.text("还没有点菜。拍一张菜单，在下面的列表里点＋。", 18, false));
+        allergy.setVisibility(Order.CURRENT.hasAllergy() ? View.VISIBLE : View.GONE);
         String total = Order.CURRENT.totalInChinese();
         sum.setText(total);
         sum.setVisibility(total.isEmpty() ? View.GONE : View.VISIBLE);
@@ -185,8 +198,14 @@ public class OrderActivity extends Activity {
     }
 
     private void touched(Order.Line l) {
-        if (pickSoldOut) {
-            pickSoldOut = false;
+        if (pick == ALLERGEN) {
+            pick = 0;
+            answered(l.japanese + "に入っています", l.chinese + " 里有你过敏的东西，不要点这道");
+            answer.setTextColor(ui.alarm());
+            return;
+        }
+        if (pick == SOLD_OUT) {
+            pick = 0;
             l.soldOut = true;
             answered(l.japanese + "は売り切れです", l.chinese + " 卖完了");
             paint();
@@ -244,7 +263,7 @@ public class OrderActivity extends Activity {
         b.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         b.setMaxLines(1);
         b.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, TypedValue.COMPLEX_UNIT_SP);
-        b.setOnClickListener(v -> { if (instead != null) instead.run(); else { pickSoldOut = false; answered(japanese, chinese); } });
+        b.setOnClickListener(v -> { if (instead != null) instead.run(); else { pick = 0; answered(japanese, chinese); } });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(52), 1f);
         lp.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
         row.addView(b, lp);

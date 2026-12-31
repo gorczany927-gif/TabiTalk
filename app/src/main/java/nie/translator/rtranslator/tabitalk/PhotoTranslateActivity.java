@@ -70,6 +70,7 @@ public class PhotoTranslateActivity extends Activity {
     private TextView status;
     private LinearLayout body, panel, dock, orderBar;
     private TextView orderText;
+    private long orderBarSince;
     private View empty;
     private PhotoResultList results;
     private TextView toggleText;
@@ -182,7 +183,10 @@ public class PhotoTranslateActivity extends Activity {
         show.setTextColor(ui.onAccent);
         orderBar.addView(show);
         orderBar.addView(ui.icon(nie.translator.rtranslator.R.drawable.tt_chevron_right, ui.onAccent, 22));
-        orderBar.setOnClickListener(v -> startActivity(new Intent(this, OrderActivity.class)));
+        orderBar.setOnClickListener(v -> {
+            // it slides in under the finger that is tapping ＋ twice: that second tap was not meant for it
+            if (android.os.SystemClock.uptimeMillis() - orderBarSince > 700) startActivity(new Intent(this, OrderActivity.class));
+        });
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         op.setMargins(ui.dp(16), ui.dp(6), ui.dp(16), 0);
         root.addView(orderBar, op);
@@ -217,6 +221,7 @@ public class PhotoTranslateActivity extends Activity {
     private void paintOrder() {
         Order o = Order.CURRENT;
         int n = o.portions();
+        if (n > 0 && orderBar.getVisibility() != View.VISIBLE) orderBarSince = android.os.SystemClock.uptimeMillis();
         orderBar.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
         if (n > 0) orderText.setText("已点 " + n + " 份" + (o.totalInChinese().isEmpty() ? "" : "\n" + o.totalInChinese()));
     }

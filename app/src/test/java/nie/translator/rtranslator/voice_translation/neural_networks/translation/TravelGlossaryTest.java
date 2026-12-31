@@ -82,6 +82,12 @@ public class TravelGlossaryTest {
         assertEquals("一時休業", TravelGlossary.kanjiNumbersToDigits("一時休業"));          // temporarily closed
         assertEquals("一緒にどうぞ", TravelGlossary.kanjiNumbersToDigits("一緒にどうぞ"));
         assertEquals("一番人気", TravelGlossary.kanjiNumbersToDigits("一番人気"));
-        assertEquals("駅は三番線", TravelGlossary.kanjiNumbersToDigits("駅は三番線"));
+    }
+
+    /** Heard from a loudspeaker as 二番線, the platform lost its number in Chinese; as 2番線 it keeps it (round 7). */
+    @Test
+    public void platformsAndCarsInDigits() {
+        assertEquals("駅は3番線", TravelGlossary.kanjiNumbersToDigits("駅は三番線"));
+        assertEquals("歩いて10分くらいです", TravelGlossary.kanjiNumbersToDigits("歩いて十分くらいです"));
     }
 }

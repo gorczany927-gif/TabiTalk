@@ -90,7 +90,8 @@ for name, f in photos:
         plus = lambda: [n for n in dump() if n.desc.startswith("点一份") and n.click]
         for _ in range(6): swipe_down()
         a = plus(); check(len(a) >= 2, "菜单每行有＋", str([n.desc for n in a])[:160])
-        for n in a[:2] + a[:1]: sh("input tap %d %d" % n.center); time.sleep(0.8)
+        for _ in range(2): sh("input tap %d %d" % a[0].center); time.sleep(1.5)
+        a = plus(); sh("input swipe 600 1700 600 1500 300"); time.sleep(1); a = plus(); sh("input tap %d %d" % a[1].center); time.sleep(1)       # the list is lower now
         shot("点菜-选了三份"); check("已点 3 份" in texts(), "点了三份，底部有合计", texts()[-120:])
         sh("settings put system user_rotation 1"); time.sleep(3); check("已点 3 份" in texts(), "横屏后点的菜还在"); shot("点菜-横屏"); sh("settings put system user_rotation 0"); time.sleep(3)
         tap("给店员看", scroll=False); time.sleep(5); s = texts(); shot("点菜单"); check("注文をお願いします" in s and "二つ" in s and "一つ" in s and "合计" in s, "点菜单：日语菜名、数量、合计", s[:200])
@@ -100,6 +101,9 @@ for name, f in photos:
         tap("^水$"); time.sleep(1); shot("点菜单-加要求"); tap("过敏…"); time.sleep(1); shot("点菜单-过敏"); tap("^花生$", scroll=False); time.sleep(1)
         for _ in range(4): swipe_down()
         s = texts(); shot("点菜单-齐全"); check("ピーナッツアレルギーがあります" in s and "お水をお願いします" in s, "要求和过敏写在点菜单上", s[:260])
+        tap("入っている料理があります"); time.sleep(1); d = [n for n in dump() if n.click and "1 份" in n.desc]
+        if d: sh("input tap %d %d" % d[0].center); time.sleep(2)
+        shot("点菜单-有过敏食材"); check("里有你过敏的东西" in texts(), "店员点出含过敏食材的菜")
         sh("settings put system user_rotation 1"); time.sleep(3); shot("点菜单-横屏"); check("ピーナッツ" in texts(), "点菜单转成横屏还在"); sh("settings put system user_rotation 0"); time.sleep(3)
         back(); check("已点 1 份" in texts(), "回到照片，份数一致", texts()[-120:])
         sh("settings put system font_scale 1.3; cmd uimode night yes"); time.sleep(4); start("tabitalk.OrderActivity"); shot("点菜单-大字深色"); swipe_up(); shot("点菜单-大字深色-下"); check("注文をお願いします" in texts() or "顺便说一句" in texts(), "点菜单大字深色"); back()
