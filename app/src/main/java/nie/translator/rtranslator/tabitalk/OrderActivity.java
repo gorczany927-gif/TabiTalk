@@ -105,7 +105,7 @@ public class OrderActivity extends Activity {
         all.addView(replies);
 
         allergy = ui.rowLayout();
-        reply(allergy, "入っている料理があります", null, () -> {
+        reply(allergy, "入っています", null, () -> {
             pick = ALLERGEN;
             answer.setText("アレルギーの食材が入っている料理を押してください\n请店员点一下含有过敏食材的菜");
             answer.setTextColor(ui.alarm());

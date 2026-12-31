@@ -220,6 +220,12 @@ final class PhotoResultList extends ScrollView {
         r.less.setVisibility(n > 0 ? VISIBLE : GONE);
     }
 
+    /** So the last rows can be scrolled out from under what lies over the end of the list. */
+    void roomBelow(int px) {
+        if (list.getPaddingBottom() == ui.dp(16) + px) return;
+        post(() -> list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), ui.dp(16) + px));
+    }
+
     /** The order was changed on its own page. */
     void recount() { for (Row r : rows.values()) if (r.dish != null) count(r); }
 

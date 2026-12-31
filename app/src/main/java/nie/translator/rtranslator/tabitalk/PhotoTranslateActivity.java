@@ -167,7 +167,9 @@ public class PhotoTranslateActivity extends Activity {
             @Override public void onOpen(PhotoOverlayView.Label l) { showLabel(l); }
             @Override public void onOrder() { OrderActivity.keep(PhotoTranslateActivity.this); paintOrder(); }
         });
-        panel.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        final android.widget.FrameLayout listArea = new android.widget.FrameLayout(this);
+        listArea.addView(results);
+        panel.addView(listArea, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         body.addView(panel);
         root.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -187,9 +189,11 @@ public class PhotoTranslateActivity extends Activity {
             // it slides in under the finger that is tapping ＋ twice: that second tap was not meant for it
             if (android.os.SystemClock.uptimeMillis() - orderBarSince > 700) startActivity(new Intent(this, OrderActivity.class));
         });
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        op.setMargins(ui.dp(16), ui.dp(6), ui.dp(16), 0);
-        root.addView(orderBar, op);
+        // over the end of the list, not under it: nothing moves away from the finger that is counting portions
+        android.widget.FrameLayout.LayoutParams op = new android.widget.FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM);
+        op.setMargins(ui.dp(16), 0, ui.dp(16), 0);
+        listArea.addView(orderBar, op);
+        orderBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> results.roomBelow(v.getVisibility() == View.VISIBLE ? b - t + ui.dp(10) : 0));
         OrderActivity.restore(this);
         paintOrder();
 
@@ -223,6 +227,7 @@ public class PhotoTranslateActivity extends Activity {
         int n = o.portions();
         if (n > 0 && orderBar.getVisibility() != View.VISIBLE) orderBarSince = android.os.SystemClock.uptimeMillis();
         orderBar.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        if (n == 0) results.roomBelow(0);
         if (n > 0) orderText.setText("已点 " + n + " 份" + (o.totalInChinese().isEmpty() ? "" : "\n" + o.totalInChinese()));
     }
 
