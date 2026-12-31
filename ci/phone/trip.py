@@ -83,7 +83,7 @@ for name, f in photos:
         sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); shot("拍照-横屏")
         check("完成：" in texts(), "转成横屏结果还在"); sh("settings put system user_rotation 0"); time.sleep(3)
         check("完成：" in texts(), "转回来结果还在")
-        tap("唐揚げ定食|炸鸡", scroll=False); time.sleep(1.5); shot("拍照-点一行"); check(find("读日语"), "点一行：圈出位置，出现读日语和放大")
+        tap("^唐揚げ定食", scroll=False); time.sleep(1.5); shot("拍照-点一行"); check(find("读日语"), "点一行：圈出位置，出现读日语和放大")
         tap("^放大$", scroll=False); time.sleep(1.5); shot("拍照-放大"); check(find("读中文"), "放大：大字、两种朗读"); back()
         tap("看原文", scroll=False); time.sleep(1); shot("拍照-看原文"); tap("看译文", scroll=False)
         # round 7: put dishes on the order, look at it, hand it to the staff
@@ -102,6 +102,8 @@ for name, f in photos:
         s = texts(); shot("点菜单-齐全"); check("ピーナッツアレルギーがあります" in s and "お水をお願いします" in s, "要求和过敏写在点菜单上", s[:260])
         sh("settings put system user_rotation 1"); time.sleep(3); shot("点菜单-横屏"); check("ピーナッツ" in texts(), "点菜单转成横屏还在"); sh("settings put system user_rotation 0"); time.sleep(3)
         back(); check("已点 1 份" in texts(), "回到照片，份数一致", texts()[-120:])
+        sh("settings put system font_scale 1.3; cmd uimode night yes"); time.sleep(4); start("tabitalk.OrderActivity"); shot("点菜单-大字深色"); swipe_up(); shot("点菜单-大字深色-下"); check("注文をお願いします" in texts() or "顺便说一句" in texts(), "点菜单大字深色"); back()
+        sh("settings put system font_scale 1.0; cmd uimode night no"); time.sleep(4); shot("拍照-点菜后")
     back()
 start("tabitalk.HistoryActivity"); shot("历史"); check("拍照翻译" in texts(), "历史里有记录"); back()
 if CUT:
