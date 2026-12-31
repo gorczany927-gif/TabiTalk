@@ -276,7 +276,7 @@ for a first install). When a graph changes, raise `HyModel.GRAPHS`. ONNX Runtime
 - `CpuCores`: only the fast cores by default; 实机测试 measures 2 / fast / fast + 2 and keeps the best.
 - Measured on an ARM server, both models on the same machine, 4 threads: 38.6 → 34.1 ms per token, 797 → 669 ms per
   sentence, 2.32 → 1.70 GB. **Not measured on a phone.** On the x86 emulator, which has none of the instructions either
-  model relies on, the new one is about 10 % slower (zangi_menu 235 → 257 s): those times say nothing about a phone.
+  model relies on, both take about the same (four photographs: 692 → 727 s): those times say nothing about a phone.
 - `AppTranslator` keeps the last 300 answers. The key holds the model that is *chosen* (`HyModel.usesNew`), not the one still
   open. With the open one, the first update walk passed its model-switch steps from the cache without running either
   model; `ci/phone/update.py` now reads from the log which graph was opened.
