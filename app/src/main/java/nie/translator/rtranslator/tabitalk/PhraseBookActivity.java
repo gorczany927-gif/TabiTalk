@@ -90,7 +90,7 @@ public class PhraseBookActivity extends Activity {
         for (int i = 0; i < chips.getChildCount(); i++) {   // selected group: filled chip
             Button b = (Button) chips.getChildAt(i);
             boolean on = i == group;
-            b.setBackground(ui.pressable(on ? ui.accent : ui.fill, 20));
+            b.setBackground(ui.pressable(on ? ui.accentFill : ui.fill, 20));
             b.setTextColor(on ? ui.onAccent : ui.foreground);
         }
         PhraseBook.Group g = PhraseBook.GROUPS[group];

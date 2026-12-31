@@ -19,9 +19,7 @@ package nie.translator.rtranslator.tabitalk;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -29,7 +27,6 @@ import android.os.Looper;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -45,24 +42,20 @@ public class ListenActivity extends Activity {
     private static final int REQUEST_PERMS = 71;
     private final Handler main = new Handler(Looper.getMainLooper());
     private TabiUi ui;
-    private LinearLayout subtitles;
+    private LinearLayout subtitles, empty;
     private ScrollView scroll;
-    private TextView status;
-    private TextView rate;
-    private LinearLayout help;
-    private TextView partial;
-    private LevelBar level;
-    private Button startStop;
-    private Button speakToggle;
+    private TextView status, partial, startText;
+    private MicButton startStop;
+    private TextView speakToggle;
     private int shownVersion = -1;
     private int shownLines = 0;
     private final List<TextView[]> lineViews = new ArrayList<>();
-    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss", Locale.CHINA);
+    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm", Locale.CHINA);
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             refresh();
-            main.postDelayed(this, 150);
+            main.postDelayed(this, 100);
         }
     };
 
@@ -75,58 +68,89 @@ public class ListenActivity extends Activity {
         ui.applyWindow(this);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
-        root.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(12));
-        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        backLp.setMarginStart(-ui.dp(16));
-        root.addView(ui.backBar(this), backLp);
-        root.addView(ui.largeTitle("收听"));
+        root.addView(ui.titleBar(this, "收听", ui.barIcon(nie.translator.rtranslator.R.drawable.tt_circle_question_mark, "怎么听得更清楚", v -> askHowMuchHeard())));
 
-        status = ui.text("点“开始收听”，把手机对着说日语的人或广播。", 18, false);
-        root.addView(status);
-        level = new LevelBar(this, ui);
-        root.addView(level, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(14)));
-
-        if (!SherpaAsr.japanese(this).isInstalled()) {
-            TextView need = ui.text("建议先到「离线准备」下载“日语语音识别（高精度）”：收听会更准，而且不会漏掉句子。", 18, false);
-            need.setTextColor(ui.orange);
-            need.setOnClickListener(v -> startActivity(new android.content.Intent(this, OfflinePrepActivity.class)));
-            root.addView(need);
-        }
+        android.widget.FrameLayout stage = new android.widget.FrameLayout(this);
         scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
         subtitles = ui.column();
-        subtitles.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        subtitles.setGravity(android.view.Gravity.BOTTOM);
+        subtitles.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), ui.dp(16));
         scroll.addView(subtitles);
-        partial = ui.text("", 20, false);
-        partial.setTextColor(ui.secondary);
-        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        partial = ui.text("", 18, false);
+        partial.setPadding(0, ui.dp(14), 0, 0);
+        stage.addView(scroll);
+        ScrollView emptyScroll = new ScrollView(this);
+        emptyScroll.setFillViewport(true);
+        emptyScroll.setVerticalScrollBarEnabled(false);
+        empty = emptyState();
+        emptyScroll.addView(empty);
+        stage.addView(emptyScroll);
+        root.addView(stage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        startStop = ui.filledButton("开始收听", v -> toggle());
-        speakToggle = ui.mediumButton("朗读中文：关", v -> toggleSpeak());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(ui.dp(4), ui.dp(6), ui.dp(4), 0);
-        bar.addView(startStop, lp);
-        bar.addView(speakToggle, new LinearLayout.LayoutParams(lp));
-        root.addView(bar);
-        rate = ui.text("漏听了？点这里看怎么听得更清楚", 18, false);
-        rate.setTextColor(ui.accent);
-        rate.setPadding(0, ui.dp(8), 0, ui.dp(8));
-        rate.setOnClickListener(v -> askHowMuchHeard());
-        rate.setVisibility(View.GONE);
-        root.addView(rate);
-        help = ui.column();
-        root.addView(help);
-        TextView tip = ui.text("提示：人多或离得远（比如隔着房间听电视、旁边有人说话）时，把手机拿近说话的人或喇叭，会准很多。要“朗读中文”请戴耳机，不然手机会听到自己的声音。", 18, false);
-        help.addView(tip);
-        if (Battery.restricted(this)) {
-            TextView battery = ui.text("锁屏后也要继续收听？点这里关掉旅日通的省电限制（华为手机：在“启动管理”里把旅日通改成手动管理）。", 18, false);
-            battery.setTextColor(ui.accent);
-            battery.setPadding(0, ui.dp(8), 0, 0);
-            battery.setOnClickListener(v -> Battery.openSettings(this));
-            help.addView(battery);
-        }
+        status = ui.text("", 16, false);
+        status.setGravity(android.view.Gravity.CENTER);
+        status.setPadding(ui.dp(24), ui.dp(6), ui.dp(24), 0);
+        root.addView(status);
+
+        LinearLayout dock = ui.rowLayout();
+        dock.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        speakToggle = ui.text("", 16, false);
+        speakToggle.setTextColor(ui.accent);
+        speakToggle.setGravity(android.view.Gravity.CENTER);
+        speakToggle.setMinHeight(ui.dp(56));
+        speakToggle.setBackground(ui.pressable(ui.accentSoft, 18));
+        speakToggle.setOnClickListener(v -> toggleSpeak());
+        dock.addView(speakToggle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout mid = ui.column();
+        mid.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        startStop = new MicButton(this, ui, ui.accentFill, Color.WHITE, "收听开关");
+        startStop.setIcons(nie.translator.rtranslator.R.drawable.tt_ear, nie.translator.rtranslator.R.drawable.tt_pause);
+        startStop.setOnClickListener(v -> toggle());
+        mid.addView(startStop);
+        startText = ui.text("开始收听", 18, true);
+        startText.setTranslationY(-ui.dp(8));
+        startText.setGravity(android.view.Gravity.CENTER);
+        startText.setOnClickListener(v -> toggle());
+        mid.addView(startText);
+        dock.addView(mid);
+        TextView history = ui.text("历史", 16, false);
+        history.setTextColor(ui.accent);
+        history.setGravity(android.view.Gravity.CENTER);
+        history.setMinHeight(ui.dp(56));
+        history.setBackground(ui.pressable(ui.accentSoft, 18));
+        history.setOnClickListener(v -> startActivity(new android.content.Intent(this, HistoryActivity.class)));
+        dock.addView(history, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(dock);
         setContentView(root);
+    }
+
+    private LinearLayout emptyState() {
+        LinearLayout box = ui.column();
+        box.setGravity(android.view.Gravity.CENTER);
+        box.setPadding(ui.dp(28), ui.dp(12), ui.dp(28), ui.dp(12));
+        box.addView(ui.iconTile(nie.translator.rtranslator.R.drawable.tt_audio_lines, ui.accent, 72));
+        TextView t = ui.text("把日语广播变成中文字幕", 24, true);
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setPadding(0, ui.dp(20), 0, ui.dp(6));
+        box.addView(t);
+        TextView s = ui.text("车站广播、导游讲解、电视都行。手机离喇叭或说话的人越近越准。要朗读中文请戴耳机。", 17, false);
+        s.setGravity(android.view.Gravity.CENTER);
+        box.addView(s);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ui.dp(20);
+        if (!SherpaAsr.japanese(this).isInstalled()) {
+            LinearLayout g = ui.group();
+            ui.addRow(g, nie.translator.rtranslator.R.drawable.tt_download, ui.orange, "下载高精度日语识别", "听得更准，不会漏掉句子", null,
+                    v -> startActivity(new android.content.Intent(this, OfflinePrepActivity.class)));
+            box.addView(g, lp);
+        } else if (Battery.restricted(this)) {
+            LinearLayout g = ui.group();
+            ui.addRow(g, nie.translator.rtranslator.R.drawable.tt_settings, ui.accent, "锁屏后也继续收听", "关掉省电限制；华为在“启动管理”里改成手动管理", null, v -> Battery.openSettings(this));
+            box.addView(g, lp);
+        }
+        return box;
     }
 
     @Override
@@ -145,7 +169,6 @@ public class ListenActivity extends Activity {
     private void toggle() {
         if (ListenService.state.running) {
             ListenService.stop(this);
-            rate.setVisibility(View.VISIBLE);   // an offer, not a pop-up in the traveller's way
             return;
         }
         List<String> need = new ArrayList<>();
@@ -172,26 +195,18 @@ public class ListenActivity extends Activity {
 
     /** Only counts are kept: they tell the developer how 收听 does on this phone in real rooms. */
     private void askHowMuchHeard() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("这次大概听到了多少？")
-                .setItems(new String[]{"大部分听到了", "漏了一些", "基本没听到", "不评"}, (d, which) -> {
-                    if (which < 3) {
-                        android.content.SharedPreferences p = getSharedPreferences("tabitalk_listen_ratings", MODE_PRIVATE);
-                        String k = "r" + which;
-                        p.edit().putInt(k, p.getInt(k, 0) + 1).apply();
-                    }
-                    if (which == 1 || which == 2) {
-                        new android.app.AlertDialog.Builder(this)
-                                .setTitle("下次可以这样试")
-                                .setMessage("1. 把手机拿到离说话的人或喇叭 1 米以内。\n"
-                                        + "2. 旁边有人聊天、隔着房间听电视时最难听清，尽量靠近声音来源。\n"
-                                        + "3. 在「离线准备」里下载「日语语音识别（高精度）」，比原来的识别准一倍左右。\n"
-                                        + "4. 锁屏后也要听：把旅日通的省电限制关掉。")
-                                .setPositiveButton("知道了", null)
-                                .show();
-                    }
-                })
-                .show();
+        ui.choose(this, "这次听到了多少？", new String[]{"大部分听到了", "漏了一些", "基本没听到", "不评，只看怎么听得更清楚"}, which -> {
+            if (which < 3) {
+                android.content.SharedPreferences p = getSharedPreferences("tabitalk_listen_ratings", MODE_PRIVATE);
+                String k = "r" + which;
+                p.edit().putInt(k, p.getInt(k, 0) + 1).apply();
+            }
+            if (which == 0) return;
+            ui.ask(this, "下次可以这样试", "1. 手机拿到离说话的人或喇叭 1 米以内。\n"
+                    + "2. 旁边有人聊天、隔着房间听电视时最难听清，尽量靠近声音来源。\n"
+                    + "3. 在“离线准备”里下载“日语语音识别（高精度）”，比原来的识别准一倍左右。\n"
+                    + "4. 锁屏后也要听：把旅日通的省电限制关掉。", "知道了", null, null, null);
+        });
     }
 
     static String ratingSummary(android.content.Context c) {
@@ -202,59 +217,48 @@ public class ListenActivity extends Activity {
 
     private void toggleSpeak() {
         ListenService.state.speakChinese = !ListenService.state.speakChinese;
-        speakToggle.setText(ListenService.state.speakChinese ? "朗读中文：开" : "朗读中文：关");
+        shownVersion = -1;
+        refresh();
     }
 
     private void refresh() {
         ListenService.State s = ListenService.state;
-        level.set(s.running ? s.level : 0, s.hearingSpeech);
+        startStop.setListening(s.running);
+        startStop.setShare(s.running ? s.level * (s.hearingSpeech ? 1f : 0.5f) : 0);
         if (s.version == shownVersion) return;
         shownVersion = s.version;
-        startStop.setText(s.running ? "停止" : "开始收听");
-        startStop.setBackground(ui.pressable(s.running ? ui.red : ui.accent, 14));
-        speakToggle.setText(s.speakChinese ? "朗读中文：开" : "朗读中文：关");
-        boolean subtitlesFirst = s.running || !lineViews.isEmpty();   // give the subtitles the whole screen
-        help.setVisibility(subtitlesFirst ? View.GONE : View.VISIBLE);
-        if (s.running) rate.setVisibility(View.GONE);
+        startText.setText(s.running ? "停止" : "开始收听");
+        speakToggle.setText(s.speakChinese ? "朗读中文\n开" : "朗读中文\n关");
         if (s.running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (s.status != null && !s.status.isEmpty()) {
-            String st = s.running ? s.status : s.lines == null || s.lines.isEmpty() ? "已停止。这次没有听到日语。" : "已停止。字幕已存进“历史”。";
-            int waiting = s.waiting.get();
-            if (s.running && waiting > 1) st += "（还有 " + (waiting - 1) + " 段排队识别，一句都不会丢）";
-            status.setText(st);
-        }
-        String p = s.running ? s.partial : "";
-        // in a quiet room the recogniser briefly guesses うん or えっ from the noise; not worth showing before it is confirmed
-        partial.setText(p == null || p.trim().length() <= 2 ? "" : "正在听：" + p);
-        if (partial.getParent() != null) ((android.view.ViewGroup) partial.getParent()).removeView(partial);
-        subtitles.addView(partial);
-        boolean atBottom = scroll.getScrollY() + scroll.getHeight() >= subtitles.getHeight() - ui.dp(80);
         List<ListenEngine.Row> copy;
         List<ListenEngine.Row> src = s.lines;
         synchronized (src) { copy = new ArrayList<>(src); }
+        if (s.status != null && !s.status.isEmpty()) {
+            String st = s.running ? s.status : copy.isEmpty() ? "已停止。这次没有听到日语。" : "已停止。字幕已存进“历史”。";
+            int waiting = s.waiting.get();
+            if (s.running && waiting > 1) st += "（还有 " + (waiting - 1) + " 段在排队，不会丢）";
+            status.setText(st);
+        }
+        ((View) empty.getParent()).setVisibility(s.running || !copy.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean atBottom = scroll.getScrollY() + scroll.getHeight() >= subtitles.getHeight() - ui.dp(100);
+        String p = s.running ? s.partial : "";
+        // in a quiet room the recogniser briefly guesses うん or えっ from the noise; not worth showing before it is confirmed
+        String hearing = p == null || p.trim().length() <= 2 ? "" : "正在听：" + p;
+        if (!hearing.contentEquals(partial.getText())) partial.setText(hearing);
+        subtitles.removeView(partial);
         while (lineViews.size() < copy.size()) {
             LinearLayout box = ui.column();
-            box.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(12));
-            box.setBackground(ui.rounded(ui.card, 16));
-            TextView time = ui.text("", 18, false);
-            time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            TextView zh = new TextView(this);
-            zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-            zh.setTextColor(ui.foreground);
-            zh.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+            box.setPadding(0, ui.dp(12), 0, 0);
+            TextView zh = ui.text("", 30, true);
             zh.setTextIsSelectable(true);
-            TextView ja = ui.text("", 20, false);
+            TextView ja = ui.text("", 16, false);
             ja.setTextIsSelectable(true);
-            box.addView(time);
             box.addView(zh);
             box.addView(ja);
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            blp.topMargin = ui.dp(8);
-            subtitles.addView(box, blp);
-            lineViews.add(new TextView[]{time, zh, ja});
+            subtitles.addView(box);
+            lineViews.add(new TextView[]{zh, ja});
         }
-        if (partial.getParent() != null) ((android.view.ViewGroup) partial.getParent()).removeView(partial);
         while (lineViews.size() > copy.size()) {
             subtitles.removeViewAt(0);
             lineViews.remove(0);
@@ -262,35 +266,22 @@ public class ListenActivity extends Activity {
         for (int i = 0; i < copy.size(); i++) {
             ListenEngine.Row l = copy.get(i);
             TextView[] v = lineViews.get(i);
-            v[0].setText(clock.format(new Date(l.wallTimeMs)));
-            v[1].setText(l.chinese == null ? "正在翻译…" : l.chinese);
-            v[2].setText(l.japanese);
+            // the newest subtitle is what people read; the ones before it step back
+            boolean newest = i == copy.size() - 1;
+            float size = android.util.TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, newest ? 30 : 21, getResources().getDisplayMetrics());
+            if (v[0].getTextSize() != size) {
+                v[0].setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+                v[0].setTypeface(android.graphics.Typeface.create("sans-serif-medium", newest ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+            }
+            String zh = l.chinese != null ? l.chinese : l.soFar != null ? l.soFar : "…";
+            if (!zh.contentEquals(v[0].getText())) v[0].setText(zh);
+            v[0].setAlpha(l.chinese == null ? 0.72f : newest ? 1f : 0.86f);
+            String ja = clock.format(new Date(l.wallTimeMs)) + "  " + l.japanese;
+            if (!ja.contentEquals(v[1].getText())) v[1].setText(ja);
         }
         subtitles.addView(partial);
         boolean grew = copy.size() != shownLines;
         shownLines = copy.size();
-        if (grew && atBottom) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    /** Live microphone level, so the user can see that the phone is hearing. */
-    static final class LevelBar extends View {
-        private final Paint back = new Paint(), fill = new Paint();
-        private float value;
-        LevelBar(Activity a, TabiUi ui) {
-            super(a);
-            back.setColor(ui.card);
-            fill.setColor(ui.accent);
-        }
-        void set(float v, boolean speech) {
-            value = v;
-            fill.setAlpha(speech ? 255 : 140);
-            invalidate();
-        }
-        @Override protected void onDraw(Canvas c) {
-            float r = getHeight() / 2f;
-            c.drawRoundRect(0, 0, getWidth(), getHeight(), r, r, back);
-            float w = getWidth() * Math.max(0, Math.min(1, value));
-            if (w > 0) c.drawRoundRect(0, 0, Math.max(w, 2 * r), getHeight(), r, r, fill);
-        }
+        if (atBottom || grew && scroll.getScrollY() == 0) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
 }

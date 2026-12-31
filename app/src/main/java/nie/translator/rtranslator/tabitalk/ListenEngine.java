@@ -57,6 +57,8 @@ public final class ListenEngine {
         String translate(String japanese) throws Exception;
         /** Another language the second opinion heard ("en"); by default treated as Japanese. */
         default String translate(String text, String lang) throws Exception { return translate(text); }
+        /** Japanese again, with the words handed over as they are written. */
+        default String translate(String japanese, java.util.function.Consumer<String> soFar) throws Exception { return translate(japanese); }
     }
 
     /** A multilingual recogniser asked when the Japanese text doesn't fit the speech (see LanguageCheck). */
@@ -81,6 +83,7 @@ public final class ListenEngine {
         /** "ja", or the language the second opinion heard ("en"); "?" when it isn't Japanese and nothing could tell */
         public volatile String language = "ja";
         public volatile String chinese;   // null while translating
+        public volatile String soFar;     // the beginning of it, while translating
         public volatile long recognisedAt, translatedAt;
         Row(int session, int id, long startSample, long endSample, long wallTimeMs) {
             this.session = session; this.id = id; this.startSample = startSample; this.endSample = endSample; this.wallTimeMs = wallTimeMs;
@@ -322,7 +325,7 @@ public final class ListenEngine {
                 return;
             }
             try {
-                zh = "ja".equals(row.language) ? mt.translate(row.japanese) : mt.translate(row.japanese, row.language);
+                zh = "ja".equals(row.language) ? mt.translate(row.japanese, t -> { row.soFar = t; listener.changed(); }) : mt.translate(row.japanese, row.language);
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {

@@ -15,6 +15,7 @@ import java.nio.file.*;
 public class MtPlan {
     public static void main(String[] a) throws Exception {
         String assets = a[0];
+        TravelGlossary.modelKnowsPlainWords = Boolean.getBoolean("mt3");   // the model being tested
         boolean fromZh = a[2].equals("zh");
         PhraseTable jaToZh = new PhraseTable(new FileInputStream(assets + "/menu/phrases_ja_zh.tsv"));
         PhraseTable zhToJa = new PhraseTable();

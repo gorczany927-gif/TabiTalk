@@ -54,9 +54,9 @@ import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.TTS;
 
 /**
- * 对话: one phone between two people. 「我说中文」 at the bottom, 「日本語で話す」 upside down at the
- * top so the Japanese speaker reads their half. Tap to speak, it stops by itself when you pause.
- * Uses the same engines as upstream's WalkieTalkie mode (Whisper, HY-MT, TTS) with a new layout.
+ * 对话: one phone lying between two people. The other person's half is upside down and 藍, mine is paper, so both see at
+ * once which half is theirs. Tap the microphone, speak, and it stops by itself; the translation appears word by word
+ * and is read aloud. Recognition starts at the first pause, before it is certain that the speaker has finished.
  */
 public class ConversationActivity extends Activity {
     private static final String TAG = "TabiTalkConv";
@@ -68,7 +68,7 @@ public class ConversationActivity extends Activity {
     private TabiUi ui;
     private Side zhSide, jaSide;
     private TextView status;
-    private Button autoSpeakButton;
+    private TextView speakToggle;
     private boolean autoSpeak = true;
     @Nullable private TTS tts;
     private boolean ttsReady;
@@ -81,60 +81,103 @@ public class ConversationActivity extends Activity {
     /** One person's half of the screen. */
     final class Side {
         final String lang;          // "zho" or "jpn"
+        final boolean blue;         // white on 藍 instead of ink on paper
         final LinearLayout log;
         final ScrollView scroll;
-        final Button mic;
+        MicButton mic;
+        TextView micText;
         final String micLabel;
-        Side(String lang, LinearLayout log, ScrollView scroll, Button mic, String micLabel) {
-            this.lang = lang; this.log = log; this.scroll = scroll; this.mic = mic; this.micLabel = micLabel;
-        }
-        void add(String text, boolean big) { add(text, big, null); }
+        @Nullable private TextView latest;      // the translation in the largest type
+        @Nullable private View latestActions;
 
-        /** source: the Chinese the Japanese translation came from, so 「给对方看」 can show both. */
-        void add(String text, boolean big, @androidx.annotation.Nullable String source) {
-            TextView t = new TextView(ConversationActivity.this);
-            t.setText(text);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 28 : 19);
-            t.setTextColor(big ? ui.foreground : ui.secondary);
-            if (big) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            t.setLineSpacing(0, 1.1f);
-            t.setTextIsSelectable(true);
-            if (big) {
-                // translation: a message bubble with a speaker button to read it again
-                LinearLayout bubble = new LinearLayout(ConversationActivity.this);
-                bubble.setOrientation(LinearLayout.HORIZONTAL);
-                bubble.setGravity(Gravity.CENTER_VERTICAL);
-                bubble.setBackground(ui.rounded(ui.card, 18));
-                bubble.setPadding(ui.dp(16), ui.dp(12), ui.dp(8), ui.dp(12));
-                bubble.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-                final String spoken = text.startsWith("对方说：") ? text.substring(4) : text;
-                View speaker = ui.circleButton(nie.translator.rtranslator.R.drawable.tt_volume_2, ui.accent, 44,
-                        "jpn".equals(lang) ? "もう一度読む" : "再读一遍", v -> say(spoken, lang));
-                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
-                sp.setMarginStart(ui.dp(8));
-                bubble.addView(speaker, sp);
-                if ("jpn".equals(lang)) {
-                    // 给对方看: the Japanese full screen and upright, read aloud, for showing the phone to staff
-                    View show = ui.circleButton(nie.translator.rtranslator.R.drawable.tt_zoom_in, ui.accent, 44,
-                            "给对方看（大字）", v -> {
-                                android.content.Intent i = new android.content.Intent(ConversationActivity.this, PhraseBookActivity.PhraseShowActivity.class);
-                                i.putExtra("ja", spoken);
-                                i.putExtra("zh", source == null ? "" : source);
-                                startActivity(i);
-                            });
-                    LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(sp);
-                    bubble.addView(show, shp);
-                }
-                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                bp.setMargins(0, ui.dp(4), 0, ui.dp(6));
-                log.addView(bubble, bp);
-            } else {
-                t.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), 0);
-                log.addView(t);
-            }
-            while (log.getChildCount() > 30) log.removeViewAt(0);
-            scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        Side(String lang, boolean blue, LinearLayout log, ScrollView scroll, String micLabel) {
+            this.lang = lang; this.blue = blue; this.log = log; this.scroll = scroll; this.micLabel = micLabel;
         }
+
+        int ink() { return blue ? Color.WHITE : ui.foreground; }
+        int soft() { return blue ? Color.argb(205, 255, 255, 255) : ui.secondary; }
+
+        /** What this person said themselves, small: to check that they were heard right. */
+        void addOwn(String text) {
+            quieten();
+            TextView t = ui.text(text, 18, false);
+            t.setTextColor(soft());
+            t.setPadding(0, ui.dp(8), 0, 0);
+            t.setTextIsSelectable(true);
+            put(t);
+        }
+
+        /** What the other person said, in this person's language, large. Later calls with the same view update it. */
+        TextView addTranslation(String text) {
+            quieten();
+            TextView t = ui.text(text, 30, true);
+            t.setTextColor(ink());
+            t.setTextIsSelectable(true);
+            t.setPadding(0, ui.dp(8), 0, 0);
+            latest = t;
+            put(t);
+            return t;
+        }
+
+        /** The finished translation gets its speaker button. */
+        void finish(TextView t, String text) {
+            t.setText(text);
+            t.setAlpha(1f);
+            String spoken = text.startsWith("对方说：") ? text.substring(4) : text;
+            LinearLayout row = ui.rowLayout();
+            row.setPadding(0, ui.dp(8), 0, ui.dp(4));
+            row.addView(chip(nie.translator.rtranslator.R.drawable.tt_volume_2, "jpn".equals(lang) ? "もう一度読む" : "再读一遍", v -> say(spoken, lang)));
+            latestActions = row;
+            put(row);
+        }
+
+        /** Mine only: shows my sentence in Japanese full screen and upright, for handing the phone over. */
+        void offerBig(String japanese, String chinese) {
+            LinearLayout row = ui.rowLayout();
+            row.setPadding(0, ui.dp(8), 0, ui.dp(4));
+            row.addView(chip(nie.translator.rtranslator.R.drawable.tt_zoom_in, "给对方看大字", v -> {
+                Intent i = new Intent(ConversationActivity.this, PhraseBookActivity.PhraseShowActivity.class);
+                i.putExtra("ja", japanese);
+                i.putExtra("zh", chinese);
+                startActivity(i);
+            }));
+            latestActions = row;
+            put(row);
+        }
+
+        View chip(int icon, String label, View.OnClickListener l) {
+            LinearLayout b = ui.rowLayout();
+            b.setBackground(ui.pressable(blue ? Color.argb(40, 255, 255, 255) : ui.accentSoft, 24));
+            b.setPadding(ui.dp(14), 0, ui.dp(16), 0);
+            b.setMinimumHeight(ui.dp(48));
+            int c = blue ? Color.WHITE : ui.accent;
+            b.addView(ui.icon(icon, c, 20));
+            TextView t = ui.text(label, 16, false);
+            t.setTextColor(c);
+            t.setPadding(ui.dp(8), 0, 0, 0);
+            b.addView(t);
+            b.setOnClickListener(l);
+            return b;
+        }
+
+        /** The sentence before steps back when a new one comes. */
+        private void quieten() {
+            if (latest != null) {
+                latest.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+                latest.setTextColor(soft());
+                latest.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+                latest = null;
+            }
+            if (latestActions != null) { log.removeView(latestActions); latestActions = null; }
+        }
+
+        private void put(View v) {
+            log.addView(v);
+            while (log.getChildCount() > 40) log.removeViewAt(0);
+            down();
+        }
+
+        void down() { scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); }
     }
 
     @Override
@@ -146,45 +189,46 @@ public class ConversationActivity extends Activity {
         ui = new TabiUi(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ui.applyWindow(this);
+        getWindow().setStatusBarColor(ui.accentFill);
+        View decor = getWindow().getDecorView();
+        decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
 
         // top half, upside down, for the Japanese speaker
-        LinearLayout top = half("jpn", "日本語で話す", "もう一度お願いします", v -> askRepeat());
+        LinearLayout top = half("jpn", true, "日本語で話す", "もう一度\nお願いします", v -> askRepeat(), "もう一度\n再生", v -> replayChinese());
         top.setRotation(180f);
         root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // middle strip: what is happening on its own line, the two small controls under it
-        LinearLayout middle = ui.column();
-        middle.setBackground(ui.rounded(ui.card, 14));
-        middle.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
-        status = new TextView(this);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        // between them one line: leave, what is happening, read aloud or not
+        LinearLayout middle = ui.rowLayout();
+        middle.setBackgroundColor(ui.card);
+        middle.setPadding(ui.dp(6), ui.dp(4), ui.dp(12), ui.dp(4));
+        middle.addView(ui.barIcon(nie.translator.rtranslator.R.drawable.tt_chevron_left, "返回", v -> finish()));
+        status = ui.text("", 16, false);
         status.setTextColor(ui.foreground);
+        status.setGravity(Gravity.CENTER);
+        status.setMinHeight(ui.dp(48));
         boolean better = SherpaAsr.japanese(this).isInstalled() && SherpaAsr.chinese(this).isInstalled();
-        status.setText(better ? "点蓝色按钮说中文，请对方点绿色按钮说日语。"
-                : "建议先下载两个“语音识别（高精度）”，听错的字能少一半以上。点这里去下载。");
+        status.setText(better ? "点自己这边的麦克风，说完会自动停" : "下载“语音识别（高精度）”后听得更准，点这里");
         if (!better) status.setOnClickListener(v -> startActivity(new Intent(this, OfflinePrepActivity.class)));
-        middle.addView(status);
-        LinearLayout controls = ui.rowLayout();
-        controls.setPadding(0, ui.dp(6), 0, 0);
-        Button leave = ui.smallButton("‹ 返回");
-        leave.setOnClickListener(v -> finish());
-        controls.addView(leave);
-        controls.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        autoSpeakButton = ui.smallButton("自动朗读：开");
-        autoSpeakButton.setOnClickListener(v -> {
+        middle.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        speakToggle = ui.text("朗读开", 16, false);
+        speakToggle.setTextColor(ui.accent);
+        speakToggle.setGravity(Gravity.CENTER);
+        speakToggle.setMinHeight(ui.dp(48));
+        speakToggle.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        speakToggle.setOnClickListener(v -> {
             autoSpeak = !autoSpeak;
-            autoSpeakButton.setText(autoSpeak ? "自动朗读：开" : "自动朗读：关");
+            speakToggle.setText(autoSpeak ? "朗读开" : "朗读关");
+            speakToggle.setTextColor(autoSpeak ? ui.accent : ui.secondary);
+            if (!autoSpeak && tts != null) tts.stop();
         });
-        controls.addView(autoSpeakButton);
-        middle.addView(controls);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        mlp.setMargins(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(2));
-        root.addView(middle, mlp);
+        middle.addView(speakToggle);
+        root.addView(middle);
 
         // bottom half for the Chinese speaker (me)
-        LinearLayout bottom = half("zho", "我说中文", null, null);
+        LinearLayout bottom = half("zho", false, "我说中文", "再说一遍", v -> replayJapanese(), "请慢一点说", v -> askSlower());
         root.addView(bottom, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
 
@@ -195,56 +239,51 @@ public class ConversationActivity extends Activity {
         ((Global) getApplication()).ensureEngineStarted();
     }
 
-    /** Builds a half: conversation log, quick buttons and a big mic button. */
-    private LinearLayout half(String lang, String micLabel, @Nullable String quickLabel, @Nullable View.OnClickListener quick) {
+    /** Builds a half: the conversation, then the microphone between two quick phrases. */
+    private LinearLayout half(String lang, boolean blue, String micLabel, String left, View.OnClickListener onLeft, String right, View.OnClickListener onRight) {
         LinearLayout box = ui.column();
-        box.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(10));
+        if (blue) box.setBackgroundColor(ui.accentFill);
+        box.setPadding(0, ui.dp(8), 0, ui.dp(6));
         ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
         LinearLayout log = ui.column();
+        log.setGravity(Gravity.BOTTOM);
+        log.setPadding(ui.dp(24), 0, ui.dp(24), ui.dp(4));
         scroll.addView(log);
         box.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        Side side = new Side(lang, blue, log, scroll, micLabel);
 
-        LinearLayout quickRow = new LinearLayout(this);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        if ("zho".equals(lang)) {
-            quickRow.addView(quickButton("再说一遍", v -> replayJapanese()));
-            quickRow.addView(quickButton("请慢一点说", v -> askSlower()));
-        } else if (quickLabel != null) {
-            quickRow.addView(quickButton(quickLabel, quick));
-            quickRow.addView(quickButton("もう一度再生", v -> replayChinese()));
-        }
-        box.addView(quickRow);
-
-        Button mic = ui.filledButton(micLabel, null);
-        mic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        mic.setBackground(ui.pressable("zho".equals(lang) ? ui.accent : ui.green, 30));
-        android.graphics.drawable.Drawable micIcon = getDrawable(nie.translator.rtranslator.R.drawable.tt_mic).mutate();
-        micIcon.setTint(ui.onAccent);
-        micIcon.setBounds(0, 0, ui.dp(30), ui.dp(30));
-        mic.setCompoundDrawablesRelative(micIcon, null, null, null);
-        mic.setCompoundDrawablePadding(ui.dp(10));
-        mic.setPadding(ui.dp(24), 0, ui.dp(24), 0);
-        mic.setMinHeight(ui.dp(84));
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        mp.topMargin = ui.dp(6);
-        box.addView(mic, mp);
-        Side side = new Side(lang, log, scroll, mic, micLabel);
-        mic.setOnClickListener(v -> onMic(side));
+        LinearLayout row = ui.rowLayout();
+        row.setPadding(ui.dp(16), 0, ui.dp(16), 0);
+        row.addView(quick(side, left, onLeft), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout mid = ui.column();
+        mid.setGravity(Gravity.CENTER_HORIZONTAL);
+        side.mic = new MicButton(this, ui, blue ? Color.WHITE : ui.accentFill, blue ? ui.accentFill : Color.WHITE, micLabel);
+        side.mic.setOnClickListener(v -> onMic(side));
+        mid.addView(side.mic);
+        side.micText = ui.text(micLabel, 18, true);
+        side.micText.setTextColor(side.ink());
+        side.micText.setGravity(Gravity.CENTER);
+        side.micText.setOnClickListener(v -> onMic(side));
+        side.micText.setTranslationY(-ui.dp(8));
+        mid.addView(side.micText);
+        row.addView(mid, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.addView(quick(side, right, onRight), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(row);
         if ("zho".equals(lang)) zhSide = side; else jaSide = side;
         return box;
     }
 
-    private Button quickButton(String label, View.OnClickListener l) {
-        Button b = ui.smallButton(label);
-        b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(ui.dp(3), ui.dp(4), ui.dp(3), 0);
-        b.setLayoutParams(lp);
-        // one line, smaller if it has to be: a wrapped label made one button taller than its neighbour
-        b.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
-        b.setMaxLines(1);
-        b.setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, TypedValue.COMPLEX_UNIT_SP);
-        return b;
+    private View quick(Side side, String label, View.OnClickListener l) {
+        TextView t = ui.text(label, 16, false);
+        t.setTextColor(side.blue ? Color.WHITE : ui.accent);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(ui.dp(56));
+        t.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+        t.setBackground(ui.pressable(side.blue ? Color.argb(34, 255, 255, 255) : ui.accentSoft, 18));
+        t.setOnClickListener(l);
+        return t;
     }
 
     @Override
@@ -276,15 +315,16 @@ public class ConversationActivity extends Activity {
 
     private void askSlower() {
         String ja = "すみません、ゆっくり話してください。";
-        jaSide.add(ja, true, "请慢一点说");
-        zhSide.add("你说：请慢一点说", false);
+        jaSide.finish(jaSide.addTranslation(ja), ja);
+        zhSide.addOwn("你说：请慢一点说");
+        zhSide.offerBig(ja, "请慢一点说");
         say(ja, "jpn");
     }
 
     private void askRepeat() {
         String zh = "对方说：请再说一遍。";
-        zhSide.add(zh, true);
-        jaSide.add("あなた：もう一度お願いします", false);
+        zhSide.finish(zhSide.addTranslation(zh), zh);
+        jaSide.addOwn("あなた：もう一度お願いします");
         say("请再说一遍。", "zho");
     }
 
@@ -315,7 +355,6 @@ public class ConversationActivity extends Activity {
     }
 
     @Nullable private Side pendingSide;
-    private volatile int lastVoicedMs;
     @Nullable private volatile String micProblem;   // why the last recording could not start, in Chinese
 
     @Override
@@ -331,37 +370,91 @@ public class ConversationActivity extends Activity {
         recording = true;
         stopRequested = false;
         recordingSide = side;
-        side.mic.setText("jpn".equals(side.lang) ? "聞いています…（もう一度押すと終了）" : "正在听…（说完自动停，或再点一下）");
-        status.setText("jpn".equals(side.lang) ? "正在听日语…" : "正在听中文…");
+        side.mic.setListening(true);
+        side.micText.setText("jpn".equals(side.lang) ? "聞いています" : "正在听");
+        status.setText("jpn".equals(side.lang) ? "正在听日语，说完自动停" : "正在听，说完自动停");
         new Thread(() -> {
-            float[] audio = capture();
-            final int voicedMs = lastVoicedMs;
+            Turn turn = capture(side);
             main.post(() -> {
                 recording = false;
                 recordingSide = null;
-                side.mic.setText(side.micLabel);
+                side.mic.setListening(false);
+                side.micText.setText(side.micLabel);
+                if (micProblem != null) status.setText(micProblem);
+                else if (turn == null) status.setText("没听到说话。请靠近手机，再点一次按钮说。");
+                else { side.mic.setBusy(true); turn.confirmed = true; turn.show(); }
             });
-            if (micProblem != null) {
-                final String why = micProblem;
-                main.post(() -> status.setText(why));
-                return;
-            }
-            if (audio == null) {
-                main.post(() -> status.setText("没听到说话。请靠近手机，再点一次按钮说。"));
-                return;
-            }
-            if (isFinishing() || isDestroyed()) return;
-            try {
-                worker.execute(() -> process(side, audio, voicedMs));
-            } catch (java.util.concurrent.RejectedExecutionException ignored) {
-                // the screen was closed meanwhile
-            }
         }, "tabitalk-conv-mic").start();
+    }
+
+    /**
+     * One utterance on its way to a translation. It may be started at a pause, before the speaker has certainly
+     * finished; nothing of it is shown until it is {@link #confirmed}.
+     */
+    private final class Turn {
+        final Side side;
+        final float[] audio;
+        final int voicedFrames;
+        volatile boolean dropped;                 // the speaker went on: forget it
+        // written by the worker, read on the main thread
+        volatile String heard, soFar, result, problem;
+        // main thread only
+        boolean confirmed, heardShown, finished;
+        @Nullable TextView view;
+        final long stoppedAt = android.os.SystemClock.uptimeMillis();
+
+        Turn(Side side, float[] audio, int voicedFrames) { this.side = side; this.audio = audio; this.voicedFrames = voicedFrames; }
+
+        void later() { main.post(this::show); }
+
+        /** Brings the screen up to date with what is known. */
+        void show() {
+            if (!confirmed || dropped || finished || isFinishing() || isDestroyed()) return;
+            boolean fromChinese = "zho".equals(side.lang);
+            if (problem != null) {
+                finished = true;
+                side.mic.setBusy(false);
+                status.setText(problem);
+                return;
+            }
+            if (heard == null) { status.setText("正在识别…"); return; }
+            if (!heardShown) {
+                heardShown = true;
+                side.addOwn((fromChinese ? "你说：" : "あなた：") + heard);
+                status.setText("正在翻译…");
+            }
+            Side other = fromChinese ? jaSide : zhSide;
+            String text = result != null ? result : soFar;
+            if (text == null || text.isEmpty()) return;
+            if (view == null) { view = other.addTranslation(text); view.setAlpha(0.72f); }
+            else if (!text.contentEquals(view.getText())) { view.setText(text); other.down(); }
+            if (result == null) return;
+            finished = true;
+            other.finish(view, result);
+            side.mic.setBusy(false);
+            long ms = android.os.SystemClock.uptimeMillis() - stoppedAt;
+            status.setText(String.format(java.util.Locale.US, "完成（%.1f 秒）", ms / 1000.0));
+            Timings.record("turn", ms);
+            if (fromChinese) { lastJapaneseSaid = result; zhSide.offerBig(result, heard); } else lastChineseSaid = result;
+            // don't read it aloud over a turn that has already started: the microphone would hear it
+            if (autoSpeak && !recording) say(result, fromChinese ? "jpn" : "zho");
+            final String h = heard, r = result;
+            new Thread(() -> History.add(ConversationActivity.this, "对话", h, r), "tabitalk-history").start();
+        }
+    }
+
+    private boolean submit(Turn t, @Nullable TurnTaker taker) {
+        try {
+            worker.execute(() -> process(t, taker));
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException closed) {
+            return false;                          // the screen was closed meanwhile
+        }
     }
 
     /** Records one utterance: ends after a pause, a second tap, 25 s, or 8 s without any speech. */
     @Nullable
-    private float[] capture() {
+    private Turn capture(Side side) {
         micProblem = null;
         Global g = (Global) getApplication();
         VadSilero vad = g.getVad();
@@ -379,16 +472,27 @@ public class ConversationActivity extends Activity {
             micProblem = "麦克风被占用：请关掉“收听”或其他录音的应用。";
             return null;
         }
-        VadSegmenter seg = new VadSegmenter(RATE, FRAME);
-        seg.endSilenceMs = 1200;   // people pause to think mid-sentence; don't cut them off
-        seg.preRollMs = 500;
-        seg.minSpeechMs = 120;     // a short 「はい」 or 「えっ」 is a real answer here: the user pressed the button
-        seg.maxSegmentMs = 25000;
+        final Turn[] started = {null};             // begun at the last pause
+        final TurnTaker[] self = {null};
+        // Whisper is shared with other screens and slow: only the downloaded recognisers begin early
+        final boolean early = !Asr.usesWhisper(g, side.lang);
+        TurnTaker taker = self[0] = new TurnTaker(RATE, FRAME, new TurnTaker.Early() {
+            @Override public void onPause(float[] piece, int voiced) {
+                if (!early) return;
+                Turn t = new Turn(side, piece, voiced);
+                if (submit(t, self[0])) started[0] = t;
+            }
+            @Override public void onResume() {
+                if (started[0] != null) started[0].dropped = true;
+                started[0] = null;
+            }
+        });
         short[] frame = new short[FRAME];
-        long started = System.currentTimeMillis();
+        long began = System.currentTimeMillis();
         float[] result = null;
         rec.startRecording();
         try {
+            int k = 0;
             while (!stopRequested) {
                 int n = 0;
                 while (n < FRAME) {
@@ -397,66 +501,70 @@ public class ConversationActivity extends Activity {
                     n += r;
                 }
                 if (n < FRAME) break;
+                if (k++ % 2 == 0) {
+                    final double loud = LoudnessGate.rms(frame);
+                    main.post(() -> side.mic.setLevel(loud));
+                }
                 boolean speech = vad != null && vad.isSpeech(frame);
-                result = seg.offer(frame, speech);
+                result = taker.offer(frame, speech);
                 if (result != null) break;
-                if (!seg.isInSpeech() && System.currentTimeMillis() - started > 8000) break;
+                if (!taker.segmenter.isInSpeech() && System.currentTimeMillis() - began > 8000) break;
             }
-            if (result == null) result = seg.flush();
-            lastVoicedMs = seg.lastVoicedFrames * FRAME * 1000 / RATE;
+            if (result == null) result = taker.segmenter.flush();
         } catch (Throwable t) {
             Log.e(TAG, "capture", t);
         } finally {
             try { rec.stop(); } catch (Throwable ignored) { }
             rec.release();
         }
-        return result;
+        if (result == null) { if (started[0] != null) started[0].dropped = true; return null; }
+        int voiced = taker.segmenter.lastVoicedFrames;
+        if (started[0] != null && !started[0].dropped && started[0].voicedFrames == voiced) return started[0];
+        if (started[0] != null) started[0].dropped = true;
+        Turn t = new Turn(side, result, voiced);
+        return submit(t, null) ? t : null;
     }
 
-    /** Whisper → HY-MT → show on both halves → read the translation aloud. */
-    private void process(Side side, float[] audio, int voicedMs) {
+    /** Speech → text → translation, reported to the turn step by step. Runs on the worker. */
+    private void process(Turn turn, @Nullable TurnTaker taker) {
+        if (turn.dropped) return;
         Global g = (Global) getApplication();
-        boolean fromChinese = "zho".equals(side.lang);
-        String from = side.lang, to = fromChinese ? "jpn" : "zho";
+        boolean fromChinese = "zho".equals(turn.side.lang);
+        String from = turn.side.lang, to = fromChinese ? "jpn" : "zho";
         try {
-            main.post(() -> status.setText("正在识别…"));
             boolean whisper = Asr.usesWhisper(g, from);
             // only Whisper needs the app's engine to be loaded; the downloaded recognisers load themselves
             if (whisper && !Asr.waitReady(g, 30000)) {
-                main.post(() -> status.setText("语音识别模型还没加载好：请稍等一会儿再试。"));
+                turn.problem = "语音识别模型还没加载好：请稍等一会儿再试。";
+                turn.later();
                 return;
             }
-            long t0 = System.currentTimeMillis();
-            String heard = Asr.recognize(g, audio, from);
-            if (heard == null || heard.isEmpty() || ListenEngine.isNoise(heard, whisper, voicedMs)) {
-                main.post(() -> status.setText("没听清，请再说一次。"));
+            turn.later();
+            String heard = Asr.recognize(g, turn.audio, from);
+            boolean noise = heard == null || heard.isEmpty() || ListenEngine.isNoise(heard, whisper, turn.voicedFrames * FRAME * 1000 / RATE);
+            if (taker != null) taker.heardAtPause(turn.voicedFrames, noise ? "" : heard, from);
+            if (turn.dropped) return;
+            if (noise) {
+                turn.problem = "没听清，请再说一次。";
+                turn.later();
                 return;
             }
-            main.post(() -> {
-                Side me = fromChinese ? zhSide : jaSide;
-                me.add((fromChinese ? "你说：" : "あなた：") + heard, false);
-                status.setText("正在翻译…");
+            turn.heard = heard;
+            turn.later();
+            String out = new AppTranslator(g).translate(heard, from, to, soFar -> {
+                turn.soFar = soFar;
+                turn.later();
+                return !turn.dropped;
             });
-            String out = new AppTranslator(g).translate(heard, from, to);
-            long ms = System.currentTimeMillis() - t0;
-            if (out == null || out.trim().isEmpty()) {
-                main.post(() -> status.setText("翻译失败了，请再说一次。"));
-                return;
-            }
-            final String translation = out.trim();
-            main.post(() -> {
-                Side other = fromChinese ? jaSide : zhSide;
-                other.add(translation, true, fromChinese ? heard : null);
-                status.setText(String.format(java.util.Locale.US, "完成（%.1f 秒）", ms / 1000.0));
-                if (fromChinese) lastJapaneseSaid = translation; else lastChineseSaid = translation;
-                // don't read it aloud over a turn that has already started: the microphone would hear it
-                if (autoSpeak && !recording) say(translation, to);
-            });
-            History.add(this, "对话", heard, translation);
+            if (turn.dropped) return;
+            if (out == null || out.trim().isEmpty()) turn.problem = "翻译失败了，请再说一次。";
+            else turn.result = out.trim();
+            turn.later();
         } catch (InterruptedException ignored) {
         } catch (Throwable t) {
             Log.e(TAG, "process", t);
-            main.post(() -> status.setText("出错了：" + t.getClass().getSimpleName() + "。请再试一次。"));
+            turn.problem = "出错了：" + t.getClass().getSimpleName() + "。请再试一次。";
+            turn.later();
         }
     }
 }

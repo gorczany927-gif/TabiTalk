@@ -74,10 +74,20 @@ final class AppTranslator implements TranslationBatch.Engine {
     @Override
     @Nullable
     public String translate(String text, String from, String to) throws InterruptedException {
+        return translate(text, from, to, null);
+    }
+
+    /**
+     * Same, with the words handed over while they are being written. {@code partial} runs on the translating thread and
+     * returns false when the answer is no longer wanted; the result is null then.
+     */
+    @Nullable
+    public String translate(String text, String from, String to, @Nullable Translator.Partial partial) throws InterruptedException {
         String fixed = fixedTranslation(global, text, from, to);
         if (fixed != null) return fixed;
         long t0 = System.currentTimeMillis();
-        String out = model(text, from, to);
+        String out = model(text, from, to, partial == null ? null : t -> partial.onText(tidy(t, to, false)));
+        if (out != null) out = tidy(out, to, true);
         if (out != null && isJa(from)) {
             // Critical facts: every number of the source must be in the Chinese. If one is missing, translate
             // again without dictionary hints; if it is still missing, say so instead of hiding it.
@@ -86,7 +96,8 @@ final class AppTranslator implements TranslationBatch.Engine {
                 nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor.add(text);
                 String again;
                 try {
-                    again = model(text, from, to);
+                    again = model(text, from, to, null);
+                    if (again != null) again = tidy(again, to, true);
                 } finally {
                     nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.noHintsFor.remove(text);
                 }
@@ -97,6 +108,20 @@ final class AppTranslator implements TranslationBatch.Engine {
         }
         Timings.record(isJa(from) ? "mt_ja_zh" : "mt_zh_ja", System.currentTimeMillis() - t0);
         return out;
+    }
+
+    private static final java.util.regex.Pattern GAP_IN_CHINESE = java.util.regex.Pattern.compile("(?<=[\\p{IsHan}，。、！？（）：；“”])[ \u3000]+(?=[\\p{IsHan}，。、！？（）：；“”])");
+
+    /** Small slips of the model that a rule can mend without touching the meaning. */
+    static String tidy(String out, String to, boolean whole) {
+        String s = out.trim();
+        if (to.startsWith("zh")) {
+            s = GAP_IN_CHINESE.matcher(s).replaceAll("");       // 今日内 吃
+            s = s.replace("请请", "请");
+        } else if (isJa(to) && whole && s.matches("(?s).*[をは]")) {
+            s += s.endsWith("を") ? "お願いします。" : "？";      // もう一杯同じものを
+        }
+        return s;
     }
 
     /** Numbers in the Japanese (kanji numbers before counters included) that the Chinese does not contain. */
@@ -110,7 +135,7 @@ final class AppTranslator implements TranslationBatch.Engine {
     }
 
     @Nullable
-    private String model(String text, String from, String to) throws InterruptedException {
+    private String model(String text, String from, String to, @Nullable Translator.Partial partial) throws InterruptedException {
         Translator translator = global.getTranslator();
         global.ensureEngineStarted();
         for (int i = 0; translator == null && i < 60 && global.getTranslatorError() == null; i++) {  // loading: wait a little
@@ -118,6 +143,15 @@ final class AppTranslator implements TranslationBatch.Engine {
             translator = global.getTranslator();
         }
         if (translator == null) return null;
+        if (translator.hasFastPath()) {
+            try {
+                return translator.translateNow(text, new CustomLocale(global, from), new CustomLocale(global, to), partial);
+            } catch (InterruptedException e) {
+                throw e;
+            } catch (Exception e) {
+                android.util.Log.e("AppTranslator", "fast path", e);   // fall through to the upstream way
+            }
+        }
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> result = new AtomicReference<>(null), soFar = new AtomicReference<>(null);
         final java.util.concurrent.atomic.AtomicLong lastWord = new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());

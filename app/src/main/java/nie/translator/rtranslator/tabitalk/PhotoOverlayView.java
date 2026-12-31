@@ -77,12 +77,16 @@ public class PhotoOverlayView extends View {
     private final GestureDetector gestures;
     private boolean showLabels = true;
     @Nullable private OnLabelTap onLabelTap;
+    @Nullable private Label selected;
+    private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float minScale = 1f;
 
     public PhotoOverlayView(Context context) {
         super(context);
         paper.setColor(Color.argb(236, 255, 253, 240));
-        edge.setColor(Color.argb(200, 196, 30, 58));
+        edge.setColor(Color.argb(210, 201, 58, 37));
+        mark.setColor(0xFFC93A25);
+        mark.setStyle(Paint.Style.STROKE);
         edge.setStyle(Paint.Style.STROKE);
         textPaint.setColor(Color.rgb(17, 17, 17));
         textPaint.setFakeBoldText(true);
@@ -123,6 +127,7 @@ public class PhotoOverlayView extends View {
     public void setPhoto(@Nullable Bitmap bitmap) {
         this.bitmap = bitmap;
         labels.clear();
+        selected = null;
         fit();
     }
 
@@ -133,7 +138,21 @@ public class PhotoOverlayView extends View {
     public void setLabels(List<Label> newLabels) {
         labels.clear();
         labels.addAll(newLabels);
+        selected = null;
         measureRoom();
+        invalidate();
+    }
+
+    /** Frames one label and, when the photo is zoomed in, brings it into view. */
+    public void select(@Nullable Label l) {
+        selected = l;
+        if (l != null && getWidth() > 0 && currentScale() > minScale * 1.05f) {
+            RectF r = rectOf(l);
+            matrix.mapRect(r);
+            float dx = r.left < 0 || r.right > getWidth() ? getWidth() / 2f - r.centerX() : 0;
+            float dy = r.top < 0 || r.bottom > getHeight() ? getHeight() / 2f - r.centerY() : 0;
+            matrix.postTranslate(dx, dy);
+        }
         invalidate();
     }
 
@@ -234,6 +253,13 @@ public class PhotoOverlayView extends View {
         if (showLabels) {
             edge.setStrokeWidth(2f / Math.max(0.01f, currentScale()));
             for (Label l : labels) drawLabel(canvas, l);
+        }
+        if (selected != null) {
+            RectF r = rectOf(selected);
+            float w = 3.5f * getResources().getDisplayMetrics().density / Math.max(0.01f, currentScale());
+            mark.setStrokeWidth(w);
+            r.inset(-w, -w);
+            canvas.drawRoundRect(r, 2 * w, 2 * w, mark);
         }
         canvas.restore();
     }

@@ -17,7 +17,6 @@
 package nie.translator.rtranslator.tabitalk;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -29,7 +28,6 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -68,9 +66,11 @@ public class PhotoTranslateActivity extends Activity {
     private TabiUi ui;
     private PhotoOverlayView overlay;
     private TextView status;
-    private LinearLayout bar;
+    private LinearLayout body, panel, dock;
+    private View empty;
+    private PhotoResultList results;
+    private TextView toggleText;
     private boolean waitingForModel;
-    private Button toggle;
     private File cameraFile;
     private volatile int runId;
     @Nullable private TTS tts;
@@ -83,6 +83,15 @@ public class PhotoTranslateActivity extends Activity {
     /** Below this recognition confidence a line is too blurry: it is only looked up in the menu dictionary. */
     static final float UNSURE_CONFIDENCE = 0.72f;
     static final String TOO_BLURRY = "看不清";
+
+    /**
+     * A single letter that is no known word (a shadow on a beer glass read as 尿) says nothing useful: it is not shown.
+     * 大, 小, 男, 押 and other real one-letter signs are in the dictionary and stay.
+     */
+    static boolean isStray(String text, float confidence, java.util.function.Function<String, String> dictionary) {
+        String t = text.trim();
+        return t.isEmpty() || t.codePointCount(0, t.length()) == 1 && !Character.isDigit(t.charAt(0)) && dictionary.apply(t) == null && confidence < 0.995f;
+    }
 
     /**
      * Translates every block into its label: the dictionary and the model for clear text, the dictionary only
@@ -126,35 +135,48 @@ public class PhotoTranslateActivity extends Activity {
         ui.applyWindow(this);
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.background);
-        root.setPadding(0, 0, 0, ui.dp(8));
-        LinearLayout head = ui.rowLayout();
-        head.addView(ui.backBar(this));
-        TextView title = ui.text("拍照翻译", 20, true);
-        head.addView(title);
-        root.addView(head);
+        root.addView(ui.titleBar(this, "拍照翻译", ui.barIcon(nie.translator.rtranslator.R.drawable.tt_list, "更多", v -> moreMenu())));
 
-        bar = new LinearLayout(this);
-        bar.setPadding(ui.dp(9), ui.dp(4), ui.dp(9), 0);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.addView(barButton("拍照", v -> takePhoto()));
-        bar.addView(barButton("相册", v -> pickPhoto()));
-        toggle = barButton("看原文", v -> toggleLabels());
-        bar.addView(toggle);
-        bar.addView(barButton("更多", v -> moreMenu()));
-        root.addView(bar);
-
-        status = ui.text("拍一张菜单、招牌或告示，我会把日文翻成中文贴在原文上。", 18, false);
-        status.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
-        root.addView(status);
-
+        // the photo above (or left of) the readable list
+        body = new LinearLayout(this);
+        android.widget.FrameLayout stage = new android.widget.FrameLayout(this);
         overlay = new PhotoOverlayView(this);
-        overlay.setBackground(ui.rounded(ui.card, 16));
+        overlay.setBackground(ui.rounded(ui.card, TabiUi.R_CARD));
         overlay.setClipToOutline(true);
-        overlay.setOnLabelTap(this::showLabel);
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        op.setMargins(ui.dp(12), 0, ui.dp(12), 0);
-        root.addView(overlay, op);
+        overlay.setOnLabelTap(l -> select(l, true));
+        stage.addView(overlay);
+        empty = emptyState();
+        stage.addView(empty);
+        body.addView(stage);
+
+        panel = ui.column();
+        status = ui.text("", 16, false);
+        status.setPadding(ui.dp(24), ui.dp(10), ui.dp(24), ui.dp(2));
+        panel.addView(status);
+        results = new PhotoResultList(ui, new PhotoResultList.Listener() {
+            @Override public void onSelect(PhotoOverlayView.Label l) { select(l, false); }
+            @Override public void onSpeak(PhotoOverlayView.Label l) { speak(l.original, "jpn"); }
+            @Override public void onOpen(PhotoOverlayView.Label l) { showLabel(l); }
+        });
+        panel.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        body.addView(panel);
+        root.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // everything the thumb needs, along the bottom
+        dock = ui.rowLayout();
+        dock.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(14));
+        dock.addView(dockButton(nie.translator.rtranslator.R.drawable.tt_image, "相册", v -> pickPhoto(), null));
+        LinearLayout middle = ui.column();
+        middle.setGravity(Gravity.CENTER_HORIZONTAL);
+        middle.addView(ui.circleButton(nie.translator.rtranslator.R.drawable.tt_camera, ui.shu, 72, "拍照", v -> takePhoto()));
+        dock.addView(middle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
+        TextView[] made = new TextView[1];
+        dock.addView(dockButton(nie.translator.rtranslator.R.drawable.tt_languages, "看原文", v -> toggleLabels(), made));
+        toggleText = made[0];
+        root.addView(dock);
         setContentView(root);
+        layoutFor(getResources().getConfiguration());
+        showEmpty(true);
         ((Global) getApplication()).ensureEngineStarted();
 
         if (!OcrService.get(this).isInstalled()) {
@@ -165,23 +187,77 @@ public class PhotoTranslateActivity extends Activity {
         }
     }
 
-    private Button barButton(String title, View.OnClickListener l) {
-        Button b = ui.mediumButton(title, null);
-        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
-        b.setOnClickListener(l);
-        b.setMinHeight(ui.dp(56));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(ui.dp(3), 0, ui.dp(3), 0);
-        b.setLayoutParams(lp);
-        return b;
+    /** Portrait: photo above the list. Landscape: side by side. */
+    private void layoutFor(android.content.res.Configuration c) {
+        boolean wide = c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        body.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        View stage = body.getChildAt(0);
+        int full = LinearLayout.LayoutParams.MATCH_PARENT;
+        LinearLayout.LayoutParams sp = wide ? new LinearLayout.LayoutParams(0, full, 1.1f) : new LinearLayout.LayoutParams(full, 0, 1.15f);
+        sp.setMargins(ui.dp(12), 0, wide ? 0 : ui.dp(12), 0);
+        stage.setLayoutParams(sp);
+        panel.setLayoutParams(wide ? new LinearLayout.LayoutParams(0, full, 1f) : new LinearLayout.LayoutParams(full, 0, 1f));
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (body != null) layoutFor(c);
+    }
+
+    private View emptyState() {
+        LinearLayout box = ui.column();
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(ui.dp(28), ui.dp(16), ui.dp(28), ui.dp(16));
+        box.addView(ui.iconTile(nie.translator.rtranslator.R.drawable.tt_scan_text, ui.accent, 72));
+        TextView t = ui.text("拍下看不懂的日文", 24, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, ui.dp(20), 0, ui.dp(6));
+        box.addView(t);
+        TextView s = ui.text("菜单、招牌、告示、药盒都行。中文会贴在原文的位置上，下面再列一遍。", 17, false);
+        s.setGravity(Gravity.CENTER);
+        box.addView(s);
+        TextView tip = ui.text("拍正一点、离近一点、等对好焦再按", 16, false);
+        tip.setTextColor(ui.accent);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(0, ui.dp(18), 0, 0);
+        box.addView(tip);
+        return box;
+    }
+
+    private void showEmpty(boolean on) {
+        empty.setVisibility(on ? View.VISIBLE : View.GONE);
+        panel.setVisibility(on ? View.GONE : View.VISIBLE);
+    }
+
+    private void select(PhotoOverlayView.Label l, boolean fromPhoto) {
+        overlay.select(l);
+        results.select(l, fromPhoto);
+    }
+
+    /** Icon with its name below, for the bottom bar. */
+    private View dockButton(int icon, String title, View.OnClickListener l, @Nullable TextView[] label) {
+        LinearLayout box = ui.column();
+        box.setGravity(Gravity.CENTER);
+        box.setMinimumHeight(ui.dp(64));
+        box.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 20));
+        box.addView(ui.icon(icon, ui.accent, 26));
+        TextView t = ui.text(title, 16, false);
+        t.setTextColor(ui.accent);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, ui.dp(4), 0, 0);
+        box.addView(t);
+        box.setOnClickListener(l);
+        box.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (label != null) label[0] = t;
+        return box;
     }
 
     private void showMissingModel() {
-        bar.setVisibility(View.GONE);
-        overlay.setVisibility(View.INVISIBLE);
-        status.setVisibility(View.GONE);
+        body.setVisibility(View.GONE);
+        dock.setVisibility(View.GONE);
         waitingForModel = true;
-        ((LinearLayout) status.getParent()).addView(ui.missingModel(this, "拍照翻译要先下载“拍照识字”模型，约 21 MB。下好后回来就能用，以后不用联网。", "去下载"), 1);
+        ((LinearLayout) body.getParent()).addView(ui.missingModel(this, "拍照翻译要先下载“拍照识字”模型，约 21 MB。下好后回来就能用，以后不用联网。", "去下载"), 1);
     }
 
     @Override
@@ -205,7 +281,6 @@ public class PhotoTranslateActivity extends Activity {
         if (!OcrService.get(this).isInstalled()) { showMissingModelToast(); return; }
         // the app declares CAMERA (for 实时取景), so the system camera app also needs it granted
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            status.setText("需要相机权限：用来拍菜单和招牌，照片只在手机里处理。");
             requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQUEST_CAMERA);
             return;
         }
@@ -244,7 +319,7 @@ public class PhotoTranslateActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode != REQUEST_CAMERA) return;
         if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto();
-        else status.setText("没有相机权限：可以先用手机相机拍照，再点“相册”选这张照片。");
+        else Toast.makeText(this, "没有相机权限：可以先用手机相机拍照，再点“相册”选这张照片。", Toast.LENGTH_LONG).show();
     }
 
     @Override
@@ -268,8 +343,10 @@ public class PhotoTranslateActivity extends Activity {
 
     private void processUri(final Uri uri) {
         final int myRun = ++runId;
+        showEmpty(false);
         status.setText("正在读取照片…");
         overlay.setLabels(new ArrayList<>());
+        results.show(new ArrayList<>());
         final Global global = (Global) getApplication();
         new Thread(() -> {
             try {
@@ -280,6 +357,8 @@ public class PhotoTranslateActivity extends Activity {
                 OcrEngine.Timing timing = new OcrEngine.Timing();
                 List<OcrEngine.Line> lines = OcrService.get(this).recognizePhoto(bmp, timing);
                 List<OcrLayout.Block> blocks = OcrLayout.group(lines);
+                MenuEngine words = OcrService.get(this).menuEngine(global);
+                blocks.removeIf(b -> isStray(b.text(), b.minConfidence(), words::dictionaryOnly));
                 if (myRun != runId) return;
                 if (blocks.isEmpty()) {
                     setStatus(myRun, "没有找到文字。请靠近一点、拍正、拍清楚再试一次。");
@@ -287,20 +366,21 @@ public class PhotoTranslateActivity extends Activity {
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
                 for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, MenuDictionary.fixReading(b.text())));
-                main.post(() -> { if (myRun == runId) overlay.setLabels(labels); });
+                main.post(() -> { if (myRun == runId) { overlay.setLabels(labels); results.show(labels); } });
                 final int total = labels.size();
                 final int[] done = {0};
                 setStatus(myRun, "找到 " + total + " 段文字，正在翻译…");
                 int blurry = translateBlocks(global, blocks, labels, () -> {
                     synchronized (done) { done[0]++; }
                     overlay.postInvalidate();
+                    main.post(() -> { if (myRun == runId) results.refresh(); });
                     setStatus(myRun, "正在翻译… " + done[0] + "/" + total);
                 }, () -> myRun != runId);
                 if (myRun != runId) return;
                 long ms = System.currentTimeMillis() - t0;
-                setStatus(myRun, "完成：" + total + " 段文字，用时 " + String.format(java.util.Locale.US, "%.1f", ms / 1000.0)
-                        + " 秒。点译文看原文和朗读，两指放大。"
-                        + (blurry > 0 ? "\n有 " + blurry + " 段太模糊，标了“看不清”：请走近一点或用相机放大，对好焦、拿稳再拍。" : ""));
+                setStatus(myRun, "完成：" + total + " 段，" + String.format(java.util.Locale.US, "%.1f", ms / 1000.0)
+                        + " 秒。点一行可圈出位置"
+                        + (blurry > 0 ? "\n有 " + blurry + " 段太模糊，标了“看不清”：走近一点、对好焦再拍。" : ""));
                 History.add(this, "拍照翻译", joinOriginals(labels), joinTranslations(labels));
             } catch (InterruptedException e) {
                 // a newer photo replaced this one
@@ -335,15 +415,13 @@ public class PhotoTranslateActivity extends Activity {
     private void toggleLabels() {
         boolean show = !overlay.isShowingLabels();
         overlay.setShowLabels(show);
-        toggle.setText(show ? "看原文" : "看译文");
+        toggleText.setText(show ? "看原文" : "看译文");
     }
 
     private void moreMenu() {
-        new AlertDialog.Builder(this)
-                .setItems(new String[]{"复制全部原文和译文", "保存对照图到相册"}, (d, which) -> {
-                    if (which == 0) copyAll(); else saveOverlay();
-                })
-                .show();
+        ui.choose(this, null, new String[]{"复制全部原文和译文", "保存对照图到相册"}, which -> {
+            if (which == 0) copyAll(); else saveOverlay();
+        });
     }
 
     /** Saves what is on screen (photo, boxes and Chinese) to the gallery, only when the owner taps it. */
@@ -396,39 +474,27 @@ public class PhotoTranslateActivity extends Activity {
         Toast.makeText(this, "已复制全部原文和译文", Toast.LENGTH_SHORT).show();
     }
 
+    /** One text in large type: to read it, hear it, or show the Japanese to someone. */
     private void showLabel(PhotoOverlayView.Label l) {
         LinearLayout box = ui.column();
-        box.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(8));
-        TextView zh = new TextView(this);
-        zh.setText(l.translation == null ? "正在翻译…" : l.translation);
-        zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        zh.setTextColor(ui.foreground);
+        TextView zh = ui.text(l.translation == null ? "正在翻译…" : l.translation, 28, true);
         zh.setTextIsSelectable(true);
-        TextView ja = new TextView(this);
-        ja.setText(l.original);
-        ja.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        ja.setTextColor(ui.secondary);
+        TextView ja = ui.text(l.original, 24, false);
         ja.setTextIsSelectable(true);
-        ja.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        ja.setPadding(0, ui.dp(10), 0, ui.dp(16));
         box.addView(zh);
         box.addView(ja);
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER);
-        Button sayJa = ui.smallButton("🔊 读日语");
-        sayJa.setOnClickListener(v -> speak(l.original, "jpn"));
-        Button sayZh = ui.smallButton("🔊 读中文");
-        sayZh.setOnClickListener(v -> { if (l.translation != null) speak(l.translation, "zho"); });
+        LinearLayout row = ui.rowLayout();
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
-        row.addView(sayJa, lp);
-        row.addView(sayZh, new LinearLayout.LayoutParams(lp));
+        row.addView(ui.mediumButton("读日语", v -> speak(l.original, "jpn")), lp);
+        row.addView(ui.mediumButton("读中文", v -> { if (l.translation != null) speak(l.translation, "zho"); }), new LinearLayout.LayoutParams(lp));
         box.addView(row);
-        TextView ask = ui.text("这段翻得对吗？（只记次数，帮开发者改进）", 16, false);
-        ask.setPadding(0, ui.dp(14), 0, ui.dp(4));
+        TextView ask = ui.text("这段翻得对吗？只记次数，用来改进", 16, false);
+        ask.setPadding(ui.dp(4), ui.dp(20), 0, ui.dp(8));
         box.addView(ask);
-        LinearLayout rate = new LinearLayout(this);
-        rate.setGravity(Gravity.CENTER);
-        String[] marks = {"✓ 对", "✗ 错", "? 看不懂"};
+        LinearLayout rate = ui.rowLayout();
+        String[] marks = {"对", "错", "看不懂"};
         for (int i = 0; i < marks.length; i++) {
             final int kind = i;
             Button b = ui.smallButton(marks[i]);
@@ -439,7 +505,7 @@ public class PhotoTranslateActivity extends Activity {
             rate.addView(b, new LinearLayout.LayoutParams(lp));
         }
         box.addView(rate);
-        new AlertDialog.Builder(this).setView(box).setPositiveButton("关闭", null).show();
+        ui.sheet(this, box).show();
     }
 
     private void speak(final String text, final String lang) {

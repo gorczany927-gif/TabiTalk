@@ -114,6 +114,35 @@ public final class TravelGlossary {
             {"禁煙", "禁止吸烟"},
     };
 
+    /** These win over the menu dictionary: a shorter or drier hint there used to change the meaning. */
+    static final String[][] JA_FIRST = {
+            {"フラッシュ撮影はご遠慮ください", "请勿使用闪光灯拍照"},
+            {"フラッシュ撮影", "使用闪光灯拍照"},
+            {"とりあえず生", "先来杯生啤酒"},
+            {"ワンドリンク制", "每人至少点一杯饮料"},
+            {"お下げして", "撤走餐具"},
+            {"乗車券", "乘车票"},
+            {"特急券", "特急票"},
+    };
+
+    /** Menu-dictionary words that are something else inside a sentence; never given as hints there. */
+    private static final java.util.Set<String> NOT_IN_SENTENCES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "いくら", "アイス", "一品", "中止", "食事", "カウンター", "押してください", "警報", "下り", "付き", "いり", "入り", "抜き",
+            "東京", "大阪", "京都", "横浜", "品川", "神戸", "奈良", "名古屋", "福岡", "札幌", "広島", "仙台", "上野", "新宿", "渋谷", "池袋"));
+
+    /**
+     * Words the newer model (Hy-MT3) translates better by itself: with a hint it follows the hint to the letter
+     * (「こちらは2人前です」 → 这边是2人份). Set by the translator when that model is loaded.
+     */
+    public static volatile boolean modelKnowsPlainWords;
+    private static final java.util.Set<String> PLAIN = new java.util.HashSet<>(java.util.Arrays.asList(
+            "こちら", "あちら", "ご注文", "注文", "メニュー", "セット", "お飲み物", "ホット", "お召し上がり", "本日", "本日の", "朝食", "夕食", "昼食", "ランチ",
+            "入浴", "平日", "服用", "服用してください", "温かい", "冷たい", "免税", "現金のみ", "ご利用いただけません", "ご利用いただけます", "使えません",
+            "大雨のため", "強風のため", "貴重品", "女性専用車", "女性用", "クレジットカード", "再開", "小麦", "中古品", "次の停車駅", "次は", "タトゥー", "店内",
+            "お願い", "お支払い", "お部屋", "お子様", "商品", "料金", "限定", "午後", "左側", "出口", "この先", "到着", "発車", "注意", "停止", "緊急", "お酒",
+            "無料", "予約", "成分", "パスワード", "レストラン", "お知らせ", "まっすぐ", "お水", "タブレット", "地震", "火災", "エレベーター", "深夜", "宿泊",
+            "最後", "おすすめ", "値引き", "90分", "120分", "60分", "30分", "行き", "眠気", "眠くなる", "アレルギー", "パスポート", "お決まり", "ライス", "辛さ"));
+
     /** Chinese term → Japanese rendering, for what a Chinese traveller typically says. */
     static final String[][] ZH_TO_JA = {
             {"我们两个人", "2人です"},
@@ -134,7 +163,33 @@ public final class TravelGlossary {
             {"湿毛巾", "おしぼり"},
             {"退房", "チェックアウト"},
             {"入住", "チェックイン"},
+            {"坐过站", "乗り過ごす"},
+            {"改签", "変更"},
+            {"正品", "正規品"},
+            {"闸机", "改札機"},
+            {"车票", "切符"},
+            {"充电宝", "モバイルバッテリー"},
+            {"创可贴", "絆創膏"},
+            {"去冰", "氷なし"},
+            {"不要冰", "氷なし"},
+            {"发票", "領収書"},
+            {"排队", "列に並ぶ"},
     };
+
+    private static final java.util.regex.Pattern METRES = java.util.regex.Pattern.compile("(?<![0-9〇一二两三四五六七八九十百千.])([1一])米([0-9〇一二三四五六七八九]{1,2})(?![0-9〇一二三四五六七八九十百千]|米|左右的?距离|远|外|处|开外)");
+
+    /** 一米一 is a height, 110厘米: the model read it as "1 metre 1". */
+    static String heights(String chinese) {
+        java.util.regex.Matcher m = METRES.matcher(chinese);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String d = m.group(2);
+            int v = 0;
+            for (char c : d.toCharArray()) v = v * 10 + (c <= '9' ? c - '0' : "〇一二三四五六七八九".indexOf(c));
+            m.appendReplacement(sb, (100 + (d.length() == 1 ? v * 10 : v)) + "厘米");
+        }
+        return m.appendTail(sb).toString();
+    }
 
     /** Extra Japanese → Chinese hints (the photo screen's menu dictionary), set when it is loaded. */
     public static volatile java.util.function.Function<String, List<String[]>> extraJaZh;
@@ -187,6 +242,10 @@ public final class TravelGlossary {
 
     private static final java.util.regex.Pattern TERMINUS = java.util.regex.Pattern.compile("([\\p{IsHan}\\p{IsKatakana}ー]+)止まり");
 
+    /** A traffic light to walk past, not the railway signal of 信号故障 or 信号確認. */
+    private static final java.util.regex.Pattern SIGNAL = java.util.regex.Pattern.compile("信号(?=を|の手前|の先|のところ|のある|の角|が青|が赤|機)|つ目の信号");
+    private static final java.util.regex.Pattern ALL_OF = java.util.regex.Pattern.compile("([0-9０-９]+)枚とも");
+
     /**
      * Hints built from a pattern rather than a word: 「京都止まり」 (the train ends at Kyoto) came out as
      * "stops at Kyoto", so it is given as 开往京都（京都是终点站）.
@@ -198,6 +257,10 @@ public final class TravelGlossary {
             String place = m.group(1);
             out.add(new String[]{place + "止まり", "开往" + place + "（" + place + "是终点站）"});
         }
+        m = SIGNAL.matcher(text);
+        if (m.find()) out.add(new String[]{"信号", "红绿灯"});
+        m = ALL_OF.matcher(text);
+        if (m.find()) out.add(new String[]{m.group(), m.group(1) + "张都"});
         if (out.isEmpty()) return terms;
         for (String[] t : terms) if (!t[0].equals("止まり") && out.size() < 6) out.add(t);
         return out;
@@ -220,10 +283,12 @@ public final class TravelGlossary {
         List<String[]> candidates = new ArrayList<>(java.util.Arrays.asList(table));
         java.util.function.Function<String, List<String[]>> extra = extraJaZh;
         if (extra != null && table == JA_TO_ZH) candidates.addAll(0, extra.apply(text));
+        if (table == JA_TO_ZH) candidates.addAll(0, java.util.Arrays.asList(JA_FIRST));
         candidates.sort((a, b) -> b[0].length() - a[0].length());
         for (String[] entry : candidates) {
             if (result.size() >= 6) break;
-            if (!text.contains(entry[0])) {
+            if (NOT_IN_SENTENCES.contains(entry[0]) || modelKnowsPlainWords && table == JA_TO_ZH && PLAIN.contains(entry[0])
+                    || !standsAlone(text, entry[0])) {
                 continue;
             }
             boolean coveredByLonger = false;
@@ -239,6 +304,35 @@ public final class TravelGlossary {
         }
         return result;
     }
+
+    /**
+     * True when {@code term} occurs as a word of its own. たら (cod) is not in 曲がったら, いか (squid) not in いかがですか,
+     * タン (tongue) not in ボタン or スタンプ: a word in one kana script must not continue in the same script.
+     */
+    static boolean standsAlone(String text, String term) {
+        int kind = kana(term);
+        for (int i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + 1)) {
+            if (kind == 0) return true;
+            char before = i == 0 ? ' ' : text.charAt(i - 1), after = i + term.length() >= text.length() ? ' ' : text.charAt(i + term.length());
+            if (kind == 2) {
+                if (!isKatakana(before) && !isKatakana(after)) return true;
+            } else {
+                boolean start = !isHiragana(before) || "のとやはがをにもで".indexOf(before) >= 0;
+                boolean end = !isHiragana(after) || "のとやはをにもで".indexOf(after) >= 0 || term.length() >= 4;
+                if (start && end) return true;
+            }
+        }
+        return false;
+    }
+
+    /** 1: only hiragana, 2: only katakana, 0: anything else (kanji mark their own edges). */
+    private static int kana(String s) {
+        boolean h = true, k = true;
+        for (int i = 0; i < s.length(); i++) { h &= isHiragana(s.charAt(i)); k &= isKatakana(s.charAt(i)); }
+        return h ? 1 : k ? 2 : 0;
+    }
+    private static boolean isHiragana(char c) { return c >= 'ぁ' && c <= 'ゖ'; }
+    private static boolean isKatakana(char c) { return c >= 'ァ' && c <= 'ヺ' || c == 'ー'; }
 
     private static final java.util.regex.Pattern KANJI_COUNT = java.util.regex.Pattern.compile(
             // a kanji number right before a counter: 三十分, 二時間, 五百円, 二階, 三名…
@@ -328,6 +422,7 @@ public final class TravelGlossary {
             terms = withNumbers(text, terms);
             if (!noHints) terms = withPatterns(text, terms);
         }
+        if (isChinese(srcLanguage)) text = heights(text);
         if (terms.isEmpty()) {
             return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;
         }

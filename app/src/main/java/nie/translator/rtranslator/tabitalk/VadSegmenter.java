@@ -113,6 +113,17 @@ public final class VadSegmenter {
         return out;
     }
 
+    /**
+     * The piece so far, once per pause: the first time {@code ms} of silence have passed after enough speech. Lets the
+     * caller begin recognising before it is certain that the speaker has finished. Null at any other time.
+     */
+    public float[] pausedPiece(int ms) {
+        return inSpeech && silenceFrames == frames(ms) && speechFrames >= frames(minSpeechMs) ? toFloat(current) : null;
+    }
+
+    /** Speech frames heard in the current piece. Unchanged since a pause means that nothing was added. */
+    public int voicedFrames() { return speechFrames; }
+
     /** Samples held back for the next piece (not yet returned). */
     public int bufferedSamples() {
         return (inSpeech ? current.size() : preRoll.size()) * frameSamples;

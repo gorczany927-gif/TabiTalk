@@ -151,6 +151,9 @@ public class ListenService extends Service {
         };
         ListenEngine.Translator mt = new ListenEngine.Translator() {
             @Override public String translate(String ja) throws Exception { return new AppTranslator(g).translate(ja, "jpn", "zho"); }
+            @Override public String translate(String ja, java.util.function.Consumer<String> soFar) throws Exception {
+                return new AppTranslator(g).translate(ja, "jpn", "zho", t -> { soFar.accept(t); return true; });
+            }
             @Override public String translate(String text, String lang) throws Exception {
                 // the second opinion heard English: HY-MT translates English too
                 return "en".equals(lang) ? new AppTranslator(g).translate(text, "eng", "zho") : translate(text);

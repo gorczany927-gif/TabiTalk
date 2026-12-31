@@ -42,49 +42,54 @@ import android.widget.TextView;
 import nie.translator.rtranslator.R;
 
 /**
- * TabiTalk's design system, in the style of Apple's Human Interface Guidelines, built in code:
- * grouped grey background, white rounded "inset grouped" cards, large bold titles, system blue tint,
- * rounded-square coloured icons, and the iOS system colours for light and dark mode.
- * Fonts are the phone's own; icons are Lucide (ISC licence). Text stays at least 18 sp (UX rule).
+ * TabiTalk's design system, built in code. Calm like Apple's apps, with its own identity: warm paper, 藍 (indigo) as
+ * the one brand colour, and 朱 (vermilion) once per screen for the most important or live thing. The wave pattern
+ * (青海波, see {@link WaveDrawable}) appears only on large indigo or vermilion surfaces.
+ * Fonts are the phone's own; icons are Lucide (ISC licence). Body text is at least 16 sp, touch targets 48 dp.
  */
 final class TabiUi {
     final Context context;
     final boolean dark;
-    /** Grouped background (iOS systemGroupedBackground). */
+    /** The page: warm paper. */
     final int background;
-    /** Cards and cells (secondarySystemGroupedBackground). */
+    /** Cards and cells. */
     final int card;
-    /** Pressed / tertiary fill. */
+    /** Quiet buttons, fields, the empty part of a bar. */
     final int fill;
     final int foreground;
     final int secondary;
     final int separator;
-    /** Tint: iOS system blue. */
+    /** 藍 for text and icons on paper or cards. */
     final int accent;
+    /** 藍 as a surface under white text. */
+    final int accentFill;
+    /** 藍, very light: selected rows, tinted buttons. */
+    final int accentSoft;
+    /** 朱 as a surface under white text: the microphone while listening, the camera button. */
+    final int shu;
     final int onAccent;
-    final int red, green, orange, indigo, purple, teal, pink, yellow, gray;
+    final int red, green, orange;
+
+    static final int R_CARD = 20, R_BUTTON = 16;
 
     TabiUi(Context context) {
         this.context = context;
         int mode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         dark = mode == Configuration.UI_MODE_NIGHT_YES;
-        background = dark ? Color.BLACK : Color.rgb(242, 242, 247);
-        card = dark ? Color.rgb(28, 28, 30) : Color.WHITE;
-        fill = dark ? Color.rgb(44, 44, 46) : Color.rgb(229, 229, 234);
-        foreground = dark ? Color.WHITE : Color.BLACK;
-        secondary = dark ? Color.rgb(152, 152, 159) : Color.rgb(108, 108, 112);
-        separator = dark ? Color.rgb(56, 56, 58) : Color.rgb(198, 198, 200);
-        accent = dark ? Color.rgb(10, 132, 255) : Color.rgb(0, 122, 255);
+        background = dark ? 0xFF11141B : 0xFFF5F2EB;
+        card = dark ? 0xFF1B202B : 0xFFFFFFFF;
+        fill = dark ? 0xFF2A3040 : 0xFFE9E4D8;
+        foreground = dark ? 0xFFF2EFE8 : 0xFF1C2230;
+        secondary = dark ? 0xFFA9A8A1 : 0xFF625F58;
+        separator = dark ? 0xFF2E3442 : 0xFFE4DECF;
+        accent = dark ? 0xFFA3BCF0 : 0xFF25457F;
+        accentFill = dark ? 0xFF3B5DA3 : 0xFF25457F;
+        accentSoft = dark ? 0xFF222D45 : 0xFFE3E9F4;
+        shu = dark ? 0xFFCF4A35 : 0xFFC93A25;
         onAccent = Color.WHITE;
-        red = dark ? Color.rgb(255, 69, 58) : Color.rgb(255, 59, 48);
-        green = dark ? Color.rgb(48, 209, 88) : Color.rgb(52, 199, 89);
-        orange = dark ? Color.rgb(255, 159, 10) : Color.rgb(255, 149, 0);
-        indigo = dark ? Color.rgb(94, 92, 230) : Color.rgb(88, 86, 214);
-        purple = dark ? Color.rgb(191, 90, 242) : Color.rgb(175, 82, 222);
-        teal = dark ? Color.rgb(64, 200, 224) : Color.rgb(48, 176, 199);
-        pink = dark ? Color.rgb(255, 55, 95) : Color.rgb(255, 45, 85);
-        yellow = dark ? Color.rgb(255, 214, 10) : Color.rgb(255, 204, 0);
-        gray = dark ? Color.rgb(142, 142, 147) : Color.rgb(142, 142, 147);
+        red = dark ? 0xFFFF8A78 : 0xFFB8301D;
+        green = dark ? 0xFF7CC79A : 0xFF2C7A4B;
+        orange = dark ? 0xFFE9B264 : 0xFF9A5B00;
     }
 
     int dp(int value) {
@@ -124,18 +129,18 @@ final class TabiUi {
     TextView text(String value, int sp, boolean bold) {
         TextView tv = new TextView(context);
         tv.setText(value);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(18, sp));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(16, sp));
         tv.setTextColor(bold ? foreground : secondary);
         tv.setLineSpacing(0, 1.12f);
         if (bold) tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         return tv;
     }
 
-    /** iOS large title (34). */
+    /** The page title. */
     TextView largeTitle(String value) {
-        TextView tv = text(value, 34, true);
+        TextView tv = text(value, 32, true);
         tv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        tv.setLetterSpacing(-0.01f);
+        tv.setLetterSpacing(0.02f);
         return tv;
     }
 
@@ -143,9 +148,10 @@ final class TabiUi {
     TextView sectionHeader(String value) {
         TextView tv = new TextView(context);
         tv.setText(value);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         tv.setTextColor(secondary);
-        tv.setPadding(dp(16), dp(20), dp(16), dp(6));
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setPadding(dp(4), dp(24), dp(4), dp(8));
         return tv;
     }
 
@@ -172,15 +178,23 @@ final class TabiUi {
         return iv;
     }
 
-    /** White icon on a rounded-square coloured tile, like the icons in iOS Settings. */
+    /** An icon in its own colour on a light tile of the same colour. */
     View iconTile(int drawable, int color, int sizeDp) {
         FrameLayout tile = new FrameLayout(context);
-        tile.setBackground(rounded(color, Math.max(6, sizeDp / 4)));
-        ImageView iv = icon(drawable, Color.WHITE, Math.round(sizeDp * 0.6f));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(Math.round(sizeDp * 0.6f)), dp(Math.round(sizeDp * 0.6f)), Gravity.CENTER);
+        int soft = color == accent || color == accentFill ? accentSoft
+                : Color.argb(dark ? 44 : 30, Color.red(color), Color.green(color), Color.blue(color));
+        tile.setBackground(rounded(soft, Math.round(sizeDp * 0.3f)));
+        ImageView iv = icon(drawable, color == accentFill ? accent : color, Math.round(sizeDp * 0.56f));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(Math.round(sizeDp * 0.56f)), dp(Math.round(sizeDp * 0.56f)), Gravity.CENTER);
         tile.addView(iv, lp);
         tile.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return tile;
+    }
+
+    /** A large coloured surface with the wave pattern, for the two main actions. */
+    Drawable waves(int color, int radiusDp) {
+        Drawable w = new WaveDrawable(color, dp(radiusDp), dp(26), dp(1));
+        return new RippleDrawable(ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), w, rounded(Color.WHITE, radiusDp));
     }
 
     /** A screen: grouped background, optional back button, large title, scrolling content. Returns the content column. */
@@ -191,10 +205,11 @@ final class TabiUi {
         if (back) outer.addView(backBar(a));
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
         LinearLayout content = column();
-        content.setPadding(dp(16), back ? 0 : dp(12), dp(16), dp(32));
+        content.setPadding(dp(20), back ? 0 : dp(12), dp(20), dp(40));
         TextView t = largeTitle(title);
-        t.setPadding(dp(4), dp(4), dp(4), dp(8));
+        t.setPadding(0, dp(4), 0, dp(8));
         content.addView(t);
         scroll.addView(content);
         outer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -205,35 +220,63 @@ final class TabiUi {
     /** The "‹ 返回" bar at the top of a pushed screen. */
     View backBar(Activity a) {
         LinearLayout bar = rowLayout();
-        bar.setPadding(dp(8), dp(8), dp(16), dp(4));
+        bar.setPadding(dp(10), dp(8), dp(16), dp(4));
         LinearLayout back = rowLayout();
-        back.addView(icon(R.drawable.tt_chevron_left, accent, 28));
+        back.addView(icon(R.drawable.tt_chevron_left, accent, 26));
         TextView label = new TextView(context);
         label.setText("返回");
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         label.setTextColor(accent);
         back.addView(label);
-        back.setPadding(dp(4), dp(8), dp(12), dp(8));
-        back.setBackground(pressable(Color.TRANSPARENT, 10));
+        back.setMinimumHeight(dp(48));
+        back.setPadding(dp(4), dp(4), dp(14), dp(4));
+        back.setBackground(pressable(Color.TRANSPARENT, 24));
         back.setContentDescription("返回");
         back.setOnClickListener(v -> a.finish());
         bar.addView(back);
         return bar;
     }
 
+    /** Back on the left, the page's name in the middle, room for one or two icon buttons on the right. */
+    LinearLayout titleBar(Activity a, String title, View... right) {
+        FrameLayout bar = new FrameLayout(context);
+        TextView t = text(title, 19, true);
+        t.setGravity(Gravity.CENTER);
+        bar.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        bar.addView(backBar(a), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL));
+        LinearLayout r = rowLayout();
+        r.setPadding(0, 0, dp(10), 0);
+        for (View v : right) r.addView(v);
+        bar.addView(r, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
+        LinearLayout holder = column();
+        holder.addView(bar);
+        return holder;
+    }
+
+    /** A bare icon with a 48 dp touch area, for bars. */
+    View barIcon(int iconRes, String description, View.OnClickListener listener) {
+        FrameLayout f = new FrameLayout(context);
+        f.addView(icon(iconRes, accent, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        f.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+        f.setBackground(pressable(Color.TRANSPARENT, 24));
+        f.setContentDescription(description);
+        f.setOnClickListener(listener);
+        return f;
+    }
 
     /** What a screen shows instead of its controls while its model is not downloaded: one sentence and one button. */
     LinearLayout missingModel(Activity a, String message, String button) {
         LinearLayout box = column();
-        box.setBackground(rounded(card, 16));
+        box.setBackground(rounded(card, R_CARD));
         box.setPadding(dp(20), dp(20), dp(20), dp(20));
-        TextView t = text(message, 20, true);
+        box.addView(iconTile(R.drawable.tt_download, accent, 44));
+        TextView t = text(message, 19, true);
         t.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        t.setPadding(0, 0, 0, dp(16));
+        t.setPadding(0, dp(14), 0, dp(18));
         box.addView(t);
         box.addView(filledButton(button, v -> a.startActivity(new android.content.Intent(a, OfflinePrepActivity.class))));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(16), dp(12), dp(16), dp(12));
+        lp.setMargins(dp(20), dp(12), dp(20), dp(12));
         box.setLayoutParams(lp);
         return box;
     }
@@ -241,7 +284,7 @@ final class TabiUi {
     /** An inset grouped card: rows added with {@link #addRow} get hairline separators between them. */
     LinearLayout group() {
         LinearLayout g = column();
-        g.setBackground(rounded(card, 12));
+        g.setBackground(rounded(card, R_CARD));
         g.setClipToOutline(true);
         return g;
     }
@@ -252,30 +295,31 @@ final class TabiUi {
             View line = new View(context);
             line.setBackgroundColor(separator);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2));
-            lp.setMarginStart(dp(iconRes != 0 ? 62 : 16));
+            lp.setMarginStart(dp(iconRes != 0 ? 70 : 18));
+            lp.setMarginEnd(dp(18));
             group.addView(line, lp);
         }
         LinearLayout row = rowLayout();
-        row.setMinimumHeight(dp(56));
-        row.setPadding(dp(16), dp(10), dp(12), dp(10));
+        row.setMinimumHeight(dp(64));
+        row.setPadding(dp(18), dp(12), dp(14), dp(12));
         if (iconRes != 0) {
-            View tile = iconTile(iconRes, iconColor, 32);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(32), dp(32));
+            View tile = iconTile(iconRes, iconColor, 38);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(38), dp(38));
             tp.setMarginEnd(dp(14));
             row.addView(tile, tp);
         }
         LinearLayout texts = column();
-        TextView t = text(title, 19, false);
+        TextView t = text(title, 18, false);
         t.setTextColor(foreground);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         texts.addView(t);
         if (subtitle != null && !subtitle.isEmpty()) {
-            TextView s = text(subtitle, 18, false);
-            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);   // secondary line under a title
+            TextView s = text(subtitle, 16, false);   // secondary line under a title
             texts.addView(s);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (value != null) {
-            TextView v = text(value, 18, false);
+            TextView v = text(value, 16, false);
             v.setPadding(dp(8), 0, dp(4), 0);
             row.addView(v);
         }
@@ -288,66 +332,86 @@ final class TabiUi {
         return row;
     }
 
-    /** Home-screen tile: card with a coloured icon, a bold title and a grey line under it. */
-    View featureTile(int iconRes, int color, String title, String subtitle, View.OnClickListener listener) {
+    /** One of the two main actions on the home screen: a big coloured card, icon on top, name and one line below. */
+    View heroCard(int iconRes, int color, String title, String subtitle, View.OnClickListener listener) {
         LinearLayout box = column();
-        box.setMinimumHeight(dp(150));
-        box.setPadding(dp(16), dp(16), dp(14), dp(16));
-        box.setBackground(pressable(card, 18));
-        View tile = iconTile(iconRes, color, 44);
-        box.addView(tile);
-        View spacer = new View(context);
-        box.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-        TextView t = text(title, 24, true);
-        t.setPadding(0, dp(14), 0, 0);
+        box.setMinimumHeight(dp(196));
+        box.setPadding(dp(20), dp(20), dp(16), dp(20));
+        box.setBackground(waves(color, 26));
+        FrameLayout disc = new FrameLayout(context);
+        disc.setBackground(rounded(Color.argb(46, 255, 255, 255), 28));
+        disc.addView(icon(iconRes, Color.WHITE, 30), new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER));
+        box.addView(disc, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        box.addView(new View(context), new LinearLayout.LayoutParams(1, 0, 1f));
+        TextView t = text(title, 26, true);
+        t.setTextColor(Color.WHITE);
+        t.setPadding(0, dp(18), 0, dp(2));
         box.addView(t);
-        TextView s = text(subtitle, 18, false);
-        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        TextView s = text(subtitle, 16, false);
+        s.setTextColor(Color.argb(230, 255, 255, 255));
         box.addView(s);
-        box.setClickable(true);
-        box.setFocusable(true);
-        box.setContentDescription(title);
-        box.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); listener.onClick(v); });
-        box.setElevation(dark ? 0 : dp(1));
+        tappable(box, title, listener);
         return box;
     }
 
-    /** Kept for older screens: a big coloured tile button. */
-    View bigButton(String title, String subtitle, View.OnClickListener listener) {
-        return featureTile(R.drawable.tt_messages_square, accent, title, subtitle, listener);
+    /** The two quieter actions: icon beside the name. */
+    View featureTile(int iconRes, String title, String subtitle, View.OnClickListener listener) {
+        LinearLayout box = column();
+        box.setPadding(dp(18), dp(16), dp(12), dp(16));
+        box.setBackground(pressable(card, R_CARD));
+        box.addView(iconTile(iconRes, accent, 40));
+        TextView t = text(title, 20, true);
+        t.setPadding(0, dp(12), 0, 0);
+        box.addView(t);
+        box.addView(text(subtitle, 16, false));
+        tappable(box, title, listener);
+        return box;
     }
 
-    /** Filled capsule button in the tint colour (iOS "filled" style), for the main action. */
+    private void tappable(View box, String description, View.OnClickListener listener) {
+        box.setClickable(true);
+        box.setFocusable(true);
+        box.setContentDescription(description);
+        box.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); listener.onClick(v); });
+        box.setOnTouchListener((v, e) -> {   // the card gives a little under the finger
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) v.animate().scaleX(0.975f).scaleY(0.975f).setDuration(90).start();
+            else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) v.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+            return false;
+        });
+    }
+
+    /** Filled button in 藍, for the main action. */
     Button filledButton(String title, View.OnClickListener listener) {
         Button b = baseButton(title, 20);
         b.setTextColor(onAccent);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        b.setBackground(pressable(accent, 14));
+        b.setBackground(pressable(accentFill, R_BUTTON));
         b.setMinHeight(dp(56));
         b.setOnClickListener(listener);
         return b;
     }
 
-    /** Tinted button (iOS "tinted" style): light tint background, tint text. */
+    /** Light 藍 button for the second action. */
     Button mediumButton(String title, View.OnClickListener listener) {
         Button b = baseButton(title, 20);
         b.setTextColor(accent);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        int tint = Color.argb(dark ? 56 : 30, Color.red(accent), Color.green(accent), Color.blue(accent));
-        b.setBackground(pressable(tint, 14));
+        b.setBackground(pressable(accentSoft, R_BUTTON));
         b.setMinHeight(dp(56));
         b.setOnClickListener(listener);
         return b;
     }
 
-    /** Small grey capsule (iOS "gray" button). */
+    /** Small quiet capsule. */
     Button smallButton(String title) {
-        Button b = baseButton(title, 18);
+        Button b = baseButton(title, 17);
         b.setTextColor(accent);
-        b.setBackground(pressable(fill, 20));
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setBackground(pressable(fill, 24));
         b.setPadding(dp(16), dp(6), dp(16), dp(6));
-        b.setMinHeight(dp(44));
-        b.setMinimumHeight(dp(44));
+        b.setMinHeight(dp(48));
+        b.setMinimumHeight(dp(48));
         return b;
     }
 
@@ -378,5 +442,98 @@ final class TabiUi {
         f.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); listener.onClick(v); });
         f.setElevation(dp(3));
         return f;
+    }
+
+    /** A round quiet icon button on a card. */
+    View softCircle(int iconRes, int sizeDp, String description, View.OnClickListener listener) {
+        FrameLayout f = new FrameLayout(context);
+        f.setBackground(pressable(accentSoft, sizeDp / 2));
+        int inner = Math.round(sizeDp * 0.46f);
+        f.addView(icon(iconRes, accent, inner), new FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER));
+        f.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        f.setContentDescription(description);
+        f.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); listener.onClick(v); });
+        return f;
+    }
+
+    /** A panel that slides up from the bottom edge, within reach of the thumb. */
+    android.app.Dialog sheet(Activity a, View content) {
+        android.app.Dialog d = new android.app.Dialog(a, android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout panel = column();
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(dark ? card : background);
+        float r = dp(28);
+        g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(g);
+        View grip = new View(context);
+        grip.setBackground(rounded(separator, 3));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(40), dp(5));
+        gp.gravity = Gravity.CENTER_HORIZONTAL;
+        gp.topMargin = dp(10);
+        gp.bottomMargin = dp(6);
+        panel.addView(grip, gp);
+        ScrollView sc = new ScrollView(context);
+        sc.setVerticalScrollBarEnabled(false);
+        content.setPadding(dp(20), dp(8), dp(20), dp(24));
+        sc.addView(content);
+        panel.addView(sc);
+        d.setContentView(panel);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setDimAmount(0.38f);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+            w.setNavigationBarColor(dark ? card : background);
+        }
+        d.setCanceledOnTouchOutside(true);
+        return d;
+    }
+
+    /** A sheet with a title, one short text and up to three buttons, the safest one filled. */
+    void ask(Activity a, String title, String message, String main, Runnable onMain, String second, Runnable onSecond) {
+        LinearLayout box = column();
+        final android.app.Dialog[] d = new android.app.Dialog[1];
+        TextView t = text(title, 22, true);
+        t.setPadding(0, dp(4), 0, dp(8));
+        box.addView(t);
+        if (message != null) {
+            TextView m = text(message, 17, false);
+            m.setTextColor(foreground);
+            m.setTextIsSelectable(false);
+            box.addView(m);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(20);
+        box.addView(filledButton(main, v -> { d[0].dismiss(); if (onMain != null) onMain.run(); }), lp);
+        if (second != null) {
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(lp);
+            sp.topMargin = dp(10);
+            box.addView(mediumButton(second, v -> { d[0].dismiss(); if (onSecond != null) onSecond.run(); }), sp);
+        }
+        d[0] = sheet(a, box);
+        d[0].show();
+    }
+
+    /** A sheet with a list of choices. */
+    void choose(Activity a, String title, String[] items, java.util.function.IntConsumer picked) {
+        LinearLayout box = column();
+        final android.app.Dialog[] d = new android.app.Dialog[1];
+        if (title != null) {
+            TextView t = text(title, 20, true);
+            t.setPadding(0, dp(4), 0, dp(12));
+            box.addView(t);
+        }
+        LinearLayout g = group();
+        g.setBackground(rounded(dark ? fill : card, R_CARD));
+        for (int i = 0; i < items.length; i++) {
+            final int k = i;
+            addRow(g, 0, 0, items[i], null, null, v -> { d[0].dismiss(); picked.accept(k); });
+        }
+        box.addView(g);
+        d[0] = sheet(a, box);
+        d[0].show();
     }
 }

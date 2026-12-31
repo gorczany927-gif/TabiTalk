@@ -113,7 +113,7 @@ public class OfflinePrepActivity extends Activity {
 
         root.addView(ui.sectionHeader("下载来源"));
         LinearLayout sourceGroup = ui.group();
-        final View sourceRow = ui.addRow(sourceGroup, nie.translator.rtranslator.R.drawable.tt_refresh_cw, ui.indigo,
+        final View sourceRow = ui.addRow(sourceGroup, nie.translator.rtranslator.R.drawable.tt_refresh_cw, ui.accent,
                 "下载来源", "点一下换一个", ModelCatalog.preferredSource(this), null);
         sourceRow.setBackground(ui.pressable(android.graphics.Color.TRANSPARENT, 0));
         sourceRow.setOnClickListener(v -> {
@@ -124,7 +124,7 @@ public class OfflinePrepActivity extends Activity {
             android.view.ViewGroup g = (android.view.ViewGroup) sourceRow;
             for (int k = g.getChildCount() - 1; k >= 0; k--) if (g.getChildAt(k) instanceof TextView) { ((TextView) g.getChildAt(k)).setText(next); break; }
         });
-        ui.addRow(sourceGroup, nie.translator.rtranslator.R.drawable.tt_download, ui.teal, "从手机存储导入", "用浏览器下好的模型文件", null, v -> pickArchive());
+        ui.addRow(sourceGroup, nie.translator.rtranslator.R.drawable.tt_download, ui.accent, "从手机存储导入", "用浏览器下好的模型文件", null, v -> pickArchive());
         root.addView(sourceGroup);
         StringBuilder names = new StringBuilder();
         for (ModelCatalog.Model m : ModelCatalog.ALL) for (ModelCatalog.Part p : m.parts) names.append("\n• ").append(p.fileName).append("（").append(mb(p.sizeBytes)).append("）");

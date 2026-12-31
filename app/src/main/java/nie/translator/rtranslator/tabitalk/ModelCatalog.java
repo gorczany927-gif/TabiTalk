@@ -224,6 +224,21 @@ public final class ModelCatalog {
             null,
             new String[]{"parseq-ndl-24x256-30.onnx", "parseq-ndl-24x384-50.onnx"});
 
+    /**
+     * Tencent Hy-MT3-1.8B (Apache-2.0, 2026-11), quantised to 4 bits for phones by ci/hymt3: the translation model.
+     * Replaces HY-MT1.5 (2.1 GB) and is more accurate in our travel scenes. In several files so that a broken
+     * download only repeats one of them.
+     */
+    public static final Model HYMT3 = new Model(
+            "mt-hymt3",
+            "中日翻译（新一代）",
+            "把日文和中文互相翻译，所有页面都用它。",
+            new Part[]{
+                    new Part("hymt3-a.bin", 1L, "0", GITHUB_MIRROR + "hymt3-a.bin"),
+            },
+            null,
+            new String[]{"hymt3-a.bin", "tokenizer.json"});
+
     public static final Model[] ALL = {OCR, OCR_PLUS, OCR_JA, JAPANESE_ASR, CHINESE_ASR, JAPANESE_VOICE};
 
     /** Finds the part that a file of this size could be (for “import from phone storage”). */
