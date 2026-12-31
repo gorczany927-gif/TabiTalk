@@ -110,6 +110,9 @@ check(s, "没人说话时会自己停下并说明", s[-60:]); back()
 start("tabitalk.ListenActivity"); tap("开始收听", scroll=False); time.sleep(8); shot("收听中"); check(find("^停止$"), "收听开始了", texts()[:90])
 sh("input keyevent 3"); time.sleep(30); check(alive() and "ListenService" in sh(f"dumpsys activity services {PKG}"), "切到后台 30 秒收听还在")
 start("tabitalk.ListenActivity"); tap("^停止$", scroll=False); shot("收听停止"); back()
+# the pages that came from upstream, in the app's colours
+for button, name in (("文字翻译", "文字翻译"), ("自动对讲", "自动对讲"), ("^设置$", "设置")):
+    start("tabitalk.HomeActivity"); tap(button); time.sleep(12); shot(name); check("HomeActivity" not in focus() and alive(), name + "：能打开", focus().split(".")[-1]); back(); time.sleep(1)
 start("tabitalk.DepartureCheckActivity"); tap("开始检查", scroll=False)
 s = wait_for("全部通过|项需要处理", 420, 6, "departure"); shot("出发检查-上"); swipe_up(); shot("出发检查-中"); swipe_up(); shot("出发检查-下")
 check(s, "出发检查跑完", (re.findall("全部通过|\\d+ 项需要处理", s) or [""])[0]); back()
