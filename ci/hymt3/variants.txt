@@ -1,3 +1,4 @@
 # name  arguments of build.py
-v-si --bits 4 --block 32 --imp imp.npz --vocab 1
-v-ai2 --bits 4 --block 32 --asym --imp imp.npz --vocab 1
+w-si --bits 4 --block 32 --imp imp.npz --vocab 1
+w-sie --bits 4 --block 32 --imp imp.npz --vocab 1 --hi layers\\.(0|1|2|29|30|31)\\.
+w-ai --bits 4 --block 32 --asym --imp imp.npz --vocab 1
