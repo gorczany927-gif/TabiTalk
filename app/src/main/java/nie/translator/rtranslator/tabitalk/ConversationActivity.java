@@ -545,7 +545,8 @@ public class ConversationActivity extends Activity {
             if (wait > 0) main.postDelayed(this::readAloud, wait); else readAloud();
             if (fromChinese) main.postDelayed(() -> lookBack(this), autoSpeak ? 900 : 0);
             final String h = heard, r = result;
-            new Thread(() -> History.add(ConversationActivity.this, "对话", h, r), "tabitalk-history").start();
+            // not before it is certain that this was the whole sentence
+            main.postDelayed(() -> { if (!dropped) new Thread(() -> History.add(getApplicationContext(), "对话", h, r), "tabitalk-history").start(); }, TurnTaker.GOES_ON_MS + 500);
         }
     }
 

@@ -272,7 +272,7 @@ wrong pairs 14 → 3. After the word list and layout were changed with these pho
 read by the recogniser. A price belongs to nobody rather than to the wrong dish. `ci/realset2/lines` keeps what the readers saw, so the gate runs in seconds.
 
 **Invented names.** The graph gives its scores as a second output (`HyFast.wantSure`): geometric mean of the probability of the words
-chosen. On 370 short texts, below 0.62 (0.80 for names in kana only) about 9 of 10 answers were wrong; those get 「（推测）」.
+chosen. On 370 short texts, below 0.62 (0.80 for names in kana only) about 8 of 10 answers were wrong; those get 「（推测）」.
 Sentences are not judged: a low value there only means several good wordings. The old model's graph has no fixed size of vocabulary, so nothing is marked with it.
 
 **Chinese → Japanese.** `FactCheck`: numbers, no/not, Chinese characters left over; one retry with plainer words, then a warning. On 311 sentences it
