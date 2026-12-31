@@ -259,6 +259,11 @@ public class Translator extends NeuralNetworkApi {
         } catch (Exception | LinkageError e) {
             Log.e("translator", "HyFast", e);
             hyFast = null;
+            // the new model does not open on this phone: go back to the old one rather than translate nothing
+            if (nie.translator.rtranslator.tabitalk.HyModel.usesNew(global) && nie.translator.rtranslator.tabitalk.HyModel.hasOld(global)) {
+                nie.translator.rtranslator.tabitalk.HyModel.preferOld(global, true);
+                return openFast(everyLanguage);
+            }
             return false;
         } finally {
             hyLock.unlock();
