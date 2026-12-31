@@ -268,7 +268,7 @@ Judged by the last thing on the screen, both ways. No new model, no new download
 row fitted over the names), `PriceText` reads prices (kanji too), `PhotoRows` makes the rows; all plain Java, shared by `PhotoResultList` and
 `ci/PhotoList.java`. Test: `ci/realset2`, 37 photographs not used before (Openverse, CC BY / BY-SA, see SOURCES.tsv; 27 held out), truth
 written by eye before the first run. First run, v1.0.45 → new code: Chinese right 57 % → 59 % of 254, prices with their dish 14 → 86 of 150,
-wrong pairs 14 → 3. After the word list and layout were changed with these photographs in view: 74 %, 91, 4. Of the rest, 42 were never
+wrong pairs 14 → 3. After the word list and layout were changed with these photographs in view (picture menus: `PriceLayout.pictures`): 74 %, 107, 4. Of the rest, 42 were never
 read by the recogniser. A price belongs to nobody rather than to the wrong dish. `ci/realset2/lines` keeps what the readers saw, so the gate runs in seconds.
 
 **Invented names.** The graph gives its scores as a second output (`HyFast.wantSure`): geometric mean of the probability of the words

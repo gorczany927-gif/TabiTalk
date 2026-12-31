@@ -46,6 +46,21 @@ public class PriceLayoutTest {
         assertEquals("350円", r.get(1).prices.get(0));
     }
 
+    /** Name, photograph, words of praise, price: the price is that of the name. */
+    @Test public void pictureMenu() {
+        PhotoOverlayView.Label a = l("甘ネギ", 184, 75, 80, 28), b = l("チャーシュー", 582, 86, 134, 26), c = l("冷奴", 894, 87, 52, 27), n = l("自家製", 589, 235, 51, 22),
+                pa = l("100円", 240, 224, 82, 26), pb = l("200円", 670, 230, 79, 24), pc = l("150円", 890, 230, 78, 23);
+        Map<PhotoOverlayView.Label, PhotoOverlayView.Label> m = PriceLayout.owners(Arrays.asList(a, b, c, n, pa, pb, pc));
+        assertSame(a, m.get(pa));
+        assertSame(c, m.get(pc));
+        assertSame(b, m.get(pb));
+    }
+
+    @Test public void aSentenceHasNoPrice() {
+        PhotoOverlayView.Label s = l("安心してお召し上がり下さい", 0, 0, 200, 20), p = l("398円", 100, 24, 60, 24);
+        assertTrue(PriceLayout.owners(Arrays.asList(s, p)).isEmpty());
+    }
+
     @Test public void anUnsurePriceIsNotShownAsANumber() {
         PhotoOverlayView.Label a = l("天ざるそば", 0, 0, 160, 30), p = new PhotoOverlayView.Label(Quad.rect(300, 2, 370, 30), false, "2300円", 0.6f);
         assertEquals(PhotoRows.UNSURE_PRICE, PhotoRows.of(Arrays.asList(a, p)).get(0).prices.get(0));

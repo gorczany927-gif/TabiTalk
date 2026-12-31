@@ -69,8 +69,11 @@ public final class PriceLayout {
         return !HEADING.matcher(t).matches() && (NOTE.matcher(t).matches() || isSize(t) || priceInNote(t) != null);
     }
 
+    /** 「お水はセルフサービスでお願い致します。」: speaks to the guest, has no price. */
+    private static final Pattern SENTENCE = Pattern.compile("^.{6,}(ます|です|ません|ください|下さい)[。.!！]*$|^.{12,}。$");
+
     static boolean isName(Item i) {
-        return !PriceText.isPrice(i.text()) && !isNote(i.text()) && !HEADING.matcher(i.text().trim()).matches() && OcrLayout.needsTranslation(i.text());
+        return !SENTENCE.matcher(i.text().trim()).matches() && !PriceText.isPrice(i.text()) && !isNote(i.text()) && !HEADING.matcher(i.text().trim()).matches() && OcrLayout.needsTranslation(i.text());
     }
 
     /** Position of b seen from a, along a's own line and across it, in pixels. */
@@ -176,6 +179,7 @@ public final class PriceLayout {
             }
         }
         underSmallPrint(items, prices, owner);
+        pictures(items, prices, owner);
         columns(items, prices, owner);
         return owner;
     }
@@ -208,6 +212,70 @@ public final class PriceLayout {
         }
         // one stray hit proves nothing; a page where several prices stand like this does
         if (found.size() >= 3) owner.putAll(found);
+    }
+
+    /**
+     * Picture menus: the name, a photograph of the dish, the price, one such card beside the other. The distance from name to
+     * price is the same on all cards of a page, so it is looked for on the whole page: at least three cards must share it.
+     */
+    private static <T extends Item> void pictures(List<T> items, List<T> prices, Map<T, T> owner) {
+        List<T> flat = new ArrayList<>();
+        for (T p : prices) if (!p.isVertical()) flat.add(p);
+        if (flat.size() < 3) return;
+        List<Object[]> pairs = new ArrayList<>();             // price, name, distance in letters, distance to the side
+        for (T p : flat) {
+            double h = letter(p);
+            for (T t : items) {
+                if (t.isVertical() || !isName(t) || t.text().trim().length() > 16 || letter(t) < 0.6 * h || letter(t) > 2.5 * h) continue;
+                double[] d = from(t, p);
+                double down = d[1] / h, side = Math.abs(d[0]) - t.box().width() / 2;
+                if (down < 2.2 || down > 11 || side > (d[0] > 0 ? 2 : 0.3) * h) continue;
+                boolean hidden = false;                       // another price beside the name or between them: that one is nearer
+                for (T o : flat) {
+                    if (o == p) continue;
+                    double[] e = from(t, o);
+                    if (e[1] > -0.6 * h && e[1] < d[1] - 0.8 * h && Math.abs(e[0]) - t.box().width() / 2 < (e[0] > 0 ? 2 : 0.3) * h) { hidden = true; break; }
+                }
+                if (!hidden) pairs.add(new Object[]{p, t, down, Math.abs(d[0]) / h});
+            }
+        }
+        Map<T, T> best = new IdentityHashMap<>();
+        double bestAt = 0;
+        for (Object[] at : pairs) {
+            Map<T, T> m = cards(pairs, (Double) at[2]);
+            if (m.size() > best.size()) { best = m; bestAt = (Double) at[2]; }
+        }
+        if (best.size() < 3) return;
+        for (Object[] at : pairs) {
+            double v = (Double) at[2];                        // a second distance that fits as well: nobody can tell
+            if (Math.abs(v - bestAt) > 0.35 * bestAt && cards(pairs, v).size() > 0.7 * best.size()) return;
+        }
+        // when most of the page is made of cards, words beside a price are praise for the dish and not its name
+        boolean all = best.size() >= (best.size() >= 5 ? 0.6 : 0.95) * flat.size();
+        for (Map.Entry<T, T> c : best.entrySet()) {
+            T p = c.getKey(), t = c.getValue();
+            if (owner.get(p) == t || owner.containsValue(t) || owner.containsKey(p) && !all) continue;
+            owner.put(p, t);
+        }
+    }
+
+    /** The cards of a page on which the price stands {@code at} letters under the name; one price for one name. */
+    @SuppressWarnings("unchecked")
+    private static <T> Map<T, T> cards(List<Object[]> pairs, double at) {
+        Map<T, T> m = new IdentityHashMap<>();
+        Map<T, Double> off = new IdentityHashMap<>();
+        for (Object[] c : pairs) {
+            if (Math.abs((Double) c[2] - at) > 0.12 * at + 0.2) continue;
+            T p = (T) c[0], t = (T) c[1];
+            double side = (Double) c[3];
+            if (m.containsKey(p) && off.get(p) <= side) continue;
+            boolean taken = false;
+            for (T q : new ArrayList<>(m.keySet())) if (q != p && m.get(q) == t) { if (off.get(q) <= side) taken = true; else { m.remove(q); off.remove(q); } }
+            if (taken) continue;
+            m.put(p, t);
+            off.put(p, side);
+        }
+        return m;
     }
 
     /**

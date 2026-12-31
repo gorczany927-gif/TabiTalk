@@ -115,7 +115,7 @@ jobs:
           javac -encoding UTF-8 -nowarn -d "$W/cls" -cp "$W/ort.jar" $S/tabitalk/ocr/*.java $S/tabitalk/MenuDictionary.java $S/tabitalk/MenuEngine.java $S/tabitalk/PhraseTable.java \
             $S/tabitalk/TranslationBatch.java $S/tabitalk/PhotoRows.java $S/voice_translation/neural_networks/translation/TravelGlossary.java ci/PhotoList.java
           java -Dfile.encoding=UTF-8 -cp "$W/cls:$W/ort.jar" nie.translator.rtranslator.tabitalk.PhotoList app/src/main/assets ci/realset2/lines "$W/none" "$W/missing" "$W/list.txt"
-          python ci/realset2/score.py ci/realset2/truth.txt ci/realset2/SOURCES.tsv "$W/list.txt" --gate 85 6
+          python ci/realset2/score.py ci/realset2/truth.txt ci/realset2/SOURCES.tsv "$W/list.txt" --gate 100 6
       - name: Critical facts (gate) and travel scenes (report)
         env:
           HYMT_FAST: ${{ runner.temp }}/hymt3
