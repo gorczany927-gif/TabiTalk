@@ -160,6 +160,7 @@ public final class MenuDictionary {
     public static Parts split(String line) {
         String t = Normalizer.normalize(line, Normalizer.Form.NFKC).trim();
         t = LEADING_MARK.matcher(t).replaceFirst("");
+        t = nie.translator.rtranslator.tabitalk.ocr.PriceText.digitsAtEnd(t);
         StringBuilder extra = new StringBuilder();
         Matcher m = PRICE.matcher(t);
         if (m.find() && m.start() > 0) {

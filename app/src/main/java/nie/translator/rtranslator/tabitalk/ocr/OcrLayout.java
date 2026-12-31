@@ -33,13 +33,17 @@ import java.util.regex.Pattern;
 public final class OcrLayout {
     private OcrLayout() { }
 
-    public static final class Block {
+    public static final class Block implements PriceLayout.Item {
+        @Override public Quad box() { return lines.size() == 1 ? lines.get(0).box : bounds(); }
+        @Override public boolean isVertical() { return vertical; }
+        @Override public float confidence() { return minConfidence(); }
+
         public final List<OcrEngine.Line> lines = new ArrayList<>();
         public final boolean vertical;
         boolean joinedByCue;   // some line was added only because the line above ended in a connecting form
         Block(OcrEngine.Line first) { lines.add(first); vertical = first.vertical; }
 
-        public String text() {
+        @Override public String text() {
             StringBuilder sb = new StringBuilder();
             for (OcrEngine.Line l : lines) {
                 if (sb.length() > 0 && needsSpace(sb.charAt(sb.length() - 1), l.text.isEmpty() ? ' ' : l.text.charAt(0))) sb.append(' ');
@@ -77,12 +81,15 @@ public final class OcrLayout {
 
     private static final Pattern NUMBERS_ONLY = Pattern.compile("^[\\s¥￥$€£\\d０-９.,，．・:：/／\\-－~～()（）%％+＋×xX*＊#＃]*(円|円\\)|yen)?$");
 
+    /** Flight, train and exit numbers: JAL1270, A12. */
+    private static final Pattern CODE = Pattern.compile("^[A-Z]{1,4}[- ]?\\d{1,4}$");
+
     /** False for text that is only numbers, prices, times or symbols: those are shown unchanged. */
     public static boolean needsTranslation(String text) {
         if (text == null) return false;
         String t = text.trim();
         if (t.isEmpty()) return false;
-        if (NUMBERS_ONLY.matcher(t).matches()) return false;
+        if (NUMBERS_ONLY.matcher(t).matches() || CODE.matcher(t).matches() || PriceText.isPrice(t)) return false;
         for (int i = 0; i < t.length(); ) {
             int cp = t.codePointAt(i);
             if (Character.isLetter(cp)) return true;   // code points, so 𩸽 (outside the BMP) counts
@@ -146,7 +153,11 @@ public final class OcrLayout {
             }
             if (target == null) vBlocks.add(new Block(line)); else target.lines.add(line);
         }
-        blocks.addAll(joinSentences(hBlocks, false));
+        hBlocks = joinSentences(hBlocks, false);
+        for (List<Block> name : PriceLayout.namesOnButtons(hBlocks)) {
+            for (Block b : name.subList(1, name.size())) { name.get(0).lines.addAll(b.lines); hBlocks.remove(b); }
+        }
+        blocks.addAll(hBlocks);
         blocks.addAll(joinSentences(vBlocks, true));
         sortReadingOrder(blocks);
         return blocks;
@@ -182,7 +193,7 @@ public final class OcrLayout {
                 double[] more = gaps.clone();
                 note(more, nearest / size(lastLine(last), vertical));
                 spread(more, next, vertical);
-                if (more[1] - more[0] > 0.5) break;   // dishes above a notice: other spacing
+                if (more[1] - more[0] > (vertical ? 0.8 : 0.5)) break;   // dishes above a notice: other spacing
                 gaps = more;
                 chain.add(next);
                 last = next;
@@ -218,7 +229,8 @@ public final class OcrLayout {
     /** Distance from a line to the next one of the same paragraph; infinite when b cannot be the next line. */
     private static double sentenceGap(OcrEngine.Line a, OcrEngine.Line b, boolean vertical) {
         double ta = vertical ? a.box.width() : a.box.height(), tb = vertical ? b.box.width() : b.box.height(), t = Math.min(ta, tb);
-        if (tb > ta * 1.3 || tb < ta / 1.3) return Double.MAX_VALUE;
+        double like = vertical ? 1.6 : 1.3;       // the box of a leaning column is wider than its letters
+        if (tb > ta * like || tb < ta / like) return Double.MAX_VALUE;
         // measured along the text itself, so that a photo taken at an angle works too
         double ux = a.box.x[1] - a.box.x[0], uy = a.box.y[1] - a.box.y[0], ul = Math.max(1e-6, Math.hypot(ux, uy));
         double vx = a.box.x[3] - a.box.x[0], vy = a.box.y[3] - a.box.y[0], vl = Math.max(1e-6, Math.hypot(vx, vy));
@@ -226,7 +238,7 @@ public final class OcrLayout {
         double dx = b.box.x[0] - a.box.x[0], dy = b.box.y[0] - a.box.y[0];
         double gap = vertical ? -((b.box.x[1] - a.box.x[0]) * ux + (b.box.y[1] - a.box.y[0]) * uy)
                 : (b.box.x[0] - a.box.x[3]) * vx + (b.box.y[0] - a.box.y[3]) * vy;
-        if (gap < -0.35 * t || gap > 1.3 * t) return Double.MAX_VALUE;
+        if (gap < (vertical ? -0.6 : -0.35) * t || gap > 1.3 * t) return Double.MAX_VALUE;
         double from = vertical ? dx * vx + dy * vy : dx * ux + dy * uy;
         double cx = b.box.centerX() - a.box.centerX(), cy = b.box.centerY() - a.box.centerY();
         double middle = vertical ? cx * vx + cy * vy : cx * ux + cy * uy;
@@ -420,6 +432,7 @@ public final class OcrLayout {
         // Dish names reach 10-13 characters (きのこクリームパスタ, 黒毛和牛上カルビ盛り合わせ); a line shorter
         // than 14 only continues when it ends in a connecting form (see continuesJapanese).
         if (n < minLetters) return false;
+        if (!PriceText.digitsAtEnd(t).equals(t)) return false;      // 「…定食一二〇〇円」 is complete
         if (t.startsWith("【") || t.startsWith("［") || t.startsWith("[") || t.startsWith("■") || t.startsWith("●") || t.startsWith("・")) return false;
         char last = t.charAt(t.length() - 1);
         boolean endsSentence = "。．.！!？?」』）)】".indexOf(last) >= 0;

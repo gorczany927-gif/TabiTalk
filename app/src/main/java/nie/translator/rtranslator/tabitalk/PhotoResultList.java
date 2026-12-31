@@ -26,15 +26,12 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.tabitalk.ocr.OcrLayout;
-import nie.translator.rtranslator.tabitalk.ocr.Quad;
+import nie.translator.rtranslator.tabitalk.ocr.PriceText;
 
 /**
  * The readable half of a photo result: one row per text, Chinese large, Japanese below it, the price at the end of its
@@ -47,11 +44,11 @@ final class PhotoResultList extends ScrollView {
         void onOpen(PhotoOverlayView.Label label);
     }
 
-    private static final Pattern PRICE = Pattern.compile("^[\\s(（]*([¥￥]\\s*[\\d０-９][\\d０-９,，.]*|[\\d０-９][\\d０-９,，.]*\\s*円|[\\d０-９]{1,3}[,，][\\d０-９]{3}|[\\d０-９]{3,5})\\s*[)）]?\\s*[-－ー]?$");
-
     private static final class Row {
         View box, actions;
-        TextView zh, ja;
+        TextView zh, ja, small;
+        PhotoOverlayView.Label main;
+        List<PhotoOverlayView.Label> notes;
     }
 
     private final TabiUi ui;
@@ -70,104 +67,26 @@ final class PhotoResultList extends ScrollView {
         addView(list);
     }
 
-    static boolean isPrice(String text) { return PRICE.matcher(text).matches(); }
-
-    /**
-     * Which text every price belongs to: the nearest text on its left at the same height, or for vertical menus the
-     * column above it. Prices that belong to nothing are absent and stay rows of their own.
-     */
-    static Map<PhotoOverlayView.Label, PhotoOverlayView.Label> prices(List<PhotoOverlayView.Label> labels) {
-        Map<PhotoOverlayView.Label, PhotoOverlayView.Label> owner = new IdentityHashMap<>();
-        for (PhotoOverlayView.Label p : labels) {
-            if (!isPrice(p.original)) continue;
-            Quad b = p.box;
-            PhotoOverlayView.Label best = null;
-            double bestGap = Double.MAX_VALUE;
-            for (PhotoOverlayView.Label t : labels) {
-                if (t == p || !OcrLayout.needsTranslation(t.original)) continue;
-                Quad q = t.box;
-                double gap;
-                if (t.vertical) {
-                    double over = Math.min(b.maxX(), q.maxX()) - Math.max(b.minX(), q.minX());
-                    if (over < 0.4 * Math.min(b.maxX() - b.minX(), q.maxX() - q.minX())) continue;
-                    gap = b.minY() - q.maxY();
-                    if (gap < -0.3 * (b.maxY() - b.minY())) continue;
-                } else {
-                    double over = Math.min(b.maxY(), q.maxY()) - Math.max(b.minY(), q.minY());
-                    if (over < 0.5 * Math.min(b.maxY() - b.minY(), q.maxY() - q.minY())) continue;
-                    gap = b.minX() - q.maxX();
-                    if (gap < -0.3 * (b.maxX() - b.minX())) continue;
-                }
-                if (gap < bestGap) { bestGap = gap; best = t; }
-            }
-            if (best != null) owner.put(p, best);
-        }
-        return owner;
-    }
-
-    /**
-     * A menu in two or three columns reads down one column, then the next. Columns are groups of at least four rows
-     * whose left edges are clearly apart; anything else keeps the reading order it came in.
-     */
-    static List<PhotoOverlayView.Label> byColumn(List<PhotoOverlayView.Label> in) {
-        List<PhotoOverlayView.Label> sorted = new ArrayList<>();
-        double left = Double.MAX_VALUE, right = 0;
-        for (PhotoOverlayView.Label l : in) {
-            if (l.vertical) return in;
-            sorted.add(l);
-            left = Math.min(left, l.box.minX());
-            right = Math.max(right, l.box.maxX());
-        }
-        if (sorted.size() < 8) return in;
-        sorted.sort((a, b) -> Double.compare(a.box.minX(), b.box.minX()));
-        List<List<PhotoOverlayView.Label>> columns = new ArrayList<>();
-        double last = -1e9;
-        for (PhotoOverlayView.Label l : sorted) {
-            if (columns.isEmpty() || l.box.minX() - last > 0.12 * (right - left)) columns.add(new ArrayList<>());
-            columns.get(columns.size() - 1).add(l);
-            last = l.box.minX();
-        }
-        // a title or a lone note between columns belongs to the column on its left
-        for (int i = columns.size() - 1; i > 0; i--) if (columns.get(i).size() < 4) columns.get(i - 1).addAll(columns.remove(i));
-        if (columns.size() < 2 || columns.size() > 4 || columns.get(0).size() < 4) return in;
-        List<PhotoOverlayView.Label> out = new ArrayList<>();
-        double top = Double.MAX_VALUE;                          // where all columns have begun: lines above are headings
-        for (List<PhotoOverlayView.Label> c : columns) {
-            double t = Double.MAX_VALUE;
-            for (PhotoOverlayView.Label l : c) t = Math.min(t, l.box.minY());
-            top = top == Double.MAX_VALUE ? t : Math.max(top, t);
-        }
-        double height = columns.get(0).get(0).box.maxY() - columns.get(0).get(0).box.minY();
-        for (PhotoOverlayView.Label l : in) if (l.box.maxY() < top - 0.5 * height) out.add(l);
-        for (List<PhotoOverlayView.Label> c : columns) for (PhotoOverlayView.Label l : in) if (c.contains(l) && !out.contains(l)) out.add(l);
-        return out;
-    }
-
     void show(List<PhotoOverlayView.Label> labels) {
         list.removeAllViews();
         rows.clear();
         selected = null;
         scrollTo(0, 0);
-        Map<PhotoOverlayView.Label, PhotoOverlayView.Label> owner = prices(labels);
-        Map<PhotoOverlayView.Label, List<String>> priceOf = new IdentityHashMap<>();
-        for (PhotoOverlayView.Label p : labels) {
-            PhotoOverlayView.Label t = owner.get(p);
-            if (t != null) priceOf.computeIfAbsent(t, k -> new ArrayList<>()).add(p.original.trim());
-        }
-        List<PhotoOverlayView.Label> texts = new ArrayList<>();
-        for (PhotoOverlayView.Label l : labels) if (!owner.containsKey(l)) texts.add(l);
-        for (PhotoOverlayView.Label l : byColumn(texts)) {
+        for (PhotoRows.Row<PhotoOverlayView.Label> l : PhotoRows.of(labels)) {
             if (list.getChildCount() > 0) {
                 View line = new View(ui.context);
                 line.setBackgroundColor(ui.separator);
                 list.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1) / 2)));
             }
-            list.addView(row(l, priceOf.get(l)));
+            list.addView(row(l));
         }
     }
 
-    private View row(PhotoOverlayView.Label l, @Nullable List<String> price) {
+    private View row(PhotoRows.Row<PhotoOverlayView.Label> row) {
+        final PhotoOverlayView.Label l = row.main;
         Row r = new Row();
+        r.main = l;
+        r.notes = row.notes;
         LinearLayout box = ui.column();
         box.setPadding(ui.dp(8), ui.dp(11), ui.dp(8), ui.dp(11));
         LinearLayout top = ui.rowLayout();
@@ -177,10 +96,15 @@ final class PhotoResultList extends ScrollView {
         r.zh.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         r.ja = ui.text(l.original, 16, false);
         words.addView(r.zh);
+        if (!row.notes.isEmpty()) {
+            r.small = ui.text("", 17, false);
+            words.addView(r.small);
+        }
         words.addView(r.ja);
         top.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (price != null) {
-            TextView p = ui.text(String.join("\n", price), 19, true);
+        if (!row.prices.isEmpty()) {
+            boolean unsure = row.prices.contains(PhotoRows.UNSURE_PRICE);
+            TextView p = ui.text(String.join("\n", row.prices), unsure ? 16 : 19, !unsure);
             p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             p.setGravity(Gravity.END);
             p.setPadding(ui.dp(12), 0, 0, 0);
@@ -197,6 +121,7 @@ final class PhotoResultList extends ScrollView {
         r.box = box;
         r.actions = actions;
         rows.put(l, r);
+        for (PhotoOverlayView.Label n : row.notes) rows.put(n, r);      // a touch on the small print finds its dish
         paint(l, r);
         return box;
     }
@@ -220,14 +145,20 @@ final class PhotoResultList extends ScrollView {
 
     /** Puts newly arrived translations into their rows. */
     void refresh() {
-        for (Map.Entry<PhotoOverlayView.Label, Row> e : rows.entrySet()) paint(e.getKey(), e.getValue());
+        for (Map.Entry<PhotoOverlayView.Label, Row> e : rows.entrySet()) if (e.getKey() == e.getValue().main) paint(e.getKey(), e.getValue());
     }
 
     private void paint(PhotoOverlayView.Label l, Row r) {
-        String t = l.translation;
+        String price = PriceText.of(l.original), t = l.translation == null || price == null ? l.translation : PhotoRows.price(l);
         String want = t == null ? "…" : t;
         if (!want.contentEquals(r.zh.getText())) r.zh.setText(want);
         r.zh.setTextColor(t == null || PhotoTranslateActivity.TOO_BLURRY.equals(t) ? ui.secondary : ui.foreground);
+        if (r.small != null) {
+            StringBuilder sb = new StringBuilder();
+            for (PhotoOverlayView.Label n : r.notes) if (n.translation != null && !PhotoTranslateActivity.TOO_BLURRY.equals(n.translation)) sb.append(sb.length() > 0 ? "\n" : "").append(n.translation);
+            r.small.setText(sb);
+            r.small.setVisibility(sb.length() > 0 ? VISIBLE : GONE);
+        }
         int same = t != null && t.equals(l.original) ? GONE : VISIBLE;   // a number is not shown twice
         if (r.ja.getVisibility() != same) r.ja.setVisibility(same);
     }

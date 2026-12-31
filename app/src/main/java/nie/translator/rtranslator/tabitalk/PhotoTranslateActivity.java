@@ -371,7 +371,7 @@ public class PhotoTranslateActivity extends Activity {
                     return;
                 }
                 final List<PhotoOverlayView.Label> labels = new ArrayList<>();
-                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, MenuDictionary.fixReading(b.text())));
+                for (OcrLayout.Block b : blocks) labels.add(new PhotoOverlayView.Label(b.bounds(), b.vertical, MenuDictionary.fixReading(b.text()), b.minConfidence()));
                 main.post(() -> { if (myRun == runId) { overlay.setLabels(labels); results.show(labels); } });
                 final int total = labels.size();
                 final int[] done = {0};

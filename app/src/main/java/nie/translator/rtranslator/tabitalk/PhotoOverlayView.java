@@ -45,15 +45,21 @@ import nie.translator.rtranslator.tabitalk.ocr.Quad;
  */
 public class PhotoOverlayView extends View {
 
-    public static final class Label {
+    public static final class Label implements nie.translator.rtranslator.tabitalk.ocr.PriceLayout.Item {
         public final Quad box;           // in bitmap pixels
         public final boolean vertical;
         public final String original;
         final boolean oneLine;
         float roomLeft, roomRight;       // empty paper beside the box, in bitmap pixels
         @Nullable public volatile String translation;  // null while translating
-        public Label(Quad box, boolean vertical, String original) {
-            this.box = box; this.vertical = vertical; this.original = original;
+        final float confidence;
+        @Override public Quad box() { return box; }
+        @Override public boolean isVertical() { return vertical; }
+        @Override public String text() { return original; }
+        @Override public float confidence() { return confidence; }
+        public Label(Quad box, boolean vertical, String original) { this(box, vertical, original, 1f); }
+        public Label(Quad box, boolean vertical, String original, float confidence) {
+            this.box = box; this.vertical = vertical; this.original = original; this.confidence = confidence;
             // n lines of text in one box: width / (height × characters) is about 1/n²
             float chars = 0;
             for (int i = 0; i < original.length(); i++) chars += original.charAt(i) < 0x300 ? 0.5f : 1f;
