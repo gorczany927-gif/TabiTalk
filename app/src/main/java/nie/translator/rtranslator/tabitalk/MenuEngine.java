@@ -72,7 +72,9 @@ public final class MenuEngine implements TranslationBatch.Engine {
     }
 
     /** How sure the model has to be of a short name before it is shown without a mark (measured on dictionary words, see NOTES). */
-    static final float SURE_NAME = 0.60f;
+    static final float SURE_NAME = 0.62f;
+    /** Names in kana only give the model no meaning to hold on to (ニラキムチ → 尼拉基姆奇): it has to be surer. */
+    static final float SURE_KANA = 0.80f;
     private static final Pattern GRAMMAR = Pattern.compile("[はがをへ]|です|ます|した|して|する|から|まで|ない|ください|下さい|中$|[。！!？?、]");
 
     /**
@@ -81,7 +83,7 @@ public final class MenuEngine implements TranslationBatch.Engine {
      */
     static boolean isGuess(String source, String out, float sure) {
         int n = source.codePointCount(0, source.length());
-        return sure < SURE_NAME && n >= 2 && n <= 14 && !out.equals(source) && !GRAMMAR.matcher(source).find();
+        return sure < (source.matches("[ぁ-んァ-ヺー・\\s]+") ? SURE_KANA : SURE_NAME) && n >= 2 && n <= 14 && !out.equals(source) && !GRAMMAR.matcher(source).find();
     }
 
     /** Dictionary only, for text the camera could not read clearly: no guessing by the model. */

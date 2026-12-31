@@ -13,6 +13,9 @@ public class FactCheckTest {
         assertNull(FactCheck.warning("一点半", "1時半です。"));
         assertNull(FactCheck.warning("便宜一点", "少し安くしてください。"));
         assertNull(FactCheck.warning("三万五千日元", "35000円です。"));
+        assertNull(FactCheck.warning("这个一千二，两个能便宜点吗", "この1200円のもの、2つだと安くなりますか？"));
+        assertNull(FactCheck.warning("能便宜两百吗", "二百円安くなりますか？"));
+        assertNotNull(FactCheck.warning("能便宜两百吗", "安くなりますか？"));
         assertNotNull(FactCheck.warning("我们三个人", "私たちです。"));
         assertNotNull(FactCheck.warning("这个来三份", "これを二つください。"));
     }
@@ -23,6 +26,8 @@ public class FactCheckTest {
         assertNull(FactCheck.warning("有没有大一号的", "もう少し大きいサイズはありますか？"));
         assertNull(FactCheck.warning("不好意思，借过一下", "すみません、通してください。"));
         assertNull(FactCheck.warning("附近有药店吗", "近くに薬局はありませんか？"));
+        assertNull(FactCheck.warning("手机没电了", "携帯の電池が切れました。"));
+        assertNotNull(FactCheck.warning("别把价签留着", "値札は取っておいてください。"));
         assertNotNull(FactCheck.warning("我不要辣", "辛くしてください。"));
         assertNotNull(FactCheck.warning("请给我水", "水は要りません。"));
     }

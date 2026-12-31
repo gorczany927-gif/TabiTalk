@@ -33,7 +33,8 @@ public final class FactCheck {
 
     private static final String CN = "零一二三四五六七八九";
     /** 两份, 三个人, 十二点, 三百五十块: a number in words counts only in front of what it counts. */
-    private static final Pattern ZH_COUNT = Pattern.compile("(第)?([一二两三四五六七八九十百千万]+)(?=(个|份|杯|张|位|名|人|点|号|楼|层|站|天|晚|瓶|碗|盘|块|元|日|月|岁|周|件|条|双|套|盒|袋|包|串|次|分|间|小时|星期|公里|米|本|支|台|片|颗|粒|万|千|百|升|斤|排|折))");
+    private static final Pattern ZH_COUNT = Pattern.compile("(第)?([一二两三四五六七八九十百千万]++)(?=(个|份|杯|张|位|名|人|点|号|楼|层|站|天|晚|瓶|碗|盘|块|元|日|月|岁|周|件|条|双|套|盒|袋|包|串|次|分|间|小时|星期|公里|米|本|支|台|片|颗|粒|升|斤|排|折))"
+            + "|()((?:[一二两三四五六七八九][十百千万][一二三四五六七八九十百千万]*+|十[一二三四五六七八九]))");
     private static final Pattern NOT_A_NUMBER = Pattern.compile("一(下|点(?!钟|半|多|到|[0-9零一二三四五六七八九十])|些|直|起|样|共|定|边|会儿|般|切|个人|位)|十分|万一|千万|百分");
     private static final Pattern DIGITS = Pattern.compile("[0-9]+");
 
@@ -42,20 +43,37 @@ public final class FactCheck {
     /** Every number of a Chinese sentence, as digits. Ones in words (一个) are left out: other languages often drop them. */
     static Set<String> numbersInChinese(String text) {
         Set<String> out = new LinkedHashSet<>();
-        String s = NOT_A_NUMBER.matcher(plain(text)).replaceAll(" ");
+        String s = NOT_A_NUMBER.matcher(apart(text)).replaceAll(" ");
         Matcher m = DIGITS.matcher(s);
         while (m.find()) out.add(trim0(m.group()));
         m = ZH_COUNT.matcher(s);
         while (m.find()) {
-            String w = m.group(2);
+            String w = m.group(2) != null ? m.group(2) : m.group(5);
             if (w.length() == 1 && "万千百".contains(w)) continue;
-            long v = value(w);
+            long v = colloquial(w);
             if (v > 1) out.add(Long.toString(v));
         }
         return out;
     }
 
+    /** Punctuation parts two numbers (一千二，两个 / 38.5), but 1,200 is one. */
+    private static String apart(String text) {
+        StringBuilder sb = new StringBuilder();
+        for (String part : text.split("[、。；;：:？?！!\\s・．.]|[，,](?![0-9０-９]{3})")) sb.append(plain(part)).append(' ');
+        return sb.toString();
+    }
+
     private static String trim0(String d) { String r = d.replaceFirst("^0+(?=\\d)", ""); return r; }
+
+    /** 一千二 is 1200, 三万五 is 35000. */
+    private static long colloquial(String w) {
+        int n = w.length();
+        if (n >= 3) {
+            int last = CN.indexOf(w.charAt(n - 1)), unit = "十百千万".indexOf(w.charAt(n - 2));
+            if (last > 0 && unit > 0) return value(w.substring(0, n - 1)) + last * (long) Math.pow(10, unit == 3 ? 3 : unit);
+        }
+        return value(w);
+    }
 
     static long value(String w) {
         long all = 0, total = 0, cur = 0;
@@ -78,7 +96,7 @@ public final class FactCheck {
     /** Every number a Japanese sentence can be read as holding: digits, kanji numbers, ふたつ, 午後3時 as 3 and 15. */
     static Set<String> numbersInJapanese(String text) {
         Set<String> out = new LinkedHashSet<>();
-        String s = plain(text);
+        String s = apart(text);
         Matcher m = Pattern.compile("([0-9]+)(万|千)?").matcher(s);
         while (m.find()) {
             String d = trim0(m.group(1));
@@ -121,10 +139,10 @@ public final class FactCheck {
 
     /** Words with 不/没 in them that say nothing negative, and questions that offer both. */
     private static final Pattern ZH_NOT_NEGATIVE = Pattern.compile("不好意思|对不起|不错|不过|不管|差不多|不久|不但|不仅|不如|不得不|不客气|不用客气|不用谢|没关系|没问题|没事|不要紧|了不起|无线|无论|无糖|无麸质|特别|别的|别人|区别|个别|级别|别处|分别|"
-            + "(.)[不没]\\1|有没有|能不能|可不可以|是不是|要不要|会不会|好不好|行不行|对不对|还没|要不(?!了)|不一会儿|不同|不少|不然|不舒服|不方便|不知道|不懂|不会(说|讲)|听不(懂|清)|看不(懂|清)|不见了|找不(到|着)|没了|不够|不太|不了|不到|不行|不能|没法|无法|不通|不动|不亮|不出|不热|不冷|没带|没有带");
+            + "(.)[不没]\\1|有没有|能不能|可不可以|是不是|要不要|会不会|好不好|行不行|对不对|还没|要不(?!了)|不一会儿|不同|不一样|不对|不合适|不少|不然|不舒服|不方便|不知道|不懂|不会(说|讲)|听不(懂|清)|看不(懂|清)|不见了|找不(到|着)|没了|不够|不太|不了|不到|不行|不能|没法|无法|不通|不动|不亮|不出|不热|不冷|没带|没有带");
     /** What stands behind a real 不: an order, a wish, a fact the other person acts on. */
     private static final Pattern ZH_NO = Pattern.compile("不|没|别|无|勿|未");
-    private static final Pattern JA_NO = Pattern.compile("ない|なく|なかっ|なけれ|ません|なし|無し|抜き|ぬき|抜い|ずに|ず[、。]?$|無|不|禁止|以外|だめ|ダメ|結構です|けっこうです|遠慮|苦手|嫌|いや|やめ|止め|控え|だけ|のみ|無理|まだ|未|外し|除|減ら|断|ノー|ノン|フリー|アレルギー|カット|少なめ|弱|避け|故障|なし");
+    private static final Pattern JA_NO = Pattern.compile("ない|なく|なかっ|なけれ|ません|なし|無し|抜き|ぬき|抜い|ずに|ず[、。]?$|無|不|禁止|以外|だめ|ダメ|結構です|けっこうです|遠慮|苦手|嫌|いや|やめ|止め|控え|だけ|のみ|無理|まだ|未|外し|除|減ら|断|ノー|ノン|フリー|アレルギー|カット|少なめ|弱|避け|故障|切れ|違|無理|落とし|忘れ");
     /** Polite Japanese asks with a no: ありませんか. */
     private static final Pattern JA_POLITE_NO = Pattern.compile("(ません|ない)(か|でしょうか|ですか)|すみません|すいません|かまいません|構いません|かもしれ(ない|ません)|なければ(なりません|ならない|いけません|いけない)|ないと(いけません|いけない|だめ)|ないで(しょうか|すか)|違いありません|差し支えなければ|よろしくなければ|もしなければ|問題(ない|ありません)|間違いない|少ない|危ない|もったいない|申し訳(ない|ありません|ございません)|つまらない|くだらない");
 
@@ -133,7 +151,7 @@ public final class FactCheck {
         return ZH_NO.matcher(s).find();
     }
 
-    static boolean anyNoInChinese(String text) { return Pattern.compile("不|没|别|无|勿|未|免|禁|拒|只|仅|除|过敏|停|少|去掉|去除|取消|坏").matcher(text).find(); }
+    static boolean anyNoInChinese(String text) { return Pattern.compile("不|没|别|无|勿|未|免|禁|拒|只|仅|除|过敏|停|错|反了|晚|少|去掉|去除|取消|坏").matcher(text).find(); }
 
     static boolean saysNoInJapanese(String text) { return JA_NO.matcher(text).find(); }
 
@@ -159,7 +177,7 @@ public final class FactCheck {
         Matcher m = ZH_COUNT.matcher(chinese);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
-            long v = value(m.group(2));
+            long v = colloquial(m.group(2) != null ? m.group(2) : m.group(5));
             m.appendReplacement(sb, v > 1 ? (m.group(1) == null ? "" : "第") + v : Matcher.quoteReplacement(m.group()));
         }
         m.appendTail(sb);

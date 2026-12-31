@@ -29,6 +29,7 @@ public class PauseSim {
     }
 
     public static void main(String[] a) throws Exception {
+        final boolean OLD = Boolean.getBoolean("old");   // as v1.0.45: every Chinese text counted as finished, nothing joined afterwards
         final int R = 16000, F = 512, SPOKEN = Integer.parseInt(a[3]), DELAY = 300;
         ListenSim.Silero vad = new ListenSim.Silero(a[0]);
         Process p = new ProcessBuilder(Arrays.asList(a).subList(4, a.length)).redirectError(ProcessBuilder.Redirect.INHERIT).start();
@@ -60,14 +61,14 @@ public class PauseSim {
                 float[] piece = null;
                 boolean taken = !goingOn, over = false;
                 int waited = 0;
-                int spoken = !goingOn || TurnTaker.finished(hear(lang, so), code) ? SPOKEN : Math.max(SPOKEN, TurnTaker.GOES_ON_MS);
+                int spoken = OLD ? -1 : !goingOn || TurnTaker.finished(hear(lang, so), code) ? SPOKEN : Math.max(SPOKEN, TurnTaker.GOES_ON_MS);
                 for (int k = 0; off + F <= pcm.length && piece == null; off += F, k++) {
                     waited = k * 32;
                     if (!taken && (waited > spoken || waited > TurnTaker.GOES_ON_MS && !taker.segmenter.isInSpeech())) { over = true; break; }
                     short[] f = Arrays.copyOfRange(pcm, off, off + F);
                     piece = taker.offer(f, vad.isSpeech(f));
                     if (at[0] >= 0 && at[1] == -1) at[1] = k + DELAY / 32;
-                    if (at[0] >= 0 && k == at[1]) taker.heardAtPause(at[0], early[0], code);
+                    if (at[0] >= 0 && k == at[1]) taker.heardAtPause(at[0], OLD && lang.equals("zh") ? early[0].replaceFirst("。$", "？") : early[0], code);
                     if (!taken && taker.goesOn()) taken = true;
                 }
                 if (over || !taken) { heard.add(hear(lang, so)); so = null; if (turns == 1) { } continue; }

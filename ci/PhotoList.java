@@ -46,7 +46,10 @@ public class PhotoList {
             if (t.length > 1) cache.put(t[0], t);
         }
         Set<String> missing = new LinkedHashSet<>();
-        TranslationBatch.Engine model = (text, from, to) -> {
+        MenuEngine.Sure model = new MenuEngine.Sure() {
+            final Map<String, Float> sure = new HashMap<>();
+            @Override public float sureOf(String text) { return sure.getOrDefault(text, 1f); }
+            @Override public String translate(String text, String from, String to) {
             String fixed = phrases.lookup(text);
             if (fixed != null) return fixed;
             MenuDictionary.Hit h = menu.lookup(text, false);
@@ -54,7 +57,9 @@ public class PhotoList {
             String p = TravelGlossary.buildHyUserPrompt(text, "ja", "zh", "中文", "Chinese").replace("\n", "\\n");
             String[] c = cache.get(p);
             if (c == null) { missing.add(p); return "<?>"; }
+            if (c.length > 2 && !c[2].isEmpty()) sure.put(text, Float.parseFloat(c[2]));
             return c[1].replace("\\n", "\n");
+            }
         };
         MenuEngine engine = new MenuEngine(menu, model);
         List<Path> files = new ArrayList<>();
