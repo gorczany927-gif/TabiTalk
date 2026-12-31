@@ -16,6 +16,5 @@ jobs:
         run: |
           pip install -q pillow
           export S=$(cat ci/photos/run.txt) OUT="$RUNNER_TEMP/out"; export RUN_NAME="photos-$S"; mkdir -p "$OUT"
-          ( while sleep 45; do bash ci/phone/publish.sh >/dev/null 2>&1; done ) &
           timeout 2100 python3 "ci/photos/$S.py" 2>&1 | tee "$OUT/photo.log"
-          kill %1; bash ci/phone/publish.sh
+          bash ci/phone/publish.sh
