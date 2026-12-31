@@ -155,14 +155,14 @@ public final class PriceLayout {
         if (!buttons) {
             // far to the right of a name: only believed when other lines of the page end in the same column of prices
             for (T p : prices) {
-                if (!owner.containsKey(p) || how.get(p) < 4 || how.get(p) >= 100) continue;
+                if (!owner.containsKey(p) || how.get(p) < 5 || how.get(p) >= 100) continue;
                 int same = 0;
                 for (T q : prices) {
                     if (q == p || !owner.containsKey(q) || how.get(q) >= 100) continue;
                     double h = Math.max(p.box().height(), q.box().height()), lean = 0.12 * Math.abs(p.box().centerY() - q.box().centerY());
                     if (Math.abs(p.box().maxX() - q.box().maxX()) < 2 * h + lean || Math.abs(p.box().minX() - q.box().minX()) < 2 * h + lean) same++;
                 }
-                if (same < 2) owner.remove(p);
+                if (same < (how.get(p) < 10 ? 1 : 2)) owner.remove(p);
             }
         }
         // one price each: a second one is only believed when it follows the first closely (old price, new price)
