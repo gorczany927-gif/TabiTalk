@@ -730,6 +730,7 @@ public class ConversationActivity extends Activity {
             turn.later();
             String heard = typed ? turn.heard : Asr.recognize(g, turn.audio, from);
             boolean noise = !typed && (heard == null || heard.isEmpty() || ListenEngine.isNoise(heard, whisper, (turn.voicedFrames + turn.voicedBefore) * FRAME * 1000 / RATE));
+            if (fromChinese && !typed && !noise) heard = HeardChinese.fix(heard);
             if (taker != null) taker.heardAtPause(turn.voicedFrames, noise ? "" : heard, from);
             if (turn.dropped) return;
             if (noise) {
