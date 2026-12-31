@@ -44,7 +44,7 @@ RTranslator's author.
 | Model | Used for | Licence |
 |---|---|---|
 | [OpenAI Whisper](https://github.com/openai/whisper) Small, int8, KV cache | Speech recognition | MIT |
-| [Tencent Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | Default zh ⇄ ja translation (since v1.0.43). Changed: quantised to 4 bits and laid out for ONNX Runtime by `ci/hymt3` | Apache-2.0 |
+| [Tencent Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | Default zh ⇄ ja translation (new installs since 2026-12-31; others can choose it). Changed: quantised to 4 bits and laid out for ONNX Runtime by `ci/hymt3` | Apache-2.0 |
 | [Tencent HY-MT1.5-1.8B](https://huggingface.co/tencent/HY-MT1.5-1.8B) | zh ⇄ ja translation on phones that already have it | Tencent HY Community License Agreement (not licensed in the EU, UK and South Korea; separate licence needed above 100 M monthly users) |
 | [Mozilla Firefox Translations models](https://github.com/mozilla/firefox-translations-models) | Lightweight fallback translation | MPL-2.0 |
 | [MADLAD-400 3B](https://github.com/google-research/google-research/tree/master/madlad_400) | Optional translation model | Apache-2.0 |
