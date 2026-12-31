@@ -1,0 +1,29 @@
+Architecture:                            aarch64
+CPU op-mode(s):                          32-bit, 64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  4
+On-line CPU(s) list:                     0-3
+Vendor ID:                               ARM
+Model name:                              Neoverse-N2
+Model:                                   0
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r0p0
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16
+L1d cache:                               256 KiB (4 instances)
+L1i cache:                               256 KiB (4 instances)
+L2 cache:                                4 MiB (4 instances)
+L3 cache:                                128 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-3
+time 24 size 1245.425664 worst [(0.009237453913878686, 'model.layers.31.mlp.down_proj', 4), (0.007503237610980025, 'model.layers.30.mlp.down_proj', 4), (0.007176051442310856, 'model.layers.20.self_attn.v_proj', 4), (0.007095631747241598, 'model.layers.0.self_attn.o_proj', 4), (0.007086823028978152, 'model.layers.13.self_attn.k_proj', 4), (0.007047845493221912, 'model.layers.19.self_attn.v_proj', 4)] mean 0.00628221135706031
+== old model, same machine
+threads 2: load 2.1s  first word 383 ms  sentence 1695 ms  per token 83.0 ms  rss 2.29 GB
+threads 4: load 2.1s  first word 223 ms  sentence 1151 ms  per token 58.7 ms  rss 2.32 GB
+== this model
+threads 1: load 4.7s  first word 856 ms  sentence 2288 ms  per token 106.9 ms  rss 1.86 GB
+threads 2: load 4.7s  first word 449 ms  sentence 1382 ms  per token 69.6 ms  rss 1.88 GB
+threads 4: load 4.4s  first word 253 ms  sentence 922 ms  per token 50.0 ms  rss 1.88 GB
+[0;93m2026-12-31 08:15:43.010495252 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
