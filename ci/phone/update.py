@@ -59,6 +59,9 @@ def translate_seen(name, model, photo="p"):
     while time.time() - t0 < 500 and not re.search("完成：|出错", s): time.sleep(4); s = texts()
     shot(name); check("完成：" in s, name, (re.findall("完成：[^。]*", s) or [s[-80:]])[0]); back()
     if model: got = opened(); check(len(got) > n and got[-1] == model, name + "：真的换了模型", " ".join(got[-4:]))
+if not sh(f"ls {F}/Translation/HY-MT 2>/dev/null").strip():      # a release since v1.0.45 downloads the newer model at once: nothing to switch
+    check(not crashes().strip(), "没有闪退", crashes()[:400])
+    sys.exit(finish() and 1)
 sh("cmd connectivity airplane-mode disable"); time.sleep(8); start("tabitalk.OfflinePrepActivity"); time.sleep(2); tap("^下载$|^继续$"); t0 = time.time()
 while time.time() - t0 < 1500 and not find("可以换回或删除"):
     time.sleep(12)
