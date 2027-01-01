@@ -283,7 +283,7 @@ Every rule has sentences beside it that must not change (`SpokenTest`, `Discount
 
 **Where the words come from.** The first list was made from the sentences it was tuned on: on unseen ones it changed little. So 1,407 expressions were written by area of travel without looking at any test, each in a sentence
 (`ci/blind8/words`), the model was asked without hints, and only what it got wrong (567) and then right with the hint was kept.
-The other way round as well: 346 of these sentences had a hint from the older tables; 223 came out right without any. `KnownWords` holds the 200 words the new model therefore gets no hint for. A hint it does not need is copied
+The other way round as well: 346 of these sentences had a hint from the older tables; 223 came out right without any. `KnownWords` holds the 76 verbs and everyday words the new model therefore gets no hint for (taking all of them was too many: 充电宝 became a charger, 明後日 tomorrow). A hint it does not need is copied
 as it stands (別々に支払うでお願いします, ピーナッツアレルギーが入っていますか) and costs the warm beginning.
 
 **Checks behind it.** `ChineseCheck` mends old character forms, words said twice, N时 → N点, discounts; what it objects to (kana, cut off, a lost "not", lost numbers, a lost word of an emergency: 报警, 火傷, 救急車) is asked again in other words. A doubtful answer is never kept on disk, or its mark would be lost.
