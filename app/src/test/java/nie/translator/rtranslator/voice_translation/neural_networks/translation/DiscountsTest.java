@@ -43,7 +43,7 @@ public class DiscountsTest {
     }
 
     @Test public void whatIsNoDiscount() {
-        for (String s : new String[]{"割り勘にしますか", "割引券をお持ちですか", "役割", "降水確率は50%です", "消費税10%"}) assertTrue(s, Discounts.inJapanese(s).isEmpty());
+        for (String s : new String[]{"割り勘にしますか", "割引券をお持ちですか", "役割", "降水確率は50%です", "消費税10%", "20%増量中", "糖質50%オフ", "カロリー30%オフ", "3割増量"}) assertTrue(s, Discounts.inJapanese(s).isEmpty());
         for (String s : new String[]{"折叠伞", "骨折了", "打折吗", "曲折"}) assertTrue(s, Discounts.inChinese(s).isEmpty());
         assertEquals("返10%积分", one("10%ポイント還元"));
         assertEquals("加价25%", one("深夜は25%増し"));
@@ -52,6 +52,7 @@ public class DiscountsTest {
     @Test public void theAnswerIsPutRight() {
         assertEquals("今天全场8折。", Discounts.mend("本日全品2割引です。", "今天全场2折。"));
         assertEquals("现在打7折。", Discounts.mend("ただいま30%OFFです。", "现在打3折。"));
+        assertEquals("五折到七折。", Discounts.mend("3〜5割引です。", "五折到七折。"));
         assertEquals("优惠20%。", Discounts.mend("2割引です。", "优惠20%。"));
         assertTrue(Discounts.lost("2割引です。", "今天很便宜。"));
         assertFalse(Discounts.lost("5割引です。", "半价。"));

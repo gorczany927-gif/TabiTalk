@@ -321,7 +321,7 @@ public class SelfCheckActivity extends Activity {
         long t0 = System.currentTimeMillis();
         try {
             if (translator.hasFastPath()) {
-                String out = new AppTranslator((Global) getApplication()).translate(text, from.getCode(), to.getCode());
+                String out = AppTranslator.fresh((Global) getApplication()).translate(text, from.getCode(), to.getCode());
                 if (out == null) error.set("没有结果"); else result.set(out);
                 done.countDown();
             } else translator.translateQueued(text, from, to, 1, Global.RTranslatorMode.WALKIE_TALKIE_MODE, new Translator.TranslateListener() {

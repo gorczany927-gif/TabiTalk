@@ -71,6 +71,8 @@ public final class HyFast implements AutoCloseable {
     public interface OnJob {
         /** Job {@code index} is done. Return false to stop the rest. */
         boolean done(int index, Job job);
+        /** Somebody else needs the model: false lets the texts that were begun end and leaves the others without an answer. */
+        default boolean goOn() { return true; }
     }
 
     private final OrtEnvironment env;
@@ -367,8 +369,19 @@ public final class HyFast implements AutoCloseable {
         for (int i = 0; i < jobs.size(); i++) (jobs.get(i).fits() ? queue : alone).add(i);
         if (queue.size() < 2) { alone.addAll(queue); queue.clear(); }
         if (!queue.isEmpty()) {
-            if (together == null) together = new Cache(TOGETHER, TOGETHER_CAPACITY);
+            if (together == null) {
+                for (int k = 0; k < warm.length; k++) if (warm[k] != null && warm[k].capacity > FIRST_CAPACITY) { warm[k].close(); warm[k] = null; }
+                try {
+                    together = new Cache(TOGETHER, TOGETHER_CAPACITY);
+                } catch (OutOfMemoryError e) {                         // a full phone: one after the other still works
+                    alone.addAll(queue);
+                    queue.clear();
+                }
+            }
+        }
+        if (!queue.isEmpty()) {
             Cache c = together;
+            boolean begun = false;
             int n = c.slots;
             int[] who = new int[n], count = new int[n], pos = new int[n], judged = new int[n];
             int[][] answer = new int[n][];
@@ -377,7 +390,8 @@ public final class HyFast implements AutoCloseable {
             while (true) {
                 int top = 0, longest = 1;
                 for (int k = 0; k < n; k++) {
-                    while (who[k] < 0 && !queue.isEmpty()) {           // the next text, into the slot that is free
+                    while (who[k] < 0 && !queue.isEmpty() && (!begun || listener.goOn())) {     // the next text, into the slot that is free
+                        begun = true;
                         Job j = jobs.get(who[k] = queue.poll());
                         int token = c.fill(k, j.prompt, judge);
                         logs[k] = judge ? c.logOfBest(k) : 0;
@@ -385,7 +399,7 @@ public final class HyFast implements AutoCloseable {
                         answer[k] = new int[Math.max(1, Math.min(j.maxNew, c.capacity - j.prompt.length - 2))];
                         count[k] = 0;
                         pos[k] = j.prompt.length;
-                        if (!take(k, token, who, count, answer, logs, judged, judge, jobs, listener)) return;
+                        if (!take(k, token, who, count, answer, logs, judged, judge, jobs, listener, alone)) return;
                     }
                     if (who[k] >= 0) top = k + 1;
                 }
@@ -403,10 +417,13 @@ public final class HyFast implements AutoCloseable {
                     tokens[k] = c.next(k);
                     if (judge) { logs[k] += c.logOfBest(k); judged[k]++; }
                 }
-                for (int k = 0; k < top; k++) if (who[k] >= 0 && !take(k, tokens[k], who, count, answer, logs, judged, judge, jobs, listener)) return;
+                for (int k = 0; k < top; k++) if (who[k] >= 0 && !take(k, tokens[k], who, count, answer, logs, judged, judge, jobs, listener, alone)) return;
             }
         }
+        boolean first = jobs.size() == alone.size();
         for (int i : alone) {
+            if (!first && !listener.goOn()) return;
+            first = false;
             Job j = jobs.get(i);
             j.answer = generate(j.prompt, j.maxNew, null);
             j.sure = sure;
@@ -415,13 +432,16 @@ public final class HyFast implements AutoCloseable {
     }
 
     /** One more word for the text in slot {@code k}; frees the slot when that was the end. False: stop everything. */
-    private boolean take(int k, int token, int[] who, int[] count, int[][] answer, double[] logs, int[] judged, boolean judge, List<Job> jobs, OnJob listener) {
+    private boolean take(int k, int token, int[] who, int[] count, int[][] answer, double[] logs, int[] judged, boolean judge, List<Job> jobs, OnJob listener, java.util.Collection<Integer> alone) {
         boolean over = token == eos;
         if (!over) {
             answer[k][count[k]++] = token;
             int loop = repeatedFrom(answer[k], count[k]);
             if (loop >= 0) { count[k] = loop; over = true; }
-            over |= count[k] >= answer[k].length;
+            else if (count[k] >= answer[k].length) {
+                if (answer[k].length < jobs.get(who[k]).maxNew) { alone.add(who[k]); who[k] = -1; return true; }   // no room for the rest of it here
+                over = true;
+            }
         }
         if (!over) return true;
         int i = who[k];

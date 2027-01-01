@@ -108,9 +108,11 @@ public final class Interpreter {
         return k;
     }
 
-    private void remember(String key, String value, boolean context) {
+    /** {@code kept}: nothing speaks against it, so it may still be there next week; the marks of a doubtful answer are not kept with it. */
+    private void remember(String key, String value, boolean kept) {
+        if (value.contains("…（只译了一部分）")) return;
         recent.put(key, value);
-        if (!context && store != null) store.put(key, value);
+        if (kept && store != null) store.put(key, value);
     }
 
     /**
@@ -130,8 +132,9 @@ public final class Interpreter {
         String out = model.run(ask, partial == null ? null : t -> partial.onText(tidy(t, to, false)));
         if (out == null) return null;
         if (ask.wantSure) sureness.put(text, ask.sure);
-        out = checked(ask, out, before);
-        if (!out.endsWith("…（只译了一部分）")) remember(key, out, !context.isEmpty());
+        out = checked(ask, out, before, partial);
+        if (out == null) return null;
+        remember(key, out, context.isEmpty() && sound(ask, out));
         return out;
     }
 
@@ -161,15 +164,15 @@ public final class Interpreter {
             if (a.wantSure) sureness.put(a.text, a.sure);
             String out = a.answer == null ? null : tidy(mended(a, a.answer), a.to, true);
             if (out != null && objection(a, out) != null) { again.add(k); return true; }
-            if (out != null) remember(key(a.text, from, to, ""), out, false);
+            if (out != null) remember(key(a.text, from, to, ""), out, sound(a, out));
             if (!each.found(which.get(k), out)) stopped[0] = true;
             return !stopped[0];
         });
         if (stopped[0]) return;
         for (int k : again) {
             Ask a = asks.get(k);
-            String out = checked(a, a.answer, null);
-            remember(key(a.text, from, to, ""), out, false);
+            String out = checked(a, a.answer, null, null);
+            remember(key(a.text, from, to, ""), out, sound(a, out));
             if (!each.found(which.get(k), out)) return;
         }
         for (int k = 0; k < seen.length; k++) if (!seen[k] && !each.found(which.get(k), null)) return;
@@ -192,12 +195,19 @@ public final class Interpreter {
         return null;
     }
 
-    private String checked(Ask a, String raw, @Nullable Turns before) throws InterruptedException {
+    private static boolean sound(Ask a, String out) { return a.sure >= 0.8f && !out.contains("（没把握") && objection(a, out) == null; }
+
+    /** Null when {@code partial} says that nobody waits for it any more. */
+    @Nullable
+    private String checked(Ask a, String raw, @Nullable Turns before, @Nullable HyRunner.Partial partial) throws InterruptedException {
         String out = tidy(mended(a, raw), a.to, true), wrong = objection(a, out);
         boolean repeats = before != null && !a.context.isEmpty() && before.repeats(a.text, out);   // it translated what was said before instead
         if (wrong != null || repeats) {
             for (Ask second : otherWays(a, "数字".equals(wrong))) {
-                String t = model.run(second, null);
+                final String shown = out;            // the first answer stays on the screen meanwhile
+                boolean[] stopped = {false};
+                String t = model.run(second, partial == null ? null : x -> !(stopped[0] = !partial.onText(shown)));
+                if (stopped[0]) return null;
                 if (t == null) continue;
                 t = tidy(mended(a, t), a.to, true);
                 String w = objection(a, t);
@@ -236,6 +246,7 @@ public final class Interpreter {
         String src = TravelGlossary.kanjiNumbersToDigits(japanese);
         String facts = DeviceTestScoring.digitsOf(src).replace(' ', ';');
         List<String> missing = new ArrayList<>(DeviceTestScoring.missingFacts(facts, chinese));
+        missing.removeIf(d -> d.matches("[0-9]+") && chinese.matches("(?s)(.*[^0-9])?" + d + "([^0-9].*)?"));   // 晚上11点 counts as 23 above, but 夜11時 says 11
         // 一人 / 1人 / 一品 come out as 每人, 每位, 一种: a one in words is not a lost number
         if (chinese.matches("(?s).*[每一单].*")) missing.removeIf("1"::equals);
         return missing;

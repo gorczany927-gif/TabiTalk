@@ -37,7 +37,7 @@ public final class ChineseCheck {
     }
 
     private static final Pattern DOUBLED = Pattern.compile("([\\p{IsHan}]{2,6})\\1(?![\\p{IsHan}]?\\1)");
-    private static final Pattern SIDE_TWICE = Pattern.compile("([内外上下里中前后])\\1(?!班|车|楼|级)");
+    private static final Pattern SIDE_TWICE = Pattern.compile("([内外里中])\\1");
     private static final Pattern HOUR = Pattern.compile("(?<![0-9])([01]?[0-9]|2[0-4])时(?!间|限|段|长|候|速|区|常|刻)");
 
     /** Mends what needs no thinking. */
@@ -61,7 +61,7 @@ public final class ChineseCheck {
 
     private static final Pattern KANA = Pattern.compile("[ぁ-ゖ]{1,}|[ァ-ヺー]{2,}");
     private static final Pattern CUT_OFF = Pattern.compile("(请勿|请|因此|所以|但是|如果|关于|以及|或者|并且|，|、|：)[。！.]?$");
-    private static final Pattern JA_NO = Pattern.compile("ません(?!か|でしょうか)|ないで(?!しょう)|なく(?!て(は|も))|できかね|いたしかね|かねます|禁止|不可|ご遠慮|お控え|お断り|以外|でないと|なければ|ないと|だけ|のみ|限り|まで|無し|なし(?!ゃ)|ダメ|だめ|無理");
+    private static final Pattern JA_NO = Pattern.compile("ません(?!か|でしょうか)|ないで(?!しょう)|なく(?!て(は|も))|できかね|いたしかね|かねます|禁止|不可|ご遠慮|お控え|お断り|以外|でないと|なければ|ないと|のみ|限り|無し|なし(?!ゃ)|ダメ|だめ|無理");
     private static final Pattern ZH_NO = Pattern.compile("不|没|无|未|勿|别|禁|谢绝|以外|除|只|仅|限|拒|否则|才|免|停|难以|缺|非|之前|为止|到|空|少|错|差|满|完|售罄|结束|取消|避免|谨慎|少量|请.{0,4}后");
 
     /** What is wrong with a Chinese translation, or null: a second try is worth it. */

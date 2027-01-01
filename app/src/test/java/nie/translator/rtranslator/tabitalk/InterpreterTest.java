@@ -62,6 +62,12 @@ public class InterpreterTest {
         assertEquals("下午开门。（没把握：原文里的数字 15）", never.translate("15時に開きます。", "jpn", "zho", null, null));
     }
 
+    @Test public void noNumberIsMissing() {
+        for (String[] x : new String[][]{{"夜11時を過ぎますと", "晚上11点以后"}, {"午後3時です", "15点"}, {"お一人様", "每位"}, {"2割引です", "打8折"}})
+            assertEquals(x[0], new ArrayList<String>(), Interpreter.missingNumbers(x[0], x[1]));
+        assertEquals(Arrays.asList("11"), Interpreter.missingNumbers("11番線です", "在111号站台"));
+    }
+
     @Test public void earlierTurnsGoWithShortSentencesOnly() throws Exception {
         long[] now = {0};
         Turns turns = new Turns(() -> now[0]);
@@ -125,6 +131,16 @@ public class InterpreterTest {
         assertFalse(f.exists());
     }
 
+    @Test public void aDoubtfulAnswerIsNotKeptForNextTime() throws Exception {
+        File f = new File(folder.getRoot(), "translations.tsv");
+        Interpreter it = with(a -> { a.sure = 0.4f; return "奇怪的菜"; }, new TranslationStore(f, "80"));
+        it.translate("ふしぎ焼き", "jpn", "zho", null, null);
+        assertEquals(0.4f, it.sureOf("ふしぎ焼き"), 0);
+        assertEquals(0, new TranslationStore(f, "80").size());
+        with(a -> "3万円です。", new TranslationStore(f, "80")).translate("要5万日元。", "zho", "jpn", null, null);     // FactCheck objects
+        assertEquals(0, new TranslationStore(f, "80").size());
+    }
+
     @Test public void aBrokenStoreIsNoHarm() throws Exception {
         File f = folder.newFile();
         Files.write(f.toPath(), new byte[]{'#', '8', '0', '\n', (byte) 0xff, (byte) 0xfe, '\t', 'x', '\n'});
@@ -143,6 +159,9 @@ public class InterpreterTest {
         assertEquals("请在16点20分前出发。", ChineseCheck.mend("16時20分までに", "請在16时20分前出发。"));
         assertEquals("请注意", ChineseCheck.mend("ご注意", "请注意请注意"));
         assertEquals("考虑考虑", ChineseCheck.mend("考えて", "考虑考虑"));
+        for (String t : new String[]{"下下周三见", "上上个月", "还有下下站"}) assertEquals(t, ChineseCheck.mend("", t));
+        assertNull(ChineseCheck.wrong("空港までお願いします", "请送我去机场"));
+        assertNull(ChineseCheck.wrong("20時まで営業", "营业至晚上8点"));
         assertEquals("时限24小时", ChineseCheck.mend("", "时限24小时"));
         assertEquals("否定", ChineseCheck.wrong("ここには入れませんので", "这里可以进入"));
         assertEquals("假名", ChineseCheck.wrong("お手洗い", "おてあらい"));

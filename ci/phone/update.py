@@ -7,7 +7,7 @@ F = f"/data/data/{PKG}/files"
 def files():
     """Every model file with its size, except what is rewritten while the app runs."""
     out = sh(f"cd {F} && find . -type f -size +200k -exec stat -c '%s %n' {{}} +", timeout=120)
-    return {l.split(" ", 1)[1]: int(l.split(" ", 1)[0]) for l in out.split("\n") if re.match(r"\d+ \./", l)}
+    return {l.split(" ", 1)[1]: int(l.split(" ", 1)[0]) for l in out.split("\n") if re.match(r"\d+ \./", l) and not re.search(r"_g\d+\.onnx$", l)}   # the graphs come with the app and are replaced
 
 
 def texts(): return " ".join(n.text for n in dump())

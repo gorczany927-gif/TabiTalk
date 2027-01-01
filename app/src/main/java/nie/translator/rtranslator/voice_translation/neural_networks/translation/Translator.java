@@ -352,18 +352,32 @@ public class Translator extends NeuralNetworkApi {
 
     /** Several short texts, four at a time. The memory for it is given back at the end. */
     public void translateNow(List<Ask> asks, HyRunner.Each each) throws Exception {
-        if (asks.isEmpty()) return;
-        hyLock.lockInterruptibly();
-        try {
-            HyRunner r = runner(asks.get(0).to);
-            for (Ask a : asks) name(a);
+        List<Integer> left = new java.util.ArrayList<>();
+        for (int i = 0; i < asks.size(); i++) left.add(i);
+        boolean[] stopped = {false};
+        while (!left.isEmpty() && !stopped[0]) {
+            List<Ask> now = new java.util.ArrayList<>();
+            final List<Integer> which = left;
+            for (int i : which) { name(asks.get(i)); now.add(asks.get(i)); }
+            boolean[] done = new boolean[now.size()];
+            hyLock.lockInterruptibly();
             try {
-                r.translateAll(asks, each);
+                HyRunner r = runner(now.get(0).to);
+                try {
+                    r.translateAll(now, new HyRunner.Each() {
+                        @Override public boolean done(int k, Ask a) { done[k] = true; return !(stopped[0] = !each.done(which.get(k), a)); }
+                        // a sentence of 收听 or 对话 does not wait for a whole menu
+                        @Override public boolean goOn() { return !hyLock.hasQueuedThreads(); }
+                    });
+                } finally {
+                    r.release();
+                }
             } finally {
-                r.release();
+                hyLock.unlock();
             }
-        } finally {
-            hyLock.unlock();
+            left = new java.util.ArrayList<>();
+            for (int k = 0; k < done.length; k++) if (!done[k]) left.add(which.get(k));
+            if (left.size() == which.size()) throw new IllegalStateException("nothing done");      // the caller then goes one by one
         }
     }
 

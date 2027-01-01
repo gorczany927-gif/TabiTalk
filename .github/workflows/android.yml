@@ -70,6 +70,25 @@ jobs:
           sys.exit(len(differ) > 6)       # the sums are rounded in another order: a word may differ now and then
           X
 
+      - name: Other people's words in front do no harm (gate); how long one waits, v1.0.59 and now (report)
+        if: matrix.model == 'new'
+        run: |
+          set -eo pipefail
+          W="$RUNNER_TEMP/mt"; B=ci/blind8/sets
+          JOPT=-Dunrelated=true ci/blind8/run.sh new "$W" "$W/out" $B/ja_t.tsv $B/zh_t.tsv
+          python3 ci/blind8/score.py "$W/out" $(cat ci/blind8/least_unrelated.txt) | tee "$W/more.log"
+          git fetch -q --depth=1 origin refs/tags/v1.0.59:refs/tags/v1.0.59; mkdir -p "$W/old" "$W/oldcls"
+          git archive v1.0.59 app/src/main/java app/src/main/assets/hy/hymt3.onnx | tar x -C "$W/old"; cp "$W/old/app/src/main/assets/hy/hymt3.onnx" "$W/new/before.onnx"
+          export LC_ALL=C.UTF-8; CP=$(ls "$W"/jar/*.jar | tr '\n' ':')
+          sed 's/ else AppEval.talk.*//' ci/blind8/Speed.java > "$W/old/Speed.java"
+          javac -encoding UTF-8 -nowarn -d "$W/oldcls" -cp "$CP" -sourcepath "$W/old/app/src/main/java:ci/blind8/stub" "$W/old/Speed.java"
+          javac -encoding UTF-8 -nowarn -d "$W/cls" -cp "$CP" -sourcepath app/src/main/java:ci/blind8/stub ci/blind8/Speed.java ci/blind8/AppEval.java
+          gcc -shared -fPIC -o "$W/asphone.so" ci/hymt3/asphone.c -ldl       # only the instructions the phone has
+          P=nie.translator.rtranslator.tabitalk.Speed
+          { LD_PRELOAD="$W/asphone.so" java -Dstdout.encoding=UTF-8 -cp "$CP$W/oldcls" $P "$W/new/before.onnx" "$W/new/tokenizer.json" before
+            LD_PRELOAD="$W/asphone.so" java -Dstdout.encoding=UTF-8 -cp "$CP$W/cls" $P "$W/new/graph.onnx" "$W/new/tokenizer.json" now app/src/main/assets; } 2>/dev/null | tee -a "$W/more.log"
+          { echo "### 别人的话不添乱；要等多久"; echo '```'; cat "$W/more.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   # What needs no model: rules on things the readers and recognisers wrote before.
   kept-gate:
     runs-on: ubuntu-latest

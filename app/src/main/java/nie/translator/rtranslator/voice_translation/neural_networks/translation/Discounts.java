@@ -31,8 +31,10 @@ public final class Discounts {
     private Discounts() { }
 
     private static final String N = "一二三四五六七八九";
-    private static final Pattern WARI = Pattern.compile("([1-9１-９一二三四五六七八九])\\s*割(?:([1-9１-９一二三四五六七八九])\\s*分)?\\s*(引き|引|びき|オフ|ＯＦＦ|OFF|off|増し|増|負担|還元|ポイント還元)?");
-    private static final Pattern PERCENT = Pattern.compile("([0-9０-９]{1,2})\\s*(?:%|％|パーセント|ﾊﾟｰｾﾝﾄ)\\s*(ポイント還元|ポイント|還元|割引|引き|引|びき|オフ|ＯＦＦ|OFF|off|増し|増)");
+    private static final Pattern WARI = Pattern.compile("(?<![0-9０-９.．〜～~])([1-9１-９一二三四五六七八九])\\s*割(?:([1-9１-９一二三四五六七八九])\\s*分)?\\s*(引き|引|びき|オフ|ＯＦＦ|OFF|off|増し|増|負担|還元|ポイント還元)?(?!量)");
+    private static final Pattern PERCENT = Pattern.compile("(?<![0-9０-９.．])([0-9０-９]{1,2})\\s*(?:%|％|パーセント|ﾊﾟｰｾﾝﾄ)\\s*(ポイント還元|ポイント|還元|割引|引き|引|びき|オフ|ＯＦＦ|OFF|off|増し|増(?!量))");
+    /** 糖質50%オフ: less of it, not cheaper. */
+    private static final Pattern LESS_OF = Pattern.compile("(糖質|糖類|糖分|カロリー|塩分|食塩|脂質|脂肪|プリン体|カフェイン|アルコール|減塩)\\s*$");
     private static final Pattern ZHE = Pattern.compile("(?<![0-9.])([1-9一二三四五六七八九])(?:([0-9一二三四五六七八九])|\\.([0-9]))?折(?![叠扣断磨回返腾])");
 
     private static int digit(String c) {
@@ -49,10 +51,11 @@ public final class Discounts {
         Map<String, String> out = new LinkedHashMap<>();
         Matcher m = WARI.matcher(text);
         while (m.find()) {
+            if (LESS_OF.matcher(text.substring(0, m.start())).find()) continue;
             int p = digit(m.group(1)) * 10 + digit(m.group(2));
             String kind = m.group(3);
             if (kind == null) {
-                if (m.end() < text.length() && "り合勘高安にれっ".indexOf(text.charAt(m.end())) >= 0) continue;   // 割り勘, 割合
+                if (m.end() < text.length() && "り合勘高安にれっ増".indexOf(text.charAt(m.end())) >= 0) continue;   // 割り勘, 割合
                 out.put(m.group(), p % 10 == 0 ? N.charAt(p / 10 - 1) + "成" : p + "%");
             } else if (kind.startsWith("増")) out.put(m.group(), "加价" + p + "%");
             else if (kind.equals("負担")) out.put(m.group(), "自付" + p + "%");
@@ -61,6 +64,7 @@ public final class Discounts {
         }
         m = PERCENT.matcher(text);
         while (m.find()) {
+            if (LESS_OF.matcher(text.substring(0, m.start())).find()) continue;
             int p = 0;
             for (char c : m.group(1).toCharArray()) p = p * 10 + Character.getNumericValue(c);
             if (p <= 0 || p >= 100) continue;
@@ -96,7 +100,10 @@ public final class Discounts {
         String r = right.get(0);
         if (chinese.contains(r)) return chinese;
         Matcher m = ANY_ZHE.matcher(chinese);
-        if (m.find()) return m.replaceAll(r);
+        if (m.find()) {
+            int at = m.start(), end = m.end();
+            return m.find() ? chinese : chinese.substring(0, at) + r + chinese.substring(end);      // 五折到七折 is a range: left alone
+        }
         m = PERCENT_OFF.matcher(chinese);
         if (m.find()) {
             String p = m.group(1) != null ? m.group(1) : m.group(2);

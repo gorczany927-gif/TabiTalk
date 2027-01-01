@@ -42,6 +42,8 @@ public final class HyRunner implements AutoCloseable {
     public interface Each {
         /** Text {@code index} has its answer. Return false to stop the rest. */
         boolean done(int index, Ask ask);
+        /** False when somebody else needs the model: texts not begun yet stay without an answer. */
+        default boolean goOn() { return true; }
     }
 
     static final String BEGIN = "<｜hy_begin▁of▁sentence｜><｜hy_User｜>", END = "<｜hy_Assistant｜>";
@@ -110,16 +112,21 @@ public final class HyRunner implements AutoCloseable {
         Thread me = Thread.currentThread();
         boolean[] stopped = {false};
         model.wantSure = sure;
-        model.generateAll(jobs, (k, job) -> {
-            Ask a = asks.get(which.get(k));
-            a.sure = job.sure;
-            a.answer = words.decode(job.answer).trim();
-            if (!each.done(which.get(k), a)) stopped[0] = true;
-            return !stopped[0] && !me.isInterrupted();
+        model.generateAll(jobs, new HyFast.OnJob() {
+            @Override public boolean done(int k, HyFast.Job job) {
+                Ask a = asks.get(which.get(k));
+                a.sure = job.sure;
+                a.answer = words.decode(job.answer).trim();
+                if (!each.done(which.get(k), a)) stopped[0] = true;
+                return !stopped[0] && !me.isInterrupted();
+            }
+            @Override public boolean goOn() { return each.goOn(); }
         });
         if (me.isInterrupted()) throw new InterruptedException();
+        boolean first = jobs.isEmpty();
         for (int i : alone) {
-            if (stopped[0]) return;
+            if (stopped[0] || !first && !each.goOn()) return;
+            first = false;
             translate(asks.get(i), null);
             if (!each.done(i, asks.get(i))) return;
         }

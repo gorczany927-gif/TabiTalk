@@ -149,6 +149,7 @@ public final class MenuEngine implements TranslationBatch.Many {
         if (out.isEmpty()) return false;
         StringBuilder more = new StringBuilder(source);             // 2割引 may say 8折
         for (String d : nie.translator.rtranslator.voice_translation.neural_networks.translation.Discounts.inJapanese(source).values()) more.append(d);
+        for (char c : source.toCharArray()) { int d = "〇一二三四五六七八九十".indexOf(c); if (d >= 0) more.append(d); }   // 三種 may say 3种
         String srcDigits = more.toString().replaceAll("[^0-9]", "");
         String outDigits = out.replaceAll("[^0-9]", "");
         for (char c : outDigits.toCharArray()) if (srcDigits.indexOf(c) < 0) return false;

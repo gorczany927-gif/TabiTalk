@@ -1,1 +1,1 @@
-critical:66 zh_ja:25 critical_heldout scenes_ja_zh scenes_zh_ja scenes2_ja_zh scenes2_zh_ja spoken_zh_ja spoken2_zh_ja ja_t zh_t dlg_ja_t dlg_zh_t notice_t names_t
+critical:59 zh_ja:24 critical_heldout scenes_ja_zh scenes_zh_ja scenes2_ja_zh scenes2_zh_ja spoken_zh_ja spoken2_zh_ja ja_t zh_t dlg_ja_t dlg_zh_t notice_t names_t

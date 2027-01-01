@@ -13,6 +13,7 @@ import nie.translator.rtranslator.voice_translation.neural_networks.translation.
  * The app's own translation, on a computer: Interpreter, MenuEngine, HyRunner and HyFast are the classes of the app, only the phone is missing.
  * usage: AppEval assets graph.onnx tokenizer.json out-dir new|old set.tsv...   (source \t facts \t reference \t context turns "JA:… || ZH:…")
  * The name of a set says what it is: ja…, notice…: Japanese to Chinese; zh…: Chinese to Japanese; names…: lines of a photograph; dlg_…: the last turn of a dialogue.
+ * -Dunrelated=true puts other people's words in front of every single sentence (the result goes to <set>_unrelated): they must do no harm.
  * Writes out-dir/<set>.out: source \t facts \t translation \t milliseconds.
  */
 public class AppEval {
@@ -38,11 +39,49 @@ public class AppEval {
         }, ja, zh, menu, null);
     }
 
+    private static final String[][] UNRELATED = {
+        {"请给我两个人的座位。", "二人の席をお願いします。"}, {"这个可以免税吗？", "これは免税になりますか？"}, {"现在在下雨，请小心脚下。", "雨が降っていますので、足元にご注意ください。"},
+        {"我们的末班车是23点40分。", "終電は23時40分です。"}, {"这道菜里有花生吗？", "この料理にピーナッツは入っていますか？"}, {"行李可以寄存到晚上8点。", "お荷物は夜8時までお預かりできます。"},
+    };
+
+    /** The conversation of Speed as the app holds it: the beginning is read while the person speaks, earlier turns go along. */
+    static void talk(String graph, String tokenizer, String assets, String[][] talk, List<String> menu) throws Exception {
+        HyRunner r = open(graph, tokenizer, 4);
+        long first = 0, all = 0, ahead = 0;
+        for (int round = 0; round < 3; round++) {
+            Interpreter it = interpreter(assets, r, "new");        // nothing remembered
+            Turns turns = new Turns(() -> 0);
+            first = all = ahead = 0;
+            for (String[] t : talk) {
+                boolean zh = t[0].equals("zh");
+                String from = zh ? "zho" : "jpn", to = zh ? "jpn" : "zho";
+                long t0 = System.nanoTime();
+                r.warm(Interpreter.ahead(from, to, turns));
+                long t1 = System.nanoTime();
+                long[] seen = {0};
+                String out = it.translate(t[1], from, to, turns, x -> { if (seen[0] == 0) seen[0] = System.nanoTime(); return true; });
+                long t2 = System.nanoTime();
+                ahead += t1 - t0; first += (seen[0] == 0 ? t2 : seen[0]) - t1; all += t2 - t1;
+                if (round == 2) System.out.println("   " + t[1] + " → " + out);
+                if (zh) it.translate(out, "jpn", "zho", null, null);
+                turns.add(zh ? t[1] : out, zh ? out : t[1]);
+            }
+        }
+        Interpreter it = interpreter(assets, r, "new");
+        long t0 = System.nanoTime();
+        List<Ask> asks = new ArrayList<>();
+        for (String m : menu) asks.add(new Ask(m, "jpn", "zho"));
+        r.translateAll(asks, (i, x) -> true);
+        long n = talk.length * 1_000_000L;
+        System.out.printf("now: first word after %d ms, sentence after %d ms, done while the person speaks %d ms; %d menu lines %.1f s%n", first / n, all / n, ahead / n, menu.size(), (System.nanoTime() - t0) / 1e9);
+        r.close();
+    }
+
     public static void main(String[] a) throws Exception {
         HyRunner r = open(a[1], a[2], Integer.getInteger("threads", 4));
         Interpreter it = interpreter(a[0], r, a[4]);
         MenuDictionary menu = new MenuDictionary(new FileInputStream(a[0] + "/menu/ja_zh.tsv"));
-        boolean together = !Boolean.getBoolean("single");
+        boolean together = !Boolean.getBoolean("single"), unrelated = Boolean.getBoolean("unrelated");
         for (String f : Arrays.copyOfRange(a, 5, a.length)) {
             String set = Paths.get(f).getFileName().toString().replace(".tsv", "");
             List<String[]> rows = new ArrayList<>();
@@ -75,6 +114,15 @@ public class AppEval {
                     out[i] = it.translate(x[0], from, to, turns, null);
                     ms[i] = (System.nanoTime() - s) / 1_000_000;
                 }
+            } else if (unrelated) {
+                for (int i = 0; i < out.length; i++) {
+                    Turns turns = new Turns(() -> 0);
+                    turns.add(UNRELATED[i % UNRELATED.length][0], UNRELATED[i % UNRELATED.length][1]);
+                    turns.add(UNRELATED[(i + 1) % UNRELATED.length][0], UNRELATED[(i + 1) % UNRELATED.length][1]);
+                    long s = System.nanoTime();
+                    out[i] = it.translate(rows.get(i)[0], from, to, turns, null);
+                    ms[i] = (System.nanoTime() - s) / 1_000_000;
+                }
             } else if (together) {
                 List<String> texts = new ArrayList<>();
                 for (String[] x : rows) texts.add(x[0]);
@@ -82,7 +130,7 @@ public class AppEval {
             } else {
                 for (int i = 0; i < out.length; i++) { long s = System.nanoTime(); out[i] = it.translate(rows.get(i)[0], from, to, null, null); ms[i] = (System.nanoTime() - s) / 1_000_000; }
             }
-            try (PrintWriter w = new PrintWriter(a[3] + "/" + set + ".out", "UTF-8")) {
+            try (PrintWriter w = new PrintWriter(a[3] + "/" + set + (unrelated ? "_unrelated" : "") + ".out", "UTF-8")) {
                 for (int i = 0; i < out.length; i++) w.println(rows.get(i)[0] + "\t" + (rows.get(i).length > 1 ? rows.get(i)[1] : "") + "\t" + String.valueOf(out[i]).replace("\n", " ") + "\t" + ms[i]);
             }
             System.out.println(set + ": " + out.length + " texts in " + (System.nanoTime() - t0) / 1_000_000 + " ms");

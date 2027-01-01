@@ -415,7 +415,7 @@ public final class TravelGlossary {
                 if (!isKatakana(before) && !isKatakana(after)) return true;
             } else {
                 // 出たら, 見たら: after a kanji a short hiragana word is the ending of a verb
-                boolean start = !isHiragana(before) && !(term.length() <= 2 && before >= '一' && before <= '鿿') || "のとやはがをにもでか".indexOf(before) >= 0;
+                boolean start = !isHiragana(before) && !(term.length() <= 2 && before >= '一' && before <= '鿿') || "のとやはがをにもでか".indexOf(before) >= 0 || term.length() >= 3 && "たいな".indexOf(before) >= 0;
                 boolean end = !isHiragana(after) || "のとやはをにもで".indexOf(after) >= 0 || term.length() >= 4 || term.length() == 3 && "かなだじ".indexOf(after) >= 0;
                 if (start && end) return true;
             }
