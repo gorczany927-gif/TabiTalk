@@ -175,7 +175,6 @@ public final class FactCheck {
         {"大使馆", "大使館"}, {"领事馆", "領事館"}, {"怀孕|孕妇", "妊娠|妊婦|マタニティ"}, {"救命", "助け"}, {"护照", "パスポート|旅券"}};
     private static final Pattern[][] IN_NEED_P = new Pattern[IN_NEED.length][];
     static { for (int i = 0; i < IN_NEED.length; i++) IN_NEED_P[i] = new Pattern[]{Pattern.compile(IN_NEED[i][0]), Pattern.compile(IN_NEED[i][1])}; }
-    @androidx.annotation.Nullable
     static String lostInNeed(String chinese, String japanese) {
         for (Pattern[] p : IN_NEED_P) { Matcher m = p[0].matcher(chinese); if (m.find() && !p[1].matcher(japanese).find()) return m.group(); }
         return null;

@@ -389,7 +389,7 @@ public final class TravelGlossary {
         candidates.sort((a, b) -> b[0].length() - a[0].length());
         for (String[] entry : candidates) {
             if (result.size() >= 6) break;
-            if (NOT_IN_SENTENCES.contains(entry[0]) || modelKnowsPlainWords && table == JA_ALL && PLAIN.contains(entry[0])
+            if (NOT_IN_SENTENCES.contains(entry[0]) || modelKnowsPlainWords && (table == JA_ALL ? PLAIN.contains(entry[0]) || KnownWords.JA.contains(entry[0]) : KnownWords.ZH.contains(entry[0]))
                     || !text.contains(entry[0]) || !isFirst(entry) && !standsAlone(text, entry[0])) {
                 continue;
             }

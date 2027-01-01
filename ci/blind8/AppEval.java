@@ -33,11 +33,14 @@ public class AppEval {
         TravelGlossary.extraJaZh = menu::entriesIn;
         TravelGlossary.modelKnowsPlainWords = name.equals("new");
         return new Interpreter(new Interpreter.Model() {
-            @Override public String run(Ask a, HyRunner.Partial p) throws InterruptedException { try { return r.translate(a, p); } catch (InterruptedException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); } }
-            @Override public void runAll(List<Ask> a, HyRunner.Each e) throws InterruptedException { try { r.translateAll(a, e); } catch (InterruptedException x) { throw x; } catch (Exception x) { throw new RuntimeException(x); } }
+            @Override public String run(Ask a, HyRunner.Partial p) throws InterruptedException { if (BARE) a.noHints = true; try { return r.translate(a, p); } catch (InterruptedException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); } }
+            @Override public void runAll(List<Ask> a, HyRunner.Each e) throws InterruptedException { if (BARE) for (Ask x : a) x.noHints = true; try { r.translateAll(a, e); } catch (InterruptedException x) { throw x; } catch (Exception x) { throw new RuntimeException(x); } }
             @Override public String name() { return name; }
         }, ja, zh, menu, null);
     }
+
+    /** -Dbare=true: no word hints at all, to see which ones the model needs (ci/blind8/words/keep.py). */
+    private static final boolean BARE = Boolean.getBoolean("bare");
 
     private static final String[][] UNRELATED = {
         {"请给我两个人的座位。", "二人の席をお願いします。"}, {"这个可以免税吗？", "これは免税になりますか？"}, {"现在在下雨，请小心脚下。", "雨が降っていますので、足元にご注意ください。"},
