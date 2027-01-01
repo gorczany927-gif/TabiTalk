@@ -55,6 +55,7 @@ public final class ChineseCheck {
         while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement(m.group(1).length() >= 3 ? m.group(1) : m.group()));   // 考虑考虑 is fine, 请注意请注意 is not
         z = m.appendTail(out).toString();
         z = HOUR.matcher(z).replaceAll("$1点");                    // 16时20分 → 16点20分
+        z = z.replaceAll("(?<=[0-9])[ ]?[円圆](?![形圈环])", "日元");
         z = z.replace("。。", "。").replace("，，", "，").replace("，。", "。").replace("请请", "请").replace("日元日元", "日元").replace("日元元", "日元");
         return nie.translator.rtranslator.voice_translation.neural_networks.translation.Discounts.mend(japanese, z);
     }

@@ -29,7 +29,9 @@ public final class SpokenJapanese {
     private SpokenJapanese() { }
 
     private static final List<Object[]> RULES = new ArrayList<>();
-    private static void rule(String from, String to) { RULES.add(new Object[]{Pattern.compile(from), to}); }
+    private static void rule(String from, String to) {
+        try { RULES.add(new Object[]{Pattern.compile(from), to}); } catch (java.util.regex.PatternSyntaxException refusedByAndroid) { /* see ci/icu_patterns.py */ }
+    }
 
     static {
         rule("くださ[ーあぁ]+い", "ください");

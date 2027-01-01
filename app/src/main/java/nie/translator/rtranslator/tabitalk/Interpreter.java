@@ -129,7 +129,7 @@ public final class Interpreter {
         if (known != null) return known;
         Ask ask = new Ask(text, from, to).context(context);
         ask.wantSure = isName(text, from);
-        String out = model.run(ask, partial == null ? null : t -> partial.onText(tidy(t, to, false)));
+        String out = model.run(ask, partial == null ? null : t -> partial.onText(tidy(text, t, to, false)));
         if (out == null) return null;
         if (ask.wantSure) sureness.put(text, ask.sure);
         out = checked(ask, out, before, partial);
@@ -162,7 +162,7 @@ public final class Interpreter {
         model.runAll(asks, (k, a) -> {
             seen[k] = true;
             if (a.wantSure) sureness.put(a.text, a.sure);
-            String out = a.answer == null ? null : tidy(mended(a, a.answer), a.to, true);
+            String out = a.answer == null ? null : tidy(a.text, mended(a, a.answer), a.to, true);
             if (out != null && objection(a, out) != null) { again.add(k); return true; }
             if (out != null) remember(key(a.text, from, to, ""), out, sound(a, out));
             if (!each.found(which.get(k), out)) stopped[0] = true;
@@ -200,7 +200,7 @@ public final class Interpreter {
     /** Null when {@code partial} says that nobody waits for it any more. */
     @Nullable
     private String checked(Ask a, String raw, @Nullable Turns before, @Nullable HyRunner.Partial partial) throws InterruptedException {
-        String out = tidy(mended(a, raw), a.to, true), wrong = objection(a, out);
+        String out = tidy(a.text, mended(a, raw), a.to, true), wrong = objection(a, out);
         boolean repeats = before != null && !a.context.isEmpty() && before.repeats(a.text, out);   // it translated what was said before instead
         if (wrong != null || repeats) {
             for (Ask second : otherWays(a, "数字".equals(wrong))) {
@@ -209,7 +209,7 @@ public final class Interpreter {
                 String t = model.run(second, partial == null ? null : x -> !(stopped[0] = !partial.onText(shown)));
                 if (stopped[0]) return null;
                 if (t == null) continue;
-                t = tidy(mended(a, t), a.to, true);
+                t = tidy(a.text, mended(a, t), a.to, true);
                 String w = objection(a, t);
                 if (w == null && !(before != null && before.repeats(a.text, t))) { out = t; wrong = null; break; }
                 if (repeats || "数字".equals(wrong) && missingNumbers(a.text, t).size() < missingNumbers(a.text, out).size()) { out = t; wrong = w; repeats = false; }
@@ -257,6 +257,15 @@ public final class Interpreter {
     private static final Pattern GAP_IN_CHINESE = Pattern.compile("(?<=[\\p{IsHan}，。、！？（）：；“”])[ \u3000]+(?=[\\p{IsHan}，。、！？（）：；“”])");
 
     /** Small slips of the model that a rule can mend without touching the meaning. */
+    static String tidy(String source, String out, String to, boolean whole) {
+        // 关系者以外立入禁止 この先は…: two lines of a sign stay two
+        String gap = isZh(to) && GAP_OF_LINES.matcher(source.trim()).find() && GAP_IN_CHINESE.matcher(out.trim()).find() ? out.trim() : null;
+        String s = tidy(out, to, whole);
+        return gap == null ? s : gap.replace("请请", "请");
+    }
+
+    private static final Pattern GAP_OF_LINES = Pattern.compile("[^\\x00-\\x7F][ \u3000]+[^\\x00-\\x7F]");
+
     static String tidy(String out, String to, boolean whole) {
         String s = out.trim();
         if (isZh(to)) {

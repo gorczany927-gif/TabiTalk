@@ -57,6 +57,12 @@ jobs:
           python3 ci/blind8/score.py "$W/out" -v $(cat ci/blind8/least_$M.txt) | tee "$W/score.log"; rc=${PIPESTATUS[0]}
           { echo "### 翻译检查（$M）"; echo '```'; cat "$W/score.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" != "0" ]; then echo "::error title=翻译检查没通过（$M）::$(grep -h 'TOO FEW' "$W/score.log" | tr '\n' ' ')"; exit 1; fi
+      - name: Android takes every regular expression (gate)
+        if: matrix.model == 'new'
+        run: |
+          W="$RUNNER_TEMP/mt"; export LC_ALL=C.UTF-8; mkdir -p "$W/pd"; javac -encoding UTF-8 -d "$W/pd" ci/PatternDump.java
+          java -Dstdout.encoding=UTF-8 -cp "$(ls "$W"/jar/*.jar | tr '\n' ':')$W/pd:$W/cls" PatternDump "$W/cls" 2>/dev/null | python3 ci/icu_patterns.py app/src/main/java/nie/translator/rtranslator
+
       - name: Several lines at once say the same as one at a time (gate)
         if: matrix.model == 'new'
         run: |

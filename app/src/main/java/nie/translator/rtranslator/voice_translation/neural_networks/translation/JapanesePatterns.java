@@ -34,7 +34,9 @@ final class JapanesePatterns {
     }
     private static final List<P> ALL = new ArrayList<>();
     private static void p(String from, String to) { p(from, to, null, null); }
-    private static void p(String from, String to, String with, String not) { ALL.add(new P(from, to, with, not)); }
+    private static void p(String from, String to, String with, String not) {
+        try { ALL.add(new P(from, to, with, not)); } catch (java.util.regex.PatternSyntaxException refusedByAndroid) { /* see ci/icu_patterns.py */ }
+    }
 
     /** What a text about ingredients looks like. */
     static final String INGREDIENTS = "アレルギ|アレルゲン|含み|含ま|含む|含有|混入|原材料|原料|特定原材料|使用して|成分";
@@ -45,7 +47,7 @@ final class JapanesePatterns {
         p("([0-9]+)(?:歳|才)未満", "未满$1岁");
         p("([0-9]+)(?:cm|㎝|センチ)未満", "不到$1厘米");
         p("([0-9]+)個買うと([0-9]+)個(?:無料|サービス|プレゼント|タダ)", "买$1送$2");
-        p("([0-9]+)点(?=(?:以上|で|まで|限り|のみ|お買い|買|セット|ずつ|以内|を?お?持ち|ご試着|試着))", "$1件", "買|引|割|限|試着|商品|衣|お一人|購入|会計|品|OFF|オフ", "ポイント|得点|ゴール|満点|点数|スコア");
+        p("([2-9]|[1-9][0-9]+)点(?=(?:以上|で|まで|限り|のみ|お買い|買|セット|ずつ|以内|を?お?持ち|ご試着|試着))", "$1件", "買|引|割|限|試着|商品|衣|お一人|購入|会計|品|OFF|オフ", "ポイント|得点|ゴール|満点|点数|スコア");
         p("最後の(?:一|1)点", "最后一件");
         p("([SMLX]{2,3})サイズ", "$1号");
         // time
@@ -63,7 +65,7 @@ final class JapanesePatterns {
         p("お渡し(?:いた)?します", "我们会交给您");
         p("お持ち(?:いた)?します", "我给您拿来");
         p("お調べ(?:いた)?します", "我来查一下");
-        p("お付けしますか|おつけしますか", "需要吗");
+        p("お付けしますか|おつけしますか", "需要吗", null, "何|いく|どちら");
         p("お客様からご案内", "先接待这些顾客");
         // places and instructions
         p("出口から(?:降り|下り|おり)", "从出口下去");

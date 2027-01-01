@@ -38,8 +38,14 @@ public final class SpokenChinese {
     }
 
     private static final List<Rule> RULES = new ArrayList<>();
-    private static void rule(String from, String to) { RULES.add(new Rule(from, to, null, null)); }
-    private static void rule(String from, String to, String onlyWith, String notWith) { RULES.add(new Rule(from, to, onlyWith, notWith)); }
+    private static void rule(String from, String to) { rule(from, to, null, null); }
+    private static void rule(String from, String to, String onlyWith, String notWith) {
+        try {
+            RULES.add(new Rule(from, to, onlyWith, notWith));
+        } catch (java.util.regex.PatternSyntaxException e) {
+            // Android's own reader of expressions refuses some that Java takes (ci/icu_patterns.py finds them): one rule less, not no translation
+        }
+    }
 
     private static final String END = "(?=$|[，。！？,.!?、 ])";
 
@@ -53,7 +59,7 @@ public final class SpokenChinese {
         rule("甭", "不用");
         rule("(?<![A-Za-z])俺们?", "我们", "俺们", null);
         rule("俺", "我");
-        rule("(?<=[这那菜东西价天水药路人包味]|得|儿)?(贼|忒|倍儿|老)(?=(好吃|好看|贵|远|辣|咸|甜|冷|热|多人|便宜|大了|难))", "非常");
+        rule("(贼|忒|倍儿|老)(?=(好吃|好看|贵|远|辣|咸|甜|冷|热|多人|便宜|大了|难))", "非常");
         rule("(?<![0-9])(俩)(?=人|$|[，。！？的都])", "两个");
         rule("(?<=[我你他她]|^)订的时候", "预约的时候", "房|酒店|付|钱|票|位", null);
         rule("(?<=[在回进到])屋(里头?|子里?)", "房间里");
@@ -65,8 +71,8 @@ public final class SpokenChinese {
         rule("(劳驾|借光|劳烦)(您|你)?[，,]?", "不好意思，");
         rule("搭(把|个)手|帮(把|个)手", "帮个忙");
         // calling someone: in Japanese nobody is called "boss" or "master"
-        rule("^(老板娘?|师傅|服务员|小哥哥?|大哥|大姐|小姐姐?|阿姨|大叔|大爷|大妈|美女|帅哥|姐姐?|哥们儿?|掌柜的?|前台)[，,！! ]+", "不好意思，");
-        rule("^(老板娘?|师傅|服务员|小姐姐|美女|帅哥)(?=(请|麻烦|给|来|这|我|能|可以|有|买单|结账|再|您))", "不好意思，");
+        rule("^(老板娘?|师傅|小哥哥?|大哥|大姐|小姐姐?|阿姨|大叔|大爷|大妈|美女|帅哥|姐姐?|哥们儿?|掌柜的?|前台)[，,！! ]+", "不好意思，");
+        rule("^(老板娘?|师傅|小姐姐|美女|帅哥)(?=(请|麻烦|给|来|这|我|能|可以|有|买单|结账|再|您))", "不好意思，");
         // later, not "turn the head" and certainly not hair
         rule("回头(儿)?(?=(我|您|你|咱|他|她|再|把|给|跟|告诉|发|寄|联系|说|来|见|找|加|传|打|问|等|去|到|还))", "待会儿", null, "回头(路|客|率|看)|走回头|别回头|一回头");
         rule("待会儿发给(您|你)", "待会儿发送给$1");
@@ -139,6 +145,9 @@ public final class SpokenChinese {
         // who does it: 帮我包一下 asks, 五点来拿 tells
         rule("(?<!能|以|想|要|你|您|们|谁|人|请|不|烦)(请)?帮(我|我们)(?=(把|包|加热|热|叫|开|拿|换|装|打包|倒|切|剪|修|看|查|订|拍|搬|提|寄|存|洗|贴|写|打|问|找|留|盛|盖|量|算|结|退|改|取))", "请", null, "帮我(们)?(忙|拍)|可以帮|能帮|谢谢你帮");
         rule("请(麻烦)?(您|你)?请", "请");
+        rule("(?<![能想要帮我给们])给(我|我们)?换(一)?(个|张|双|件|杯|副)(新的)?(?=吧|$|[，。！])", "请给我换一$3新的");
+        rule("还(能|可以)?给(我|我们)?留(着)?(吗|么)", "还能给我们保留吗", "位|座|房|桌|票|货", null);
+        rule("找(个|一个|一位)([^，。]{0,6})翻译(?!器|机|软件|成)", "找$1$2口译");
         rule("(?<![我你您他她谁人们])((?:再|直接)?(?:来(?:拿|取|办)|拿走|带走|过来拿|过来取))(?=$|[，。！])", "我$1", null, "[你您他她谁吗？?请帮]|可以|能|什么时候|别|不要拿|人|我");
         rule("(三|四|五|六|七|八|九|十|十一|十二|一|两|[0-9]{1,2})点(半)?(再)?来(?=(办|取|拿|吃|住))", "$1点$2我$3来", null, "[你您他她谁吗？?请我]");
         // times and amounts
