@@ -217,13 +217,12 @@ public final class TravelGlossary {
             {"套餐", "セット"}, {"加热", "温める"}, {"收银台", "レジ"}, {"试衣间", "試着室"}, {"保质期", "賞味期限"}, {"队尾", "最後尾"}, {"整理券", "整理券"}, {"寄到", "送る"}, {"快递", "宅配便"},
     };
 
-    private static final String[][] ZH_ALL = joined(ZH_TO_JA, TravelWords.ZH_JA), JA_ALL = joined(JA_TO_ZH, TravelWords.JA_ZH);
+    private static final String[][] ZH_ALL = joined(ZH_TO_JA, TravelWords.ZH_JA, TravelPhrases.ZH_JA), JA_ALL = joined(JA_TO_ZH, TravelWords.JA_ZH, TravelPhrases.JA_ZH);
 
     /** The first table wins where both have a word. */
-    private static String[][] joined(String[][] a, String[][] b) {
+    private static String[][] joined(String[][]... tables) {
         java.util.LinkedHashMap<String, String[]> all = new java.util.LinkedHashMap<>();
-        for (String[] e : a) all.putIfAbsent(e[0], e);
-        for (String[] e : b) all.putIfAbsent(e[0], e);
+        for (String[][] t : tables) for (String[] e : t) all.putIfAbsent(e[0], e);
         return all.values().toArray(new String[0][]);
     }
 
