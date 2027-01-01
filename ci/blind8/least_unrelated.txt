@@ -1,1 +1,1 @@
-ja_t_unrelated zh_t_unrelated
+ja_t_unrelated:112 zh_t_unrelated:89
