@@ -307,7 +307,7 @@ Not done: translating the first lines while the rest is still being read; both w
 | dish names, worked on (160) | 71 | – | 111 |
 | `_h`: zh → ja 110, ja → zh 130, notices 20, names 160 | 87, 95, 13, 77 | 86, 97, 15, 76 | see the workflow |
 | `_h`: conversation (30) | 15 | 19 | – |
-| `_f`: zh → ja 100, ja → zh 100, names 80 | 91, 88, 42 | 94, 88, 43 | see the workflow |
+| `_f`: zh → ja 100, ja → zh 100, names 80 | 91, 88, 42 | 94, 88, 43 | 96, 91, – |
 
 Facts kept is a coarse measure. What differed was therefore judged blind, old and new in random order, by a reader who did not know which was which:
 `_h` 164 of 450 differed: new better 50, old better 34, equal 80; `_f` 83 of 280 differed: new better 23, old better 12, equal 48. Before the emergency words, `KnownWords` and the last rules, which came out of that reading.
