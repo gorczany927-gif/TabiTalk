@@ -1,0 +1,15 @@
+22:48:54 OK   第一次打开有“开始下载” 
+22:49:02 OK   首页：能打开，有“去下载” HomeActivity
+22:49:15 OK   拍照翻译：能打开，有“去下载” PhotoTranslateActivity
+22:49:22 OK   实时取景：能打开，有“去下载” LiveCameraActivity
+22:49:31 OK   收听：能打开，有“开始收听” ListenActivity
+22:49:38 OK   对话：能打开，有“我说中文” ConversationActivity
+22:49:46 OK   常用语：能打开，有“餐厅” PhraseBookActivity
+22:49:54 OK   历史：能打开，有“还没有记录” HistoryActivity
+22:50:02 OK   离线准备：能打开，有“全部下载” OfflinePrepActivity
+22:50:13 OK   一键自检：能打开，有“开始自检” SelfCheckActivity
+22:50:21 OK   出发检查：能打开，有“开始检查” DepartureCheckActivity
+22:50:27 OK   实时取景 → 去下载 → 离线准备 
+22:50:29 OK   离线准备里有中日翻译模型 
+22:50:49 OK   首页 → 检查和测试 → 三个选择 
+22:51:34 OK   没有闪退 
