@@ -1,0 +1,24 @@
+Architecture:                            aarch64
+CPU op-mode(s):                          64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  4
+On-line CPU(s) list:                     0-3
+Vendor ID:                               ARM
+Model name:                              Neoverse-V3
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r0p1
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16 rng ecv afp
+L1d cache:                               256 KiB (4 instances)
+slots 1: 16 dish names 3.62 s, 8 sentences 4.39 s, one step 24 ms, rss 2.30 GB
+slots 2: 16 dish names 2.68 s, 8 sentences 3.32 s, one step 30 ms, rss 2.32 GB
+slots 3: 16 dish names 3.01 s, 8 sentences 3.48 s, one step 51 ms, rss 2.39 GB
+slots 4: 16 dish names 2.90 s, 8 sentences 3.24 s, one step 55 ms, rss 2.39 GB
+slots 6: 16 dish names 2.67 s, 8 sentences 2.21 s, one step 68 ms, rss 2.39 GB
+slots 8: 16 dish names 2.78 s, 8 sentences 2.23 s, one step 82 ms, rss 2.48 GB
+[0;93m2027-01-01 19:46:48.549662247 [W:onnxruntime:, graph.cc:5809 CleanUnusedInitializersAndNodeArgs] Removing initializer 'i0'. It is not used by any node and should be removed from the model.[m
+[0;93m2027-01-01 19:47:09.813178022 [W:onnxruntime:, graph.cc:5809 CleanUnusedInitializersAndNodeArgs] Removing initializer 'one'. It is not used by any node and should be removed from the model.[m
+[0;93m2027-01-01 19:47:09.813219775 [W:onnxruntime:, graph.cc:5809 CleanUnusedInitializersAndNodeArgs] Removing initializer 'i0'. It is not used by any node and should be removed from the model.[m
