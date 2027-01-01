@@ -283,6 +283,8 @@ Every rule has sentences beside it that must not change (`SpokenTest`, `Discount
 
 **Where the words come from.** The first list was made from the sentences it was tuned on: on unseen ones it changed little. So 1,407 expressions were written by area of travel without looking at any test, each in a sentence
 (`ci/blind8/words`), the model was asked without hints, and only what it got wrong (567) and then right with the hint was kept.
+The other way round as well: 346 of these sentences had a hint from the older tables; 223 came out right without any. `KnownWords` holds the 200 words the new model therefore gets no hint for. A hint it does not need is copied
+as it stands (別々に支払うでお願いします, ピーナッツアレルギーが入っていますか) and costs the warm beginning.
 
 **Checks behind it.** `ChineseCheck` mends old character forms, words said twice, N时 → N点, discounts; what it objects to (kana, cut off, a lost "not", lost numbers, a lost word of an emergency: 报警, 火傷, 救急車) is asked again in other words. A doubtful answer is never kept on disk, or its mark would be lost.
 Choosing among several answers by looking back was tried: 78 → 82 of 110 for four times the work, left out. Word hints behind the instruction instead of in front of it, so that the instruction stays warm with hints too: 98 → 90 of 110, 120 → 107 of 130, left out.
@@ -295,7 +297,24 @@ Choosing among several answers by looking back was tried: 78 → 82 of 110 for f
 **Reading.** The recognisers run one thread each on several lines at once: 14 photographs, 408 lines, 34 → 27 s on a computer, one or two lines differ. Prices read with at least 0.98 are not read a third time.
 Not done: translating the first lines while the rest is still being read; both want all cores.
 
-@@TABLE@@
+**Sets** (`ci/blind8/sets`): `_t` was worked on, `_h` and `_f` were written by others and looked at for the first time after the code was done. Facts kept, new model:
+
+| | v1.0.59 | first run of the new code | after working on what went wrong |
+|---|---|---|---|
+| zh → ja, worked on (110) | 78 | – | 97 |
+| ja → zh, worked on (130) | 110 | – | 120 |
+| short turns in a conversation, worked on (30) | 11 | – | 23 |
+| dish names, worked on (160) | 71 | – | 111 |
+| `_h`: zh → ja 110, ja → zh 130, notices 20, names 160 | 87, 95, 13, 77 | 86, 97, 15, 76 | see the workflow |
+| `_h`: conversation (30) | 15 | 19 | – |
+| `_f`: zh → ja 100, ja → zh 100, names 80 | 91, 88, 42 | 94, 88, 43 | see the workflow |
+
+Facts kept is a coarse measure. What differed was therefore judged blind, old and new in random order, by a reader who did not know which was which:
+`_h` 164 of 450 differed: new better 50, old better 34, equal 80; `_f` 83 of 280 differed: new better 23, old better 12, equal 48. Before the emergency words, `KnownWords` and the last rules, which came out of that reading.
+The old model (HY-MT1.5) on the worked-on sets: zh → ja 70 → 87, ja → zh 105 → 110, notices 17 → 16, conversation 13 → 19.
+
+**Speed**, ARM server with a phone's instructions, v1.0.59 in its own folder against this version: first word 180 → 188 ms, sentence 0.45 → 0.45 s although it reads the earlier turns (0.37 s of that is done while the person speaks),
+64 lines of menu photographs 12.1 → 9.0 s (35 → 27 of them by the model, four at a time). On the emulated phone a printed menu of 37 lines took 7 s: everything was in the dictionary.
 
 ## Round 7 — from hearing to getting it done (2027-01-01)
 
