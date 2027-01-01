@@ -64,6 +64,18 @@ public final class ChineseCheck {
     private static final Pattern JA_NO = Pattern.compile("ません(?!か|でしょうか)|ないで(?!しょう)|なく(?!て(は|も))|できかね|いたしかね|かねます|禁止|不可|ご遠慮|お控え|お断り|以外|でないと|なければ|ないと|のみ|限り|無し|なし(?!ゃ)|ダメ|だめ|無理");
     private static final Pattern ZH_NO = Pattern.compile("不|没|无|未|勿|别|禁|谢绝|以外|除|只|仅|限|拒|否则|才|免|停|难以|缺|非|之前|为止|到|空|少|错|差|满|完|售罄|结束|取消|避免|谨慎|少量|请.{0,4}后");
 
+    private static final String[][] ALLERGENS = {{"小麦", "小麦"}, {"卵|玉子|たまご", "蛋"}, {"乳(?!液|児|幼|酸)|ミルク", "奶|乳"}, {"そば(?!に|で|の席|へ)|蕎麦", "荞麦"}, {"落花生|ピーナッツ", "花生"}, {"えび|エビ|海老", "虾"}, {"(?<![一-龥ぁ-ん])かに|カニ|蟹", "蟹"},
+            {"くるみ|クルミ", "核桃"}, {"アーモンド", "杏仁|扁桃"}, {"カシューナッツ", "腰果"}, {"大豆", "大豆|黄豆"}, {"ごま|ゴマ|胡麻", "芝麻"}, {"さば|サバ|鯖", "鲭|青花"}, {"(?<![一-龥ぁ-ん])いか(?!が|に|な)|イカ", "鱿|墨鱼|乌贼|枪乌"}, {"鶏肉", "鸡"}, {"豚肉", "猪"}, {"牛肉", "牛"}, {"ゼラチン", "明胶"}, {"アルコール|酒", "酒"}};
+    private static final Pattern INGREDIENTS = Pattern.compile("アレルギ|アレルゲン|含み|含ま|含む|含有|混入|原材料|原料|使用して|成分");
+
+    /** Names of a list of ingredients that the Chinese does not hold: the one left out may be the dangerous one. */
+    static java.util.List<String> missingAllergens(String japanese, String chinese) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!INGREDIENTS.matcher(japanese).find()) return out;
+        for (String[] a : ALLERGENS) if (Pattern.compile(a[0]).matcher(japanese).find() && !Pattern.compile(a[1]).matcher(chinese).find()) out.add(a[1].split("\\|")[0].replace("蛋", "鸡蛋").replace("奶", "牛奶"));
+        return out;
+    }
+
     /** What is wrong with a Chinese translation, or null: a second try is worth it. */
     static String wrong(String japanese, String chinese) {
         String z = chinese.trim();
@@ -75,6 +87,7 @@ public final class ChineseCheck {
         if (CUT_OFF.matcher(z).find() && !CUT_OFF.matcher(japanese.trim()).find()) return "没说完";
         if (nie.translator.rtranslator.voice_translation.neural_networks.translation.Discounts.lost(japanese, z)) return "折扣";
         if (JA_NO.matcher(japanese).find() && !ZH_NO.matcher(z).find()) return "否定";
+        if (!missingAllergens(japanese, z).isEmpty()) return "过敏原";
         int s = japanese.codePointCount(0, japanese.length()), o = z.codePointCount(0, z.length());
         if (s >= 24 && o * 4 < s) return "太短";
         if (o > 3 * s + 12) return "太长";

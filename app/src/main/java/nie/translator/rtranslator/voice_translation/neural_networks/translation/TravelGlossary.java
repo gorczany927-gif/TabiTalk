@@ -358,8 +358,14 @@ public final class TravelGlossary {
         if (m.find()) out.add(new String[]{"信号", "红绿灯"});
         m = ALL_OF.matcher(text);
         if (m.find()) out.add(new String[]{m.group(), m.group(1) + "张都"});
+        out.addAll(JapanesePatterns.hints(text));
         if (out.isEmpty()) return terms;
-        for (String[] t : terms) if (!t[0].equals("止まり") && out.size() < 6) out.add(t);
+        int own = out.size();
+        for (String[] t : terms) {
+            boolean covered = t[0].equals("止まり");
+            for (int i = 0; i < own; i++) covered |= out.get(i)[0].contains(t[0]) || t[0].contains(out.get(i)[0]);
+            if (!covered && out.size() < 6) out.add(t);
+        }
         return out;
     }
 

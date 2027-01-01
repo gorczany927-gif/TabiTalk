@@ -218,6 +218,8 @@ public final class Interpreter {
         if (isJa(a.from) && isZh(a.to)) {
             // Critical facts: a number of the source that is missing is said, not hidden
             List<String> missing = missingNumbers(a.text, out);
+            List<String> left = ChineseCheck.missingAllergens(a.text, out);
+            if (!left.isEmpty()) out += "（原文里还有：" + String.join("、", left) + "）";
             if (!missing.isEmpty()) out += "（没把握：原文里的数字 " + String.join("、", missing) + "）";
         } else if (isZh(a.from) && isJa(a.to)) {
             if (wrong == null) warnings.remove(a.text); else warnings.put(a.text, wrong);

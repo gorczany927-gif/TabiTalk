@@ -60,6 +60,10 @@ public class MenuEngineTest {
 
     @Test
     public void checks() {
+        assertEquals("西柚沙瓦（含酒精）", MenuEngine.withAlcohol("グレープフルーツサワー", "西柚沙瓦"));
+        assertEquals("西柚沙瓦（含酒精） ¥450", MenuEngine.withAlcohol("グレープフルーツサワー ¥450", "西柚沙瓦 ¥450"));
+        for (String d : new String[]{"サワークリーム", "ハイキングコース", "ハイオク", "ノンアルコールカクテル"}) assertEquals("x", MenuEngine.withAlcohol(d, "x"));
+        assertEquals("高杯酒", MenuEngine.withAlcohol("ハイボール", "高杯酒"));
         assertTrue(MenuEngine.plausible("三種盛り", "3种拼盘"));
         assertTrue(MenuEngine.plausible("全品2割引", "全场8折"));
         assertEquals("营业时间", MenuEngine.clean("營業時間 /营业时间"));

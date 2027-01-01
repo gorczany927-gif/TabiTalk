@@ -54,7 +54,14 @@ public final class MenuEngine implements TranslationBatch.Many {
         if (hit == null && !MenuDictionary.split(text).core.isEmpty()) hit = dict.guessUnreadable(text);   // 縦の開き: a fish name no model can read
         if (hit == null) return MenuDictionary.split(text).core.isEmpty() ? text.trim() : null;
         synchronized (this) { dictionaryHits++; }
-        return hit.chinese;
+        return withAlcohol(text, hit.chinese);
+    }
+
+    private static final Pattern ALCOHOL = Pattern.compile("サワー(?!クリーム|ドウ|種|ブレッド)|酎?ハイ(?![ぁ-んァ-ヺー一-龥])|ハイボール|カクテル(?!ソース|グラス)|モヒート|サングリア");
+
+    /** 西柚沙瓦 does not say that there is alcohol in it; for children, drivers and people on medicine it has to. */
+    static String withAlcohol(String source, String out) {
+        return ALCOHOL.matcher(source).find() && !Pattern.compile("酒|威士忌|ノンアル|无醇").matcher(out + source).find() ? out.replaceFirst("(?s)(?=(\\s+[¥$0-9].*)?$)", "（含酒精）") : out;
     }
 
     @Override
@@ -94,7 +101,7 @@ public final class MenuEngine implements TranslationBatch.Many {
         if (!plausible(p.core, out)) return UNSURE + p.core + p.extra;
         if (leftJapanese(out)) return UNSURE + out + p.extra;     // 星ン stays 星ン: that is no Chinese name
         boolean invented = model instanceof Sure && isGuess(p.core, out, ((Sure) model).sureOf(p.written));
-        return TranslationBatch.tidy(p.core, out) + (invented ? GUESS : "") + p.extra;
+        return withAlcohol(p.core, TranslationBatch.tidy(p.core, out)) + (invented ? GUESS : "") + p.extra;
     }
 
     /** How sure the model has to be of a short name before it is shown without a mark (measured on dictionary words, see NOTES). */

@@ -167,4 +167,18 @@ public class InterpreterTest {
         assertEquals("假名", ChineseCheck.wrong("お手洗い", "おてあらい"));
         assertNull(ChineseCheck.wrong("お手洗いは右です", "洗手间在右边"));
     }
+
+    @Test public void noAllergenIsLeftOut() throws Exception {
+        String ja = "小麦・卵・そばが混入する可能性があります。";
+        assertEquals(Arrays.asList("小麦"), ChineseCheck.missingAllergens(ja, "可能混入鸡蛋、荞麦。"));
+        assertEquals("可能混入鸡蛋、荞麦。（原文里还有：小麦）", with(a -> "可能混入鸡蛋、荞麦。", null).translate(ja, "jpn", "zho", null, null));
+        assertEquals(new ArrayList<String>(), ChineseCheck.missingAllergens("確かに含まれます。いかがですか。", "确实含有。怎么样？"));
+        assertEquals(new ArrayList<String>(), ChineseCheck.missingAllergens("卵焼きをください", "请给我这个"));
+    }
+
+    @Test public void aQuestionStaysAQuestion() {
+        assertNotNull(FactCheck.warning("会不会淋湿？", "濡れるかもしれません。"));
+        for (String[] x : new String[][]{{"会不会淋湿？", "濡れますか？"}, {"能便宜点吗", "安くしてください。"}, {"这个多少钱", "おいくらですか。"}, {"我想问一下几点关门", "閉店は何時ですか。"}, {"这么好吃", "とてもおいしいです。"}})
+            assertNull(x[0], FactCheck.warning(x[0], x[1]));
+    }
 }

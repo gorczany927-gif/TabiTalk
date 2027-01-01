@@ -163,11 +163,18 @@ public final class FactCheck {
         return Pattern.compile("ません|ないで|ないです|ないように|なかった").matcher(j).find();
     }
 
+    private static final Pattern ZH_ASKS = Pattern.compile("(吗|么(?<!什么|怎么|这么|那么)|行不行|好不好|可以不|对不对|是不是|会不会|能不能|有没有|要不要|可不可以|多少钱|哪儿|哪里|几点|多久|多远|什么时候)[^，。！？]{0,12}[？?]?$");
+    private static final Pattern JA_ASKS = Pattern.compile("か(ね|な|しら)?[？?。、）)」]|か$|[？?]|ください|下さい|教えて|お願い|でしょう|ほしい|欲しい|たい(です|の)|よね");
+
+    /** 会不会淋湿 came out as "may get wet": an answer where a question was asked. */
+    static boolean questionIsLost(String chinese, String japanese) { return ZH_ASKS.matcher(chinese.trim()).find() && !JA_ASKS.matcher(japanese).find(); }
+
     /** Why a Japanese translation of a Chinese sentence cannot be right, in Chinese for the owner; null when nothing is wrong. */
     public static String warning(String chinese, String japanese) {
         List<String> lost = lostInJapanese(chinese, japanese);
         if (!lost.isEmpty()) return "日语里没找到数字 " + String.join("、", lost) + "，最好用手比一下或换个说法";
         if (!DeviceTestScoring.simplifiedLeak(japanese).isEmpty()) return "日语里混进了中文字，对方可能看不懂，换个说法再试";
+        if (questionIsLost(chinese, japanese)) return "你问的是问题，日语不像在问，换个简单的问法再试";
         if (noIsLost(chinese, japanese)) return "“要”和“不要”可能译反了，换个简单的说法再试";
         return null;
     }

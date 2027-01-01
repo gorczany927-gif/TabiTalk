@@ -260,6 +260,37 @@ Handwriting and small print in a 1024 px picture stay hard.
   price, and the spacing is even. testset2 (dishes above a notice) caught two too greedy versions: keep it in the gate.
 - `ci/phone/update.py` stores the old version's user name directly; typing into that page fails on the emulator.
 
+## Round 8 — v1.1.0: meaning and speed of the translation (2027-01-02)
+
+No new model, no new download. Everything works with both translation models.
+
+**One core, tested as it runs.** `Interpreter` (plain Java) is everything around the model: sentence tables, what was translated before, earlier turns, checks, second tries.
+`AppTranslator` is only its Android side. `ci/blind8/AppEval.java` opens the same classes (`HyFast`, `HyRunner`, `MenuEngine` …) on a computer, so the gates test the app and not a copy
+of its prompts. `ci/blind8/run.sh new|old` fetches libraries and weights; the gates run on an ARM server with both models.
+
+**Several texts at once** (`HyFast.generateAll`). The graphs in `assets/hy` take a batch (`ci/hymt3/batch_graph.py`; `HyModel.GRAPHS` = 2). One block of memory holds four slots; a slot is filled alone through a view of
+its part, then all take a step together, and a slot that is done takes the next text. 4 × 224 tokens, 117 MB, given back after the photograph. A sentence of 收听 or 对话 that is waiting gets its turn: texts not begun yet are put back.
+What does not fit or is cut off for want of room is done alone at the end.
+
+**Two warm beginnings** (`HyFast.warm`), one per direction: changing sides or looking back no longer throws the instruction away. 对话 reads the instruction and the earlier turns when recording starts.
+
+**Earlier turns** (`Turns`). At most three, 120 characters, three minutes (收听: two pieces, 25 s). The template is the one of the model card. Three things had to be learned:
+the turns go in the language of the sentence (in their original languages the model sometimes answered with a line of the conversation), only short sentences get them (≤ 18 Chinese, ≤ 32 Japanese characters: longer ones
+say what they mean, and other people's words cost 5 of 130), and an answer that equals an earlier turn is not believed.
+
+**Rules in front of the model.** `SpokenChinese` (about 85 patterns: 回头, 倒车, 找得开, 一扎 …), `SpokenJapanese` (Osaka, slurred endings), `TravelWords` (about 840 words), `Discounts` (arithmetic: 2割引 = 8折; less sugar is no discount).
+Every rule has sentences beside it that must not change (`SpokenTest`, `DiscountsTest`).
+
+**Checks behind it.** `ChineseCheck` mends old character forms, words said twice, N时 → N点, discounts; what it objects to (kana, cut off, a lost "not", lost numbers) is asked again in other words. A doubtful answer is never kept on disk, or its mark would be lost.
+Choosing among several answers by looking back was tried: 78 → 82 of 110 for four times the work, left out.
+
+**Kept on disk.** `TranslationStore`, `translations.tsv`, 2,000 texts, thrown away with every new version and with the history.
+
+**Reading.** The recognisers run one thread each on several lines at once: 14 photographs, 408 lines, 34 → 27 s on a computer, one or two lines differ. Prices read with at least 0.98 are not read a third time.
+Not done: translating the first lines while the rest is still being read; both want all cores.
+
+@@TABLE@@
+
 ## Round 7 — from hearing to getting it done (2027-01-01)
 
 No new model, no new download.
