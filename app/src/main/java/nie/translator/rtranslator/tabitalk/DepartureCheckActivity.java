@@ -244,7 +244,7 @@ public class DepartureCheckActivity extends Activity {
 
     private Line tryTranslate(Global g) {
         try {
-            AppTranslator tr = new AppTranslator(g);
+            AppTranslator tr = AppTranslator.fresh(g);
             long t0 = System.currentTimeMillis();
             String a = tr.translate("トイレはどこですか？", "jpn", "zho");
             String b = tr.translate("这个多少钱？", "zho", "jpn");

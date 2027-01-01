@@ -35,6 +35,16 @@ public final class TranslationBatch {
         String translate(String text, String from, String to) throws InterruptedException;
     }
 
+    /** An engine that is quicker with many texts at once. */
+    public interface Many extends Engine {
+        void translateAll(List<String> texts, String from, String to, Found each) throws InterruptedException;
+    }
+
+    public interface Found {
+        /** One of the texts is done (null: failed). Return false to stop. */
+        boolean found(int index, String translation);
+    }
+
     public interface Listener {
         /** Called for every input index, in input order of completion. */
         void onResult(int index, String original, String translation, boolean fromCache);
@@ -96,18 +106,32 @@ public final class TranslationBatch {
             }
             same.add(i);
         }
+        if (pending.isEmpty()) return;
+        if (engine instanceof Many) {
+            List<String> rest = new ArrayList<>();
+            for (int i : pending) rest.add(texts.get(i).trim());
+            synchronized (this) { translatorCalls += rest.size(); }
+            ((Many) engine).translateAll(rest, from, to, (k, result) -> {
+                report(rest.get(k), result, from, to, sameText, listener);
+                return !listener.isCancelled() && !Thread.currentThread().isInterrupted();
+            });
+            if (listener.isCancelled() || Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            return;
+        }
         for (int i : pending) {
             if (listener.isCancelled() || Thread.currentThread().isInterrupted()) throw new InterruptedException();
             String t = texts.get(i).trim();
-            String result;
             synchronized (this) { translatorCalls++; }
-            result = engine.translate(t, from, to);
-            if (result != null && !result.trim().isEmpty()) {
-                result = tidy(t, result.trim());
-                synchronized (this) { cache.put(key(t, from, to), result); }
-            }
-            for (int j : sameText.get(t)) listener.onResult(j, t, result, false);
+            report(t, engine.translate(t, from, to), from, to, sameText, listener);
         }
+    }
+
+    private void report(String t, String result, String from, String to, Map<String, List<Integer>> sameText, Listener listener) {
+        if (result != null && !result.trim().isEmpty()) {
+            result = tidy(t, result.trim());
+            synchronized (this) { cache.put(key(t, from, to), result); }
+        }
+        for (int j : sameText.get(t)) listener.onResult(j, t, result, false);
     }
 
     private static final String SENTENCE_END = "。．.！!？?";

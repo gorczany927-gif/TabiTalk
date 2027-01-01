@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * the menu dictionary first, the translation model only for what it doesn't know, and a check of the
  * model's answer so that a made-up translation is not shown as if it were right.
  */
-public final class MenuEngine implements TranslationBatch.Engine {
+public final class MenuEngine implements TranslationBatch.Many {
     /** Shown instead of a translation the check rejected. */
     public static final String UNSURE = "（没把握）";
 
@@ -48,27 +48,52 @@ public final class MenuEngine implements TranslationBatch.Engine {
     public synchronized int modelCalls() { return modelCalls; }
     public synchronized int dictionaryHits() { return dictionaryHits; }
 
+    /** The answer that needs no model, or null. */
+    private String known(String text) {
+        MenuDictionary.Hit hit = dict.lookup(text, false);   // clear text: exact words only, no character fixing
+        if (hit == null && !MenuDictionary.split(text).core.isEmpty()) hit = dict.guessUnreadable(text);   // 縦の開き: a fish name no model can read
+        if (hit == null) return MenuDictionary.split(text).core.isEmpty() ? text.trim() : null;
+        synchronized (this) { dictionaryHits++; }
+        return hit.chinese;
+    }
+
     @Override
     public String translate(String text, String from, String to) throws InterruptedException {
-        MenuDictionary.Hit hit = dict.lookup(text, false);   // clear text: exact words only, no character fixing
-        if (hit != null) {
-            synchronized (this) { dictionaryHits++; }
-            return hit.chinese;
-        }
+        String known = known(text);
+        if (known != null) return known;
         MenuDictionary.Parts p = MenuDictionary.split(text);
-        if (p.core.isEmpty()) return text.trim();
-        MenuDictionary.Hit guess = dict.guessUnreadable(text);   // 縦の開き: a fish name no model can read
-        if (guess != null) {
-            synchronized (this) { dictionaryHits++; }
-            return guess.chinese;
-        }
         synchronized (this) { modelCalls++; }
-        String out = model.translate(p.core, from, to);
+        return judged(p, model.translate(p.written, from, to));
+    }
+
+    /** What the dictionary knows is reported before the model is asked for the rest. */
+    @Override
+    public void translateAll(java.util.List<String> texts, String from, String to, TranslationBatch.Found each) throws InterruptedException {
+        java.util.List<Integer> which = new java.util.ArrayList<>();
+        java.util.List<MenuDictionary.Parts> parts = new java.util.ArrayList<>();
+        java.util.List<String> cores = new java.util.ArrayList<>();
+        for (int i = 0; i < texts.size(); i++) {
+            String known = known(texts.get(i));
+            if (known != null) { if (!each.found(i, known)) return; continue; }
+            MenuDictionary.Parts p = MenuDictionary.split(texts.get(i));
+            which.add(i);
+            parts.add(p);
+            cores.add(p.written);
+        }
+        synchronized (this) { modelCalls += cores.size(); }
+        if (model instanceof TranslationBatch.Many) {
+            ((TranslationBatch.Many) model).translateAll(cores, from, to, (k, out) -> each.found(which.get(k), judged(parts.get(k), out)));
+        } else {
+            for (int k = 0; k < cores.size(); k++) if (!each.found(which.get(k), judged(parts.get(k), model.translate(cores.get(k), from, to)))) return;
+        }
+    }
+
+    private String judged(MenuDictionary.Parts p, String out) {
         if (out == null) return null;
         out = clean(out.trim());
         if (!plausible(p.core, out)) return UNSURE + p.core + p.extra;
         if (leftJapanese(out)) return UNSURE + out + p.extra;     // 星ン stays 星ン: that is no Chinese name
-        boolean invented = model instanceof Sure && isGuess(p.core, out, ((Sure) model).sureOf(p.core));
+        boolean invented = model instanceof Sure && isGuess(p.core, out, ((Sure) model).sureOf(p.written));
         return TranslationBatch.tidy(p.core, out) + (invented ? GUESS : "") + p.extra;
     }
 
@@ -122,7 +147,9 @@ public final class MenuEngine implements TranslationBatch.Engine {
      */
     static boolean plausible(String source, String out) {
         if (out.isEmpty()) return false;
-        String srcDigits = source.replaceAll("[^0-9]", "");
+        StringBuilder more = new StringBuilder(source);             // 2割引 may say 8折
+        for (String d : nie.translator.rtranslator.voice_translation.neural_networks.translation.Discounts.inJapanese(source).values()) more.append(d);
+        String srcDigits = more.toString().replaceAll("[^0-9]", "");
         String outDigits = out.replaceAll("[^0-9]", "");
         for (char c : outDigits.toCharArray()) if (srcDigits.indexOf(c) < 0) return false;
         int s = source.codePointCount(0, source.length()), o = out.codePointCount(0, out.length());

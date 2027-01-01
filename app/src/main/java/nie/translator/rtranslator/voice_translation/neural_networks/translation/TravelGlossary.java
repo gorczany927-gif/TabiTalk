@@ -208,7 +208,7 @@ public final class TravelGlossary {
             {"后天", "明後日"}, {"大后天", "しあさって"}, {"前天", "一昨日"}, {"大蒜", "にんにく"}, {"蒜", "にんにく"}, {"芥末", "わさび"},
             {"放题", "食べ放題"}, {"饮料放题", "飲み放題"}, {"交通卡", "ICカード"}, {"葱", "ネギ"}, {"毛巾", "タオル"}, {"托运", "預け荷物に入れる"}, {"支付宝", "アリペイ"}, {"银联", "銀聯"},
             {"拉肚子的药", "下痢止め"}, {"止泻药", "下痢止め"}, {"拉肚子", "下痢"}, {"晕车药", "酔い止め"}, {"退烧药", "解熱剤"}, {"止痛药", "痛み止め"}, {"感冒药", "風邪薬"},
-            {"礼物", "プレゼント"}, {"零钱", "お釣り"}, {"小票", "レシート"}, {"塑料袋", "レジ袋"}, {"门票", "チケット"}, {"背包", "バッグ"},
+            {"礼物", "プレゼント"}, {"找的零钱", "お釣り"}, {"小票", "レシート"}, {"塑料袋", "レジ袋"}, {"门票", "チケット"}, {"背包", "バッグ"},
             {"充值", "チャージ"}, {"储物柜", "コインロッカー"}, {"寄存", "預ける"}, {"登机牌", "搭乗券"}, {"海关", "税関"}, {"打折", "割引"}, {"含税", "税込み"}, {"有货", "在庫がある"},
             {"手办", "フィギュア"}, {"扭蛋", "ガチャガチャ"}, {"限量", "限定"}, {"快速通票", "エクスプレスパス"}, {"快速票", "エクスプレスパス"}, {"押金", "デポジット"}, {"房卡", "カードキー"},
             {"转换插头", "変換プラグ"}, {"吹风机", "ドライヤー"}, {"前台", "フロント"}, {"双床", "ツイン"}, {"大床", "ダブルベッド"}, {"加床", "エキストラベッド"},
@@ -217,6 +217,22 @@ public final class TravelGlossary {
             {"套餐", "セット"}, {"加热", "温める"}, {"收银台", "レジ"}, {"试衣间", "試着室"}, {"保质期", "賞味期限"}, {"队尾", "最後尾"}, {"整理券", "整理券"}, {"寄到", "送る"}, {"快递", "宅配便"},
     };
 
+    private static final String[][] ZH_ALL = joined(ZH_TO_JA, TravelWords.ZH_JA), JA_ALL = joined(JA_TO_ZH, TravelWords.JA_ZH);
+
+    /** The first table wins where both have a word. */
+    private static String[][] joined(String[][] a, String[][] b) {
+        java.util.LinkedHashMap<String, String[]> all = new java.util.LinkedHashMap<>();
+        for (String[] e : a) all.putIfAbsent(e[0], e);
+        for (String[] e : b) all.putIfAbsent(e[0], e);
+        return all.values().toArray(new String[0][]);
+    }
+
+    private static final java.util.Map<String, String> JA_WORDS = new java.util.HashMap<>();
+    static { for (String[] e : TravelWords.JA_ZH) JA_WORDS.put(e[0], e[1]); }
+
+    /** The Chinese of a word of the travel list when it stands alone, or null. */
+    public static String wordOf(String japanese) { return JA_WORDS.get(japanese); }
+
     private static final java.util.regex.Pattern SHORT_NUMBER = java.util.regex.Pattern.compile("([一二两三四五六七八九])(万|千|百)([一二三四五六七八九])(?![十百千万点号楼层个月])");
 
     /**
@@ -224,6 +240,7 @@ public final class TravelGlossary {
      * make way, a 包 one carries is a 背包, and medicine is not eaten in Japanese.
      */
     static String spokenChinese(String t) {
+        t = SpokenChinese.plain(t);
         java.util.regex.Matcher m = SHORT_NUMBER.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
@@ -315,6 +332,8 @@ public final class TravelGlossary {
     private static final java.util.regex.Pattern SIGNAL = java.util.regex.Pattern.compile("信号(?=を|の手前|の先|のところ|のある|の角|が青|が赤|機)|つ目の信号");
     /** 前から3両目: the third car, not "the former third". */
     private static final java.util.regex.Pattern CAR = java.util.regex.Pattern.compile("前から([0-9一二三四五六七八九十]+)両目");
+    private static final java.util.regex.Pattern CHANGED_TO = java.util.regex.Pattern.compile("([0-9]{1,3})番(線|ホーム|搭乗口|ゲート)?から([0-9]{1,3})番(?:線|ホーム|搭乗口|ゲート)?(?:に|へ)(?:変わ|変更|なり)(?:って|りまし|いたしまし|しまし)?(?:た)?");
+    private static final java.util.regex.Pattern STILL = java.util.regex.Pattern.compile("あと([0-9]{1,3})(?:センチ|cm|㎝)");
     private static final java.util.regex.Pattern ALL_OF = java.util.regex.Pattern.compile("([0-9０-９]+)枚とも");
 
     /**
@@ -331,6 +350,10 @@ public final class TravelGlossary {
         }
         m = CAR.matcher(text);
         if (m.find()) out.add(new String[]{m.group(), "从前面数第" + kanjiNumbersToDigits(m.group(1) + "人").replace("人", "") + "节车厢"});
+        m = CHANGED_TO.matcher(text);      // 8番から15番に変わりました came out as "gates 8 to 15"
+        if (m.find()) out.add(new String[]{m.group(), "从" + m.group(1) + "号改为" + m.group(3) + "号"});
+        m = STILL.matcher(text);
+        if (m.find()) out.add(new String[]{m.group(), "还差" + m.group(1) + "厘米"});
         m = SIGNAL.matcher(text);
         if (m.find()) out.add(new String[]{"信号", "红绿灯"});
         m = ALL_OF.matcher(text);
@@ -348,20 +371,20 @@ public final class TravelGlossary {
         }
         String[][] table;
         if (isJapanese(srcLanguage) && isSimplifiedChinese(tgtLanguage)) {
-            table = JA_TO_ZH;
+            table = JA_ALL;
         } else if (isSimplifiedChinese(srcLanguage) && isJapanese(tgtLanguage)) {
-            table = ZH_TO_JA;
+            table = ZH_ALL;
         } else {
             return result;
         }
         List<String[]> candidates = new ArrayList<>(java.util.Arrays.asList(table));
         java.util.function.Function<String, List<String[]>> extra = extraJaZh;
-        if (extra != null && table == JA_TO_ZH) candidates.addAll(0, extra.apply(text));
-        if (table == JA_TO_ZH) candidates.addAll(0, java.util.Arrays.asList(JA_FIRST));
+        if (extra != null && table == JA_ALL) candidates.addAll(0, extra.apply(text));
+        if (table == JA_ALL) candidates.addAll(0, java.util.Arrays.asList(JA_FIRST));
         candidates.sort((a, b) -> b[0].length() - a[0].length());
         for (String[] entry : candidates) {
             if (result.size() >= 6) break;
-            if (NOT_IN_SENTENCES.contains(entry[0]) || modelKnowsPlainWords && table == JA_TO_ZH && PLAIN.contains(entry[0])
+            if (NOT_IN_SENTENCES.contains(entry[0]) || modelKnowsPlainWords && table == JA_ALL && PLAIN.contains(entry[0])
                     || !text.contains(entry[0]) || !isFirst(entry) && !standsAlone(text, entry[0])) {
                 continue;
             }
@@ -392,8 +415,8 @@ public final class TravelGlossary {
                 if (!isKatakana(before) && !isKatakana(after)) return true;
             } else {
                 // 出たら, 見たら: after a kanji a short hiragana word is the ending of a verb
-                boolean start = !isHiragana(before) && !(term.length() <= 2 && before >= '一' && before <= '鿿') || "のとやはがをにもで".indexOf(before) >= 0;
-                boolean end = !isHiragana(after) || "のとやはをにもで".indexOf(after) >= 0 || term.length() >= 4;
+                boolean start = !isHiragana(before) && !(term.length() <= 2 && before >= '一' && before <= '鿿') || "のとやはがをにもでか".indexOf(before) >= 0;
+                boolean end = !isHiragana(after) || "のとやはをにもで".indexOf(after) >= 0 || term.length() >= 4 || term.length() == 3 && "かなだじ".indexOf(after) >= 0;
                 if (start && end) return true;
             }
         }
@@ -477,44 +500,95 @@ public final class TravelGlossary {
         return total + cur;
     }
 
-    /**
-     * Builds the user part of the HY-MT prompt (without the special tokens).
-     * When Chinese is one of the two languages the Chinese template of the model card is used
-     * (recommended for ZH⇄XX), otherwise the English one.
-     */
+    /** Said before the sentence when a second wording is wanted: it makes the model hear a traveller, not a text. */
+    static final String SCENE_FROM_ZH = "中国游客在日本旅行，正在和日本的店员、站员或路人当面说话。下面是游客说的一句口语。";
+    static final String SCENE_FROM_JA = "中国游客在日本旅行。下面是日本的店员、站员或路人对游客说的话，或者广播、告示。";
+
     public static String buildHyUserPrompt(String text, String srcLanguage, String tgtLanguage, String tgtLangZhName, String tgtLangEnName) {
-        boolean chineseInvolved = isChinese(srcLanguage) || isChinese(tgtLanguage);
-        if (!chineseInvolved) {
-            return "Translate the following segment into " + tgtLangEnName + ", without additional explanation.\n\n" + text;
-        }
+        Ask a = new Ask(text, srcLanguage, tgtLanguage);
+        a.toNameZh = tgtLangZhName;
+        a.toNameEn = tgtLangEnName;
+        for (String t : noHintsFor) if (t.contains(text)) { a.noHints = true; break; }   // the translator may hand over one sentence of a longer text
+        return prompt(a);
+    }
+
+    private static String toName(Ask a) {
         // "中文" alone makes HY-MT sometimes answer in both scripts ("營業時間 /营业时间")
-        if (isSimplifiedChinese(tgtLanguage)) tgtLangZhName = "简体中文";
+        if (isSimplifiedChinese(a.to)) return "简体中文";
+        String n = a.toNameZh != null ? a.toNameZh : isJapanese(a.to) ? "日语" : isChinese(a.to) ? "中文" : a.to;
         // a traveller speaks to staff: polite です/ます form (「我的护照丢了」 came out as なくなってしまった)
-        if (isChinese(srcLanguage) && isJapanese(tgtLanguage)) tgtLangZhName = tgtLangZhName + "（用です・ます礼貌体）";
-        boolean spoken = isChinese(srcLanguage);
-        boolean noHints = false;   // the translator may hand over one sentence of a longer text
-        for (String t : noHintsFor) if (t.contains(text)) { noHints = true; break; }
-        if (spoken && isJapanese(tgtLanguage)) text = spokenChinese(text);
-        List<String[]> terms = noHints ? new ArrayList<>() : termsFor(text, srcLanguage, tgtLanguage);
-        if (isJapanese(srcLanguage)) {
+        return isChinese(a.from) && isJapanese(a.to) ? n + "（用です・ます礼貌体）" : n;
+    }
+
+    /** What stands in front of everything that changes with the sentence: the turns before it, or the scene. */
+    private static String opening(Ask a) {
+        String s = a.plainScene ? (isChinese(a.from) ? SCENE_FROM_ZH : SCENE_FROM_JA) + "\n" : "";
+        if (!a.context.isEmpty()) s += a.context.trim() + "\n";
+        return s.isEmpty() ? "" : s + "\n";
+    }
+
+    private static String instruction(Ask a, boolean opened) {
+        return opened ? "参考上面的信息，把下面的文本翻译成" + toName(a) + "，注意不需要翻译上文，也不要额外解释：\n"
+                : "将以下文本翻译为" + toName(a) + "，注意只需要输出翻译后的结果，不要额外解释：\n";
+    }
+
+    /** Length of the part of {@link #prompt} that does not depend on the sentence; 0 when there is none worth keeping. */
+    static int commonBeginning(Ask a) {
+        if (!isChinese(a.from) && !isChinese(a.to)) return 0;
+        String o = opening(a);
+        return (o + instruction(a, !o.isEmpty())).length();
+    }
+
+    /**
+     * Builds the user part of the HY-MT prompt (without the special tokens) after the templates of the model card.
+     * When Chinese is one of the two languages the Chinese template is used (recommended for ZH⇄XX), otherwise the
+     * English one. What was said before comes first, so that it is computed once for all that follows.
+     */
+    public static String prompt(Ask a) {
+        String text = a.text;
+        if (!isChinese(a.from) && !isChinese(a.to)) {
+            return "Translate the following segment into " + (a.toNameEn != null ? a.toNameEn : isJapanese(a.to) ? "Japanese" : a.to) + ", without additional explanation.\n\n" + text;
+        }
+        boolean spoken = isChinese(a.from);
+        if (spoken && isJapanese(a.to)) text = spokenChinese(text);
+        if (isJapanese(a.from) && isChinese(a.to)) text = SpokenJapanese.plain(text);
+        List<String[]> terms = a.noHints ? new ArrayList<>() : termsFor(text, a.from, a.to);
+        if (isJapanese(a.from)) {
             // numbers inside a dictionary term (「お一人様一点限り」) keep their kanji, so the term still matches
             java.util.List<String> keep = new java.util.ArrayList<>();
+            java.util.Map<String, String> discounts = Discounts.inJapanese(text);
+            keep.addAll(discounts.keySet());
             for (String[] t : terms) keep.add(t[0]);
             text = kanjiNumbersToDigits(text, keep);
             terms = withNumbers(text, terms);
-            if (!noHints) terms = withPatterns(text, terms);
+            if (!a.noHints) terms = withPatterns(text, terms);
+            if (isSimplifiedChinese(a.to)) terms = withDiscounts(terms, discounts);   // also without the word list: this is arithmetic
         }
-        if (spoken) text = heights(text);
-        if (terms.isEmpty()) {
-            return "将以下文本翻译为" + tgtLangZhName + "，注意只需要输出翻译后的结果，不要额外解释：\n\n" + text;
+        if (spoken) {
+            text = heights(text);
+            if (isJapanese(a.to)) terms = withDiscounts(terms, Discounts.inChinese(text));
         }
-        StringBuilder sb = new StringBuilder("参考下面的翻译：\n");
-        for (String[] term : terms) {
-            sb.append(term[0]).append(" 翻译成 ").append(term[1]).append('\n');
+        String opening = opening(a);
+        StringBuilder sb = new StringBuilder(opening);
+        if (!terms.isEmpty()) {
+            sb.append("参考下面的翻译：\n");
+            for (String[] term : terms) sb.append(term[0]).append(" 翻译成 ").append(term[1]).append('\n');
+            sb.append('\n');
         }
-        sb.append('\n');
-        sb.append("将以下文本翻译为").append(tgtLangZhName).append("，注意只需要输出翻译后的结果，不要额外解释：\n");
-        sb.append(text);
-        return sb.toString();
+        sb.append(instruction(a, !opening.isEmpty()));
+        if (terms.isEmpty() && opening.isEmpty()) sb.append('\n');
+        return sb.append(text).toString();
+    }
+
+    private static List<String[]> withDiscounts(List<String[]> terms, java.util.Map<String, String> discounts) {
+        if (discounts.isEmpty()) return terms;
+        List<String[]> out = new ArrayList<>();
+        for (java.util.Map.Entry<String, String> d : discounts.entrySet()) out.add(new String[]{d.getKey(), d.getValue()});
+        for (String[] t : terms) {
+            boolean same = false;
+            for (String k : discounts.keySet()) same |= k.contains(t[0]) || t[0].contains(k);
+            if (!same && out.size() < 6) out.add(t);
+        }
+        return out;
     }
 }

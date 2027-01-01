@@ -94,10 +94,8 @@ public class Translator extends NeuralNetworkApi {
     private OrtEnvironment onnxEnv;
     private OrtSession encoderSession;
     private OrtSession decoderSession;
-    // TabiTalk: the Hunyuan models run through HyFast; null when only the slower upstream way works
-    @Nullable private volatile HyFast hyFast;
-    /** Set to {1} on the calling thread before translateNow to learn how sure the model was (the least sure piece counts). */
-    public static final ThreadLocal<float[]> SURE = new ThreadLocal<>();
+    // TabiTalk: the Hunyuan models run through HyRunner; null when only the slower upstream way works
+    @Nullable private volatile HyRunner hy;
     private volatile boolean hyNew, hyEveryLanguage;
     private final java.util.concurrent.locks.ReentrantLock hyLock = new java.util.concurrent.locks.ReentrantLock(true);
     private OrtSession cacheInitSession;
@@ -235,8 +233,8 @@ public class Translator extends NeuralNetworkApi {
     private void closeFast() {
         hyLock.lock();
         try {
-            if (hyFast != null) hyFast.close();
-            hyFast = null;
+            if (hy != null) hy.close();
+            hy = null;
         } finally {
             hyLock.unlock();
         }
@@ -247,12 +245,16 @@ public class Translator extends NeuralNetworkApi {
         long t = System.currentTimeMillis();
         hyLock.lock();
         try {
-            if (hyFast != null) { hyFast.close(); hyFast = null; }
+            if (hy != null) { hy.close(); hy = null; }
             boolean useNew = nie.translator.rtranslator.tabitalk.HyModel.usesNew(global);
             java.io.File graph = nie.translator.rtranslator.tabitalk.HyModel.graph(global, useNew, everyLanguage);
-            tokenizer = new Tokenizer(nie.translator.rtranslator.tabitalk.HyModel.tokenizer(global, useNew).getPath(), Tokenizer.HY_MT);
+            final Tokenizer words = new Tokenizer(nie.translator.rtranslator.tabitalk.HyModel.tokenizer(global, useNew).getPath(), Tokenizer.HY_MT);
+            tokenizer = words;
             int threads = nie.translator.rtranslator.tabitalk.HyModel.threads(global);
-            hyFast = new HyFast(onnxEnv, graph.getPath(), threads, tokenizer.PieceToID("<｜hy_place▁holder▁no▁2｜>"));
+            hy = new HyRunner(new HyFast(onnxEnv, graph.getPath(), threads, words.PieceToID("<｜hy_place▁holder▁no▁2｜>")), new HyRunner.Words() {
+                @Override public int[] encode(String prompt) { return words.encodeHy(prompt); }
+                @Override public String decode(int[] ids) { return words.decode(ids); }
+            });
             hyNew = useNew;
             hyEveryLanguage = everyLanguage || !useNew;
             TravelGlossary.modelKnowsPlainWords = useNew;
@@ -260,7 +262,7 @@ public class Translator extends NeuralNetworkApi {
             return true;
         } catch (Exception | LinkageError e) {
             Log.e("translator", "HyFast", e);
-            hyFast = null;
+            hy = null;
             // the new model does not open on this phone: go back to the old one rather than translate nothing
             if (nie.translator.rtranslator.tabitalk.HyModel.usesNew(global) && nie.translator.rtranslator.tabitalk.HyModel.hasOld(global)) {
                 nie.translator.rtranslator.tabitalk.HyModel.preferOld(global, true);
@@ -273,7 +275,7 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** What the self-check shows about the last sentence: first word, whole time, tokens, threads. */
-    @Nullable public HyFast fastEngine() { return hyFast; }
+    @Nullable public HyFast fastEngine() { HyRunner r = hy; return r == null ? null : r.model; }
     public boolean usesNewModel() { return hyNew; }
 
     /**
@@ -283,7 +285,6 @@ public class Translator extends NeuralNetworkApi {
     @Nullable
     public String tuneThreads(int[] choices) {
         if (!hasFastPath()) return null;
-        CustomLocale ja = new CustomLocale(global, "jpn"), zh = new CustomLocale(global, "zho");
         StringBuilder log = new StringBuilder();
         int best = 0, before = nie.translator.rtranslator.tabitalk.HyModel.threads(global);
         double bestMs = Double.MAX_VALUE;
@@ -294,8 +295,8 @@ public class Translator extends NeuralNetworkApi {
                 if (!openFast(false)) continue;
                 double ms = Double.MAX_VALUE;
                 for (int k = 0; k < 3; k++) {
-                    translatePiece("台風の影響で、本日の運転は20時をもちまして終了いたします。お急ぎのお客様は、振替輸送をご利用ください。", ja, zh, null);
-                    if (k > 0) ms = Math.min(ms, (double) (hyFast.totalMs - hyFast.firstMs) / Math.max(1, hyFast.tokens - 1));
+                    hy.translate(new Ask("台風の影響で、本日の運転は20時をもちまして終了いたします。お急ぎのお客様は、振替輸送をご利用ください。", "jpn", "zho"), null);
+                    if (k > 0) ms = Math.min(ms, (double) (hy.model.totalMs - hy.model.firstMs) / Math.max(1, hy.model.tokens - 1));
                 }
                 log.append(log.length() == 0 ? "" : "，").append(n).append(" 核 ").append(Math.round(ms)).append(" 毫秒");
                 if (ms < bestMs * 0.97) { bestMs = ms; best = n; }
@@ -310,89 +311,72 @@ public class Translator extends NeuralNetworkApi {
         return log.append("（每个字词）；选用 ").append(best > 0 ? best : before).append(" 核").toString();
     }
 
-    public interface Partial {
-        /** The translation so far. Return false to stop: the answer is no longer wanted. */
-        boolean onText(String soFar);
+    public boolean hasFastPath() { return mode == HY_MT && hy != null && !global.isUseMozillaForVoiceTranslation(); }
+
+    private static boolean isCjk(CustomLocale l) { return HyRunner.cjk(l.getCode()); }
+
+    /** The engine for this direction, open; the caller holds hyLock. */
+    private HyRunner runner(String to) {
+        if (hy == null) throw new IllegalStateException("no model");
+        // the owner downloaded the newer model, or went back to the old one, since this was opened
+        if (hyNew != nie.translator.rtranslator.tabitalk.HyModel.usesNew(global) && !openFast(false)) throw new IllegalStateException("no model");
+        if (!hyEveryLanguage && !HyRunner.cjk(to) && !openFast(true)) throw new IllegalStateException("no model");
+        return hy;
     }
 
-    public boolean hasFastPath() { return mode == HY_MT && hyFast != null && !global.isUseMozillaForVoiceTranslation(); }
+    private void name(Ask a) {
+        if (HyRunner.cjk(a.to)) return;
+        HyLanguageInfo i = getHyLanguageInfo(new CustomLocale(global, a.to));
+        if (i != null) { a.toNameZh = i.zhName; a.toNameEn = i.enName; }
+    }
 
     /**
      * One text, translated on the calling thread, words handed over as they come. Several callers take turns in the
      * order they asked. Null when {@code partial} stopped it.
      */
     @Nullable
-    public String translateNow(String text, CustomLocale from, CustomLocale to, @Nullable Partial partial) throws Exception {
-        String clean = text.trim().replaceAll("\\s+", " ");
-        if (clean.isEmpty()) return "";
-        if (global.isUseTatoeba()) {
-            String known = performTatoebaTranslation(clean, from, to);
-            if (known != null) return known;
+    public String translateNow(Ask a, @Nullable HyRunner.Partial partial) throws Exception {
+        if (global.isUseTatoeba() && a.context.isEmpty() && !a.noHints && !a.plainScene) {
+            String known = performTatoebaTranslation(a.text.trim().replaceAll("\\s+", " "), new CustomLocale(global, a.from), new CustomLocale(global, a.to));
+            if (known != null) return a.answer = known;
         }
-        StringBuilder done = new StringBuilder();
-        for (String piece : pieces(clean, from)) {
-            String before = done.length() == 0 ? "" : done + (isCjk(to) ? "" : " ");
-            String out = translatePiece(piece, from, to, partial == null ? null : t -> partial.onText(before + t));
-            if (out == null) return null;
-            done.setLength(0);
-            done.append(before).append(out);
-        }
-        return done.toString();
-    }
-
-    private static boolean isCjk(CustomLocale l) { String c = l.getCode(); return c.startsWith("zh") || c.startsWith("ja") || c.startsWith("jpn"); }
-
-    @Nullable
-    private String translatePiece(String text, CustomLocale from, CustomLocale to, @Nullable Partial partial) throws Exception {
         hyLock.lockInterruptibly();
         try {
-            if (hyFast == null) throw new IllegalStateException("no model");
-            // the owner downloaded the newer model, or went back to the old one, since this was opened
-            if (hyNew != nie.translator.rtranslator.tabitalk.HyModel.usesNew(global) && !openFast(false)) throw new IllegalStateException("no model");
-            if (!hyEveryLanguage && !isCjk(to) && !openFast(true)) throw new IllegalStateException("no model");
-            int[] ids = tokenize(text, from, to).getInputIDs();
-            int source = tokenize(text, from, to, true).getInputIDs().length;
-            boolean[] stopped = {false};
-            Thread me = Thread.currentThread();
-            float[] sure = SURE.get();
-            hyFast.wantSure = sure != null;
-            int[] out = hyFast.generate(ids, HyFast.limitFor(source), (soFar, n) -> {
-                if (me.isInterrupted()) { stopped[0] = true; return false; }
-                if (partial == null) return true;
-                String t = tokenizer.decode(java.util.Arrays.copyOf(soFar, n));
-                while (t.endsWith("\uFFFD")) t = t.substring(0, t.length() - 1);   // half a character
-                if (!partial.onText(t)) stopped[0] = true;
-                return !stopped[0];
-            });
-            if (sure != null) sure[0] = Math.min(sure[0], hyFast.sure);
-            if (me.isInterrupted()) throw new InterruptedException();
-            return stopped[0] ? null : tokenizer.decode(out).trim();
+            HyRunner r = runner(a.to);
+            name(a);
+            return r.translate(a, partial);
         } finally {
             hyLock.unlock();
         }
     }
 
-    /** Long texts go sentence by sentence, joined up to about 200 tokens so that neighbours still help each other. */
-    private List<String> pieces(String text, CustomLocale from) {
-        if (text.length() < 160) return java.util.Collections.singletonList(text);
-        List<String> out = new ArrayList<>();
-        BreakIterator it = BreakIterator.getSentenceInstance(from.getLocale());
-        it.setText(text);
-        StringBuilder cur = new StringBuilder();
-        for (int s = it.first(), e = it.next(); e != BreakIterator.DONE; s = e, e = it.next()) {
-            String one = text.substring(s, e);
-            while (one.length() > 400) {              // no full stop anywhere: cut at a comma, or hard
-                int cut = Math.max(one.lastIndexOf('、', 400), one.lastIndexOf('，', 400));
-                if (cut < 100) cut = 399;
-                if (cur.length() > 0) { out.add(cur.toString()); cur.setLength(0); }
-                out.add(one.substring(0, cut + 1));
-                one = one.substring(cut + 1);
+    /** Several short texts, four at a time. The memory for it is given back at the end. */
+    public void translateNow(List<Ask> asks, HyRunner.Each each) throws Exception {
+        if (asks.isEmpty()) return;
+        hyLock.lockInterruptibly();
+        try {
+            HyRunner r = runner(asks.get(0).to);
+            for (Ask a : asks) name(a);
+            try {
+                r.translateAll(asks, each);
+            } finally {
+                r.release();
             }
-            if (cur.length() > 0 && cur.length() + one.length() > 240) { out.add(cur.toString()); cur.setLength(0); }
-            cur.append(one);
+        } finally {
+            hyLock.unlock();
         }
-        if (cur.toString().trim().length() > 0) out.add(cur.toString());
-        return out;
+    }
+
+    /** Computes the beginning of the next sentence's prompt if nobody is waiting for the model; otherwise does nothing. */
+    public void warm(Ask next) {
+        if (!hyLock.tryLock()) return;
+        try {
+            if (hy != null && !hyLock.hasQueuedThreads()) hy.warm(next);
+        } catch (Exception e) {
+            Log.w("translator", "warm", e);
+        } finally {
+            hyLock.unlock();
+        }
     }
 
     private void onnxTranslationModelInitialization() throws OrtException, IOException {
@@ -1273,10 +1257,10 @@ public class Translator extends NeuralNetworkApi {
         android.util.Log.i("translator", "Translating using ONNX models...");
         //tokenization
         long time = System.currentTimeMillis();
-        if (mode == HY_MT && hyFast != null) {
+        if (mode == HY_MT && hy != null) {
             String before = joinedStringOutput[0].isEmpty() ? "" : joinedStringOutput[0] + (isCjk(outputLanguage) ? "" : " ");
             final long[] shown = {0};
-            String out = translateNow(textToTranslate, inputLanguage, outputLanguage, soFar -> {
+            String out = translateNow(new Ask(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode()), soFar -> {
                 long now = System.currentTimeMillis();
                 if (now - shown[0] < 80 || Thread.currentThread().isInterrupted()) return true;
                 shown[0] = now;

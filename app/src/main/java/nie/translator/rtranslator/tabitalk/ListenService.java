@@ -150,9 +150,13 @@ public class ListenService extends Service {
             @Override public boolean inventsTextInNoise() { return !better; }
         };
         ListenEngine.Translator mt = new ListenEngine.Translator() {
-            @Override public String translate(String ja) throws Exception { return new AppTranslator(g).translate(ja, "jpn", "zho"); }
+            // pieces of one talk or announcement explain each other, but only for as long as one person speaks
+            private final Turns before = new Turns(android.os.SystemClock::elapsedRealtime, 2, 25_000);
+            @Override public String translate(String ja) throws Exception { return translate(ja, t -> { }); }
             @Override public String translate(String ja, java.util.function.Consumer<String> soFar) throws Exception {
-                return new AppTranslator(g).translate(ja, "jpn", "zho", t -> { soFar.accept(t); return true; });
+                String zh = new AppTranslator(g).translate(ja, "jpn", "zho", before, t -> { soFar.accept(t); return true; });
+                if (zh != null) before.add(zh, ja);
+                return zh;
             }
             @Override public String translate(String text, String lang) throws Exception {
                 // the second opinion heard English: HY-MT translates English too

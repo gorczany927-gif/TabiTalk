@@ -1,0 +1,151 @@
+/*
+ * Copyright 2026 TabiTalk contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package nie.translator.rtranslator.tabitalk;
+
+import static org.junit.Assert.*;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Function;
+
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.Ask;
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.HyRunner;
+
+/** What happens around the model: remembering, checking, second tries, earlier turns. */
+public class InterpreterTest {
+    @Rule public TemporaryFolder folder = new TemporaryFolder();
+    private final List<Ask> asked = new ArrayList<>();
+
+    private Interpreter with(Function<Ask, String> model, Interpreter.Store store) {
+        return new Interpreter(new Interpreter.Model() {
+            @Override public String run(Ask a, HyRunner.Partial p) { asked.add(a); return model.apply(a); }
+            @Override public void runAll(List<Ask> l, HyRunner.Each e) { for (int i = l.size() - 1; i >= 0; i--) { asked.add(l.get(i)); l.get(i).answer = model.apply(l.get(i)); if (!e.done(i, l.get(i))) return; } }
+            @Override public String name() { return "3"; }
+        }, new PhraseTable(), new PhraseTable(), null, store);
+    }
+
+    @Test public void theSameSentenceIsTranslatedOnce() throws Exception {
+        Interpreter it = with(a -> "这是译文。", null);
+        assertEquals("这是译文。", it.translate("これは文です。", "jpn", "zho", null, null));
+        assertEquals("这是译文。", it.translate("これは文です。", "jpn", "zho", null, null));
+        assertEquals(1, asked.size());
+        it.forget();
+        it.translate("これは文です。", "jpn", "zho", null, null);
+        assertEquals(2, asked.size());
+    }
+
+    @Test public void aLostNumberGetsASecondTryWithoutTheWordList() throws Exception {
+        Interpreter it = with(a -> a.noHints ? "15点开门。" : "下午开门。", null);
+        assertEquals("15点开门。", it.translate("15時に開きます。", "jpn", "zho", null, null));
+        assertTrue(asked.size() >= 2);
+        Interpreter never = with(a -> "下午开门。", null);
+        assertEquals("下午开门。（没把握：原文里的数字 15）", never.translate("15時に開きます。", "jpn", "zho", null, null));
+    }
+
+    @Test public void earlierTurnsGoWithShortSentencesOnly() throws Exception {
+        long[] now = {0};
+        Turns turns = new Turns(() -> now[0]);
+        turns.add("这趟电车去京都吗？", "この電車は京都に行きますか？");
+        Interpreter it = with(a -> "では、次の電車に乗ります。", null);
+        it.translate("那我坐下一趟。", "zho", "jpn", turns, null);
+        assertEquals("这趟电车去京都吗？", asked.get(0).context);
+        it.translate("请问从这里到最近的地铁站走路大概需要多长时间呢？", "zho", "jpn", turns, null);
+        assertEquals("", asked.get(1).context);
+        now[0] = Turns.FRESH_MS + 1;                // long ago
+        it.translate("那我坐这一趟。", "zho", "jpn", turns, null);
+        assertEquals("", asked.get(2).context);
+    }
+
+    @Test public void anAnswerWithContextIsNotKeptForOtherConversations() throws Exception {
+        Turns turns = new Turns(() -> 0);
+        turns.add("要加热吗？", "温めますか？");
+        Interpreter it = with(a -> a.context.isEmpty() ? "はい。" : "はい、温めてください。", null);
+        assertEquals("はい、温めてください。", it.translate("要的。", "zho", "jpn", turns, null));
+        assertEquals("はい。", it.translate("要的。", "zho", "jpn", null, null));
+    }
+
+    @Test public void theModelRepeatingAnEarlierTurnIsNotBelieved() throws Exception {
+        Turns turns = new Turns(() -> 0);
+        turns.add("请问洗手间在什么地方？", "すみません、お手洗いはどこにありますか？");
+        Interpreter it = with(a -> a.context.isEmpty() ? "ありがとうございました。" : "すみません、お手洗いはどこにありますか？", null);
+        assertEquals("ありがとうございました。", it.translate("太谢谢你了。", "zho", "jpn", turns, null));
+    }
+
+    @Test public void aWithdrawnTurnIsForgotten() {
+        Turns turns = new Turns(() -> 0);
+        turns.add("甲", "こう");
+        turns.add("乙", "おつ");
+        turns.forget("乙", "おつ");
+        assertEquals("甲", turns.context("zho"));
+        assertEquals("こう", turns.context("jpn"));
+    }
+
+    @Test public void manyAtOnceComeBackUnderTheirOwnNumber() throws Exception {
+        Interpreter it = with(a -> "译" + a.text, null);
+        List<String> in = Arrays.asList("一行目の文字", "二行目の文字", "三行目の文字", "一行目の文字");
+        String[] out = new String[4];
+        it.translateAll(in, "jpn", "zho", (i, t) -> { out[i] = t; return true; });
+        for (int i = 0; i < 4; i++) assertTrue(out[i], out[i] != null && out[i].startsWith("译"));
+        int before = asked.size();
+        it.translateAll(in, "jpn", "zho", (i, t) -> true);
+        assertEquals(before, asked.size());
+        int[] n = {0};
+        with(a -> "译文", null).translateAll(in, "jpn", "zho", (i, t) -> { n[0]++; return false; });
+        assertEquals(1, n[0]);
+    }
+
+    @Test public void whatWasTranslatedIsStillThereNextTime() throws Exception {
+        File f = new File(folder.getRoot(), "a/translations.tsv");
+        Interpreter it = with(a -> "译\t文\n二", new TranslationStore(f, "80"));
+        String first = it.translate("文\nに", "jpn", "zho", null, null);
+        int n = asked.size();
+        assertEquals(first, with(a -> "别的", new TranslationStore(f, "80")).translate("文\nに", "jpn", "zho", null, null));
+        assertEquals(n, asked.size());
+        assertNull(new TranslationStore(f, "81").get("x"));      // a new version translates anew
+        assertFalse(f.exists());
+    }
+
+    @Test public void aBrokenStoreIsNoHarm() throws Exception {
+        File f = folder.newFile();
+        Files.write(f.toPath(), new byte[]{'#', '8', '0', '\n', (byte) 0xff, (byte) 0xfe, '\t', 'x', '\n'});
+        TranslationStore s = new TranslationStore(f, "80");
+        assertNull(s.get("a"));
+        s.put("a", "b");
+        assertEquals("b", new TranslationStore(f, "80").get("a"));
+        for (int i = 0; i < 3 * TranslationStore.MOST; i++) s.put("k" + i % 10, "v" + i);
+        assertTrue(Files.readAllLines(f.toPath(), StandardCharsets.UTF_8).size() <= 2 * TranslationStore.MOST + 2);
+        s.clear();
+        assertEquals(0, s.size());
+        assertFalse(f.exists());
+    }
+
+    @Test public void chineseIsMended() {
+        assertEquals("请在16点20分前出发。", ChineseCheck.mend("16時20分までに", "請在16时20分前出发。"));
+        assertEquals("请注意", ChineseCheck.mend("ご注意", "请注意请注意"));
+        assertEquals("考虑考虑", ChineseCheck.mend("考えて", "考虑考虑"));
+        assertEquals("时限24小时", ChineseCheck.mend("", "时限24小时"));
+        assertEquals("否定", ChineseCheck.wrong("ここには入れませんので", "这里可以进入"));
+        assertEquals("假名", ChineseCheck.wrong("お手洗い", "おてあらい"));
+        assertNull(ChineseCheck.wrong("お手洗いは右です", "洗手间在右边"));
+    }
+}

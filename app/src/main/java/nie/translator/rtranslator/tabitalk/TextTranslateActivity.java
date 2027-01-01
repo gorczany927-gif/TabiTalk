@@ -234,13 +234,13 @@ public class TextTranslateActivity extends Activity {
             try {
                 AppTranslator tr = new AppTranslator((Global) getApplication());
                 final String from = ja ? "zho" : "jpn", to = ja ? "jpn" : "zho";
-                String out = tr.translate(text, from, to, soFar -> {
+                String out = tr.translate(text, from, to, null, soFar -> {
                     main.post(() -> { if (mine == run) partial(soFar); });
                     return mine == run;
                 });
                 if (mine != run) return;
                 final String done = out == null ? "" : out.trim();
-                final String wrong = ja ? AppTranslator.warningFor(text) : null;
+                final String wrong = ja ? tr.warningFor(text) : null;
                 main.post(() -> { if (mine == run) finish(text, done, ja, wrong); });
                 if (done.isEmpty()) return;
                 History.add(getApplicationContext(), "文字翻译", text, done);

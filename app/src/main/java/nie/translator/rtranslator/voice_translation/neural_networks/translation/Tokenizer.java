@@ -178,6 +178,14 @@ public class Tokenizer {
         }
     }
 
+    /** TabiTalk: a whole prompt, special marks included. */
+    int[] encodeHy(String prompt) {
+        long[] l = hfTokenizer.encode(prompt, false, false).getIds();
+        int[] ids = new int[l.length];
+        for (int i = 0; i < ids.length; i++) ids[i] = (int) l[i];
+        return ids;
+    }
+
     public int PieceToID(String token){
         if(mode == NLLB || mode == NLLB_FIXED || mode==MADLAD || mode==MADLAD_FIXED) {
             return spProcessor.PieceToID(token);

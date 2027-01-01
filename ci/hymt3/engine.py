@@ -1,3 +1,4 @@
+# One text at a time through the graph of the app (ci/hymt3/batch_graph.py made it take several; keep = -1: only the last position gets an output).
 import onnxruntime as ort,numpy as np,time
 from tokenizers import Tokenizer
 class Fast:
@@ -10,7 +11,7 @@ class Fast:
     def step(s,ids,start,logits=False):
         n=len(ids); b=s.s.io_binding(); O=ort.OrtValue.ortvalue_from_numpy
         b.bind_ortvalue_input("input_ids",O(np.array([ids],np.int64))); b.bind_ortvalue_input("position_ids",O(np.arange(start,start+n,dtype=np.int64)[None]))
-        b.bind_ortvalue_input("seqlens_k",O(np.array([start+n-1],np.int32))); b.bind_ortvalue_input("total_sequence_length",O(np.array([start+n],np.int32)))
+        b.bind_ortvalue_input("seqlens_k",O(np.array([start+n-1],np.int32))); b.bind_ortvalue_input("total_sequence_length",O(np.array([start+n],np.int32))); b.bind_ortvalue_input("keep",O(np.array([-1],np.int64)))
         for k,v in s.kv.items(): b.bind_ortvalue_input("past_key_values."+k,v); b.bind_ortvalue_output("present."+k,v)
         b.bind_output("next_token"); 
         if logits: b.bind_output("logits")

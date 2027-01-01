@@ -31,7 +31,7 @@ import java.nio.file.StandardCopyOption;
  */
 public final class HyModel {
     /** Raise when a graph in assets/hy changes. */
-    private static final int GRAPHS = 1;
+    private static final int GRAPHS = 2;
     static final String OLD_DIR = "Translation/HY-MT";
     private static final String PREFS = "tabitalk_hymodel", KEY_OLD = "use_old";
 
@@ -92,6 +92,7 @@ public final class HyModel {
             for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
         }
         Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        for (int old = 1; old < GRAPHS; old++) new File(dir, name + "_g" + old + ".onnx").delete();
         return f;
     }
 

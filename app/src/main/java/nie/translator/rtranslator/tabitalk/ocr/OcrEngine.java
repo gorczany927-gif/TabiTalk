@@ -87,6 +87,8 @@ public final class OcrEngine implements Closeable {
     private final OrtSession det;
     private final OrtSession rec;
     private final CtcDecoder decoder;
+    private final int lanes;
+    private final java.util.concurrent.ExecutorService readers;   // null with one lane
 
     public static final class Line {
         public final Quad box;
@@ -105,9 +107,11 @@ public final class OcrEngine implements Closeable {
 
     public OcrEngine(String detModelPath, String recModelPath, InputStream dictionary, int threads) throws OrtException, IOException {
         env = OrtEnvironment.getEnvironment();
-        OrtSession.SessionOptions o = options(threads);
-        det = env.createSession(detModelPath, o);
-        rec = env.createSession(recModelPath, o);
+        det = env.createSession(detModelPath, options(threads));
+        // one line of text is too little work for several cores together: each core reads its own lines instead
+        lanes = Math.max(1, threads);
+        rec = env.createSession(recModelPath, options(1));
+        readers = lanes == 1 ? null : java.util.concurrent.Executors.newFixedThreadPool(lanes, r -> { Thread t = new Thread(r, "tabitalk-read"); t.setDaemon(true); return t; });
         decoder = new CtcDecoder(readLines(dictionary));
     }
 
@@ -257,10 +261,12 @@ public final class OcrEngine implements Closeable {
         recognizeCrops(rec, decoder, crops, all, results);
         boolean third = parseq != null && parseqEnabled;
         CtcDecoder.Result[] second = new CtcDecoder.Result[n], ndl = new CtcDecoder.Result[n];
-        if (third) for (int i = 0; i < n; i++) {
-            if (!parseqOnAllLines && results[i] != null && results[i].confidence >= parseqBelow) continue;
-            parseqTried++;
-            ndl[i] = parseq.read(crops[i]);
+        if (third) {
+            List<Integer> lines = new ArrayList<>();
+            for (int i = 0; i < n; i++) if (parseqOnAllLines || results[i] == null || results[i].confidence < parseqBelow) lines.add(i);
+            lines.removeIf(i -> isSurePrice(results[i]));
+            parseqTried += lines.size();
+            together(lines.size(), k -> ndl[lines.get(k)] = parseq.read(crops[lines.get(k)]));
         }
         if (rec2 != null) {
             // Second opinion on unsure lines, and on lines where the other two already disagree.
@@ -306,8 +312,9 @@ public final class OcrEngine implements Closeable {
         Integer[] order = which.clone();
         java.util.Arrays.sort(order, (a, b) -> Double.compare(ratio(crops[a]), ratio(crops[b])));
         int n = order.length;
-        for (int start = 0; start < n; start += REC_BATCH) {
-            int end = Math.min(n, start + REC_BATCH);
+        int size = Math.max(1, Math.min(REC_BATCH, (n + lanes - 1) / lanes)), parts = (n + size - 1) / size;
+        together(parts, part -> {
+            int start = part * size, end = Math.min(n, start + size);
             double maxRatio = 0;
             for (int k = start; k < end; k++) maxRatio = Math.max(maxRatio, ratio(crops[order[k]]));
             int recW = (int) Math.min(REC_MAX_W, Math.max(REC_MIN_W, Math.ceil(REC_H * maxRatio)));
@@ -326,16 +333,49 @@ public final class OcrEngine implements Closeable {
                     results[order[k]] = dec.decode(logits, (k - start) * steps * classes, steps, classes);
                 }
             }
-        }
+        });
     }
+
+    private interface Piece { void run(int index) throws OrtException; }
+
+    /** Runs the pieces on all lanes at once and waits for the last one; the first problem is thrown here. */
+    private void together(int pieces, Piece p) throws OrtException {
+        if (readers == null || pieces <= 1) {
+            for (int i = 0; i < pieces; i++) p.run(i);
+            return;
+        }
+        java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+        List<java.util.concurrent.Future<?>> waiting = new ArrayList<>();
+        for (int l = 0; l < Math.min(lanes, pieces); l++) waiting.add(readers.submit((java.util.concurrent.Callable<Void>) () -> {
+            for (int i; (i = next.getAndIncrement()) < pieces; ) p.run(i);
+            return null;
+        }));
+        Throwable problem = null;
+        boolean interrupted = false;
+        for (java.util.concurrent.Future<?> f : waiting) {
+            while (true) {
+                try { f.get(); } catch (InterruptedException e) { interrupted = true; next.set(pieces); continue; }   // the lanes still use the pictures: wait for them
+                catch (java.util.concurrent.ExecutionException e) { problem = e.getCause(); next.set(pieces); }
+                break;
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt();
+        if (problem instanceof OrtException) throw (OrtException) problem;
+        if (problem instanceof Error) throw (Error) problem;
+        if (problem != null) throw new IllegalStateException(problem);
+    }
+
+    private static final java.util.regex.Pattern ONLY_PRICE = java.util.regex.Pattern.compile("[¥￥]?[0-9,，.]{2,7}円?|[0-9]{1,2}:[0-9]{2}");
+
+    /** A price the first reader has no doubt about needs no second reading; on a menu that is half of all lines. */
+    static boolean isSurePrice(CtcDecoder.Result r) { return r != null && r.confidence >= 0.98f && ONLY_PRICE.matcher(r.text).matches(); }
 
     /**
      * Adds a second recogniser (for example PP-OCRv6 small, which reads blurry text better but drops
      * dakuten more often) that re-reads lines the main recogniser is unsure about.
      */
     public void setSecondRecognizer(String recModelPath, InputStream dictionary, int threads) throws OrtException, IOException {
-        OrtSession.SessionOptions o = options(threads);
-        rec2 = env.createSession(recModelPath, o);
+        rec2 = env.createSession(recModelPath, options(1));
         decoder2 = new CtcDecoder(readLines(dictionary));
     }
 
@@ -387,6 +427,7 @@ public final class OcrEngine implements Closeable {
 
     @Override
     public void close() {
+        if (readers != null) readers.shutdownNow();
         try { det.close(); } catch (Exception ignored) { }
         try { rec.close(); } catch (Exception ignored) { }
         if (rec2 != null) try { rec2.close(); } catch (Exception ignored) { }

@@ -70,6 +70,8 @@ public final class DeviceTest {
         step("拍照识字", this::ocr);
         step("翻译用几个核最快", this::cores);
         step("翻译", this::mt);
+        step("一次译几行", this::together);
+        step("联系上文", this::withContext);
         step("语音识别", this::asr);
         step("收听排队", this::listenTransport);
         if (micAllowed) step("收音", this::loopback);
@@ -165,7 +167,7 @@ public final class DeviceTest {
 
     // ---------- MT ----------
     private void mt() throws Exception {
-        AppTranslator tr = new AppTranslator(g);
+        AppTranslator tr = AppTranslator.fresh(g);
         int n = 0, ok = 0;
         List<Long> times = new ArrayList<>();
         StringBuilder wrong = new StringBuilder();
@@ -203,6 +205,46 @@ public final class DeviceTest {
                         + "），每句 " + p50 + " ms（最慢 " + p95 + " ms）" + (wrong.length() > 0 ? "。不对：" + wrong : ""));
         scores.append("dt_mt=ja:").append(ok).append('/').append(n).append(",zh:").append(zok).append('/').append(zn)
                 .append(",leak:").append(leaks).append(",polite:").append(polite).append(",p50:").append(p50).append(",p95:").append(p95).append('\n');
+    }
+
+    private static final List<String> MENU_LINES = java.util.Arrays.asList("桜海老と春野菜のかき揚げ丼", "牛すじ煮込みの土鍋ごはん", "炙りしめ鯖の棒寿司",
+            "鶏もも肉の柚子胡椒焼き", "季節の果物のミルクレープ", "明太子と大葉の和風スパゲッティ", "豚バラ肉と白菜の重ね蒸し", "濃厚チーズのバスク風ケーキ");
+
+    /** A menu: line after line, then several lines at once as 拍照翻译 does. */
+    private void together() throws Exception {
+        AppTranslator a = AppTranslator.fresh(g), b = AppTranslator.fresh(g);
+        a.translate("店内でお召し上がりですか", "jpn", "zho");         // both start with the common beginning already read
+        long t0 = System.currentTimeMillis();
+        List<String> one = new ArrayList<>();
+        for (String s : MENU_LINES) one.add(a.translate(s, "jpn", "zho"));
+        long t1 = System.currentTimeMillis();
+        final String[] many = new String[MENU_LINES.size()];
+        b.translateAll(MENU_LINES, "jpn", "zho", (i, t) -> { many[i] = t; return true; });
+        long t2 = System.currentTimeMillis();
+        int same = 0, done = 0;
+        for (int i = 0; i < many.length; i++) { if (many[i] != null) done++; if (many[i] != null && many[i].equals(one.get(i))) same++; }
+        report.add(L + "一次译几行", done == many.length ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, t2 - t1,
+                many.length + " 行菜名：一行一行译 " + (t1 - t0) + " ms，一起译 " + (t2 - t1) + " ms，译文相同 " + same + "/" + many.length);
+        scores.append("dt_together=one:").append(t1 - t0).append(",many:").append(t2 - t1).append(",same:").append(same).append('/').append(many.length).append('\n');
+    }
+
+    /** 对话: the sentence before gives the meaning, and everything but the sentence itself is read while the person speaks. */
+    private void withContext() throws Exception {
+        Turns before = new Turns(android.os.SystemClock::elapsedRealtime);
+        before.add("这趟电车去京都吗？", "この電車は京都に行きますか？");
+        before.add("这趟不去，请坐下一趟。", "こちらは行きません。次の電車にお乗りください。");
+        AppTranslator tr = AppTranslator.fresh(g);
+        tr.translate("再来一份薯条。", "zho", "jpn");            // the last sentence was about something else
+        long t0 = System.currentTimeMillis();
+        tr.warm("zho", "jpn", before);
+        long t1 = System.currentTimeMillis();
+        final long[] first = {0};
+        String out = tr.translate("那我坐下一趟。", "zho", "jpn", before, s -> { if (first[0] == 0) first[0] = System.currentTimeMillis(); return true; });
+        long t2 = System.currentTimeMillis();
+        boolean ok = out != null && out.contains("次");
+        report.add(L + "联系上文", ok ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, t2 - t1,
+                "那我坐下一趟。→ " + out + "。说话时提前准备 " + (t1 - t0) + " ms，说完到第一个字 " + (first[0] == 0 ? t2 - t1 : first[0] - t1) + " ms，整句 " + (t2 - t1) + " ms");
+        scores.append("dt_context=ahead:").append(t1 - t0).append(",first:").append(first[0] == 0 ? t2 - t1 : first[0] - t1).append(",all:").append(t2 - t1).append('\n');
     }
 
     // ---------- ASR ----------

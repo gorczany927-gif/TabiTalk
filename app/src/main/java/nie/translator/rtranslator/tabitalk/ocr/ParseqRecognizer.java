@@ -45,7 +45,7 @@ public final class ParseqRecognizer implements Closeable {
 
     public ParseqRecognizer(String model30, String model50, InputStream charset, int threads) throws OrtException, IOException {
         env = OrtEnvironment.getEnvironment();
-        OrtSession.SessionOptions o = OcrEngine.options(threads);
+        OrtSession.SessionOptions o = OcrEngine.options(1);   // OcrEngine reads several lines at the same time
         short30 = env.createSession(model30, o);
         long50 = model50 != null ? env.createSession(model50, o) : null;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();

@@ -100,6 +100,7 @@ public final class History {
     public static synchronized void clear(Context c) {
         cache = new ArrayList<>();
         save(c);
+        AppTranslator.forgetAll(c);
     }
 
     private static void save(Context c) {

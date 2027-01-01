@@ -49,7 +49,9 @@ public final class MenuDictionary {
         public final String core;
         /** Kept unchanged after the translation, e.g. " ¥980" or "（6个）". Empty if none. */
         public final String extra;
-        Parts(String core, String extra) { this.core = core; this.extra = extra; }
+        /** The same words as they stand on the paper, for the translation model: a space or a ・ parts two things. */
+        public final String written;
+        Parts(String core, String extra, String written) { this.core = core; this.extra = extra; this.written = written; }
     }
 
     /** A dictionary answer. */
@@ -156,6 +158,16 @@ public final class MenuDictionary {
         }
     }
 
+    /** Edamame behind 枝豆 says it again in English; SIM, Type-C, VAIO and a word grown into the Japanese do not. */
+    private static boolean isEnglish(String t, Matcher l) {
+        String w = l.group().trim();
+        boolean apart = (l.start() == 0 || !isJapaneseLetter(t.charAt(l.start() - 1))) && (l.end() >= t.length() || l.group().endsWith(" ") || !isJapaneseLetter(t.charAt(l.end())));
+        boolean spelled = w.matches(".*[a-z]{2}.*") && !w.matches("[A-Za-z]+-[A-Z0-9]+") || w.matches("[A-Z]{3,}( [A-Z&]{2,})+") || w.length() >= 5 && w.matches("[A-Z]+");
+        return apart && spelled;
+    }
+
+    private static boolean isJapaneseLetter(char c) { return c >= '\u3040' && c <= '\u30ff' || c >= '\u4e00' && c <= '\u9fff'; }
+
     /** Splits a menu line into the words to translate and the price/amount to keep. */
     public static Parts split(String line) {
         String t = Normalizer.normalize(line, Normalizer.Form.NFKC).trim();
@@ -174,8 +186,13 @@ public final class MenuDictionary {
             extra.insert(0, "（" + a.group(1) + unit(a.group(2)) + "）");
             t = (t.substring(0, a.start()) + t.substring(a.end())).trim();
         }
-        if (hasJapanese(t)) t = LATIN_WORDS.matcher(t).replaceAll(" ").trim();
-        return new Parts(normalize(t), extra.toString());
+        if (hasJapanese(t)) {
+            Matcher l = LATIN_WORDS.matcher(t);
+            StringBuffer sb = new StringBuffer();
+            while (l.find()) l.appendReplacement(sb, isEnglish(t, l) ? " " : Matcher.quoteReplacement(l.group()));
+            t = l.appendTail(sb).toString().trim();
+        }
+        return new Parts(normalize(t), extra.toString(), t.replaceAll("[\\s\u3000]+", " ").replaceAll("(?<=[ぁ-んァ-ヺー一-龥]) (?=[ぁ-んァ-ヺー一-龥] )", ""));
     }
 
     // ---------- lookup ----------
@@ -278,6 +295,8 @@ public final class MenuDictionary {
     private static final Pattern BRACKETED = Pattern.compile("^(.+?)\\s*[(（]([^)）]{1,8})[)）]\\s*$");
     private static final Pattern CLOCK = Pattern.compile("^(\\d{1,2})(?:時|:00)$|^(\\d{1,2}):(\\d{2})$|^(\\d{1,2})時(\\d{1,2})分$");
 
+    private static final Pattern COUNTED = Pattern.compile("^(地下|B|)([0-9]{1,2})(?:階|F)$|^全([0-9]{1,3})種(?:類)?$|^([0-9,]{2,6})円引き?$|^[+＋]([0-9,]{2,6})円$|^1回([0-9,]{2,6})円$");
+
     public Hit lookup(String line, boolean allowFix) {
         String t = Normalizer.normalize(line, Normalizer.Form.NFKC).trim();
         // "生ビール（中）", "皮（塩）": the word and its note, each from the dictionary
@@ -324,6 +343,14 @@ public final class MenuDictionary {
 
     /** 22時 → 22点, 15:00 → 15:00 (kept), 11時30分 → 11点30分; null if not a time. */
     static String clock(String s) {
+        Matcher f = COUNTED.matcher(s);
+        if (f.matches()) {
+            if (f.group(1) != null) return ("B".equals(f.group(1)) || "地下".equals(f.group(1)) ? "地下" : "") + f.group(2) + "楼";
+            if (f.group(3) != null) return "共" + f.group(3) + "款";
+            if (f.group(4) != null) return "减" + f.group(4) + "日元";
+            if (f.group(5) != null) return "加" + f.group(5) + "日元";
+            return "每次" + f.group(6) + "日元";
+        }
         Matcher m = CLOCK.matcher(s);
         if (!m.matches()) return null;
         if (m.group(1) != null) return s.endsWith("時") ? m.group(1) + "点" : s;
@@ -331,10 +358,25 @@ public final class MenuDictionary {
         return m.group(4) + "点" + m.group(5) + "分";
     }
 
+    /** 全品2割引, レジにて10%OFF: counted, never translated. */
+    private String discount(String core) {
+        java.util.Map<String, String> d = nie.translator.rtranslator.voice_translation.neural_networks.translation.Discounts.inJapanese(core);
+        if (d.size() != 1) return null;
+        String ja = d.keySet().iterator().next(), zh = d.values().iterator().next();
+        String before = core.substring(0, core.indexOf(ja)), after = core.substring(core.indexOf(ja) + ja.length());
+        if (!after.isEmpty() && !after.matches("(セール|券|クーポン|中|実施中|開催中|[!！。]+)")) return null;
+        String a = before.isEmpty() ? "" : before.matches("(店内|全店)?(全品|全商品)") ? "全场" : before.matches("(表示|タグ)価格(より|から)(さらに|更に)?") ? "标价再打" : before.matches("レジにて(さらに|更に)?") ? "收银台再打" : before.matches("(さらに|更に)") ? "再打" : exact(before);
+        if (a == null) return null;
+        String b = after.startsWith("セール") ? "促销" : after.contains("券") || after.contains("クーポン") ? "优惠券" : "";
+        return a + zh + b;
+    }
+
     private Hit lookupOne(String line, boolean allowFix) {
         Parts p = split(line);
         if (p.core.isEmpty()) return null;
         String z = exact(p.core);
+        if (z == null) z = nie.translator.rtranslator.voice_translation.neural_networks.translation.TravelGlossary.wordOf(p.core);   // テスター alone on a shelf
+        if (z == null) z = discount(p.core);
         if (z != null) return new Hit(z + p.extra, p.core, false);
         String whole = cutShort(p.core);
         if (whole != null) return new Hit(exact(whole) + p.extra, whole, true);

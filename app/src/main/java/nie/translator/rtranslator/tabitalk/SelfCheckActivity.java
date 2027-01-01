@@ -308,7 +308,7 @@ public class SelfCheckActivity extends Activity {
     /** @param expect words a right answer contains (see {@link #matches}); null only checks that there is an answer */
     private void translateOne(Translator translator, String text, CustomLocale from, CustomLocale to, String step, @Nullable String expect) {
         progress("正在翻译：" + text);
-        String fixed = AppTranslator.fixedTranslation(this, text, from.getCode(), to.getCode());
+        String fixed = new AppTranslator((Global) getApplication()).fixed(text, from.getCode(), to.getCode());
         if (fixed != null) {   // the app uses the fixed translation for this sentence, as 对话 and 收听 do
             boolean right = expect == null || matches(fixed, expect);
             report.add(step, right ? SelfCheckReport.Status.PASS : SelfCheckReport.Status.FAIL, 0,

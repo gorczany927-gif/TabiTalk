@@ -77,6 +77,7 @@ public class ConversationActivity extends Activity {
     @Nullable private Side recordingSide;
     private String lastJapaneseSaid = null;   // last translation into Japanese, for 「再说一遍」
     private String lastChineseSaid = null;
+    private final Turns said = new Turns(android.os.SystemClock::elapsedRealtime);   // what the next sentence may refer to
 
     /** One person's half of the screen. */
     final class Side {
@@ -358,6 +359,7 @@ public class ConversationActivity extends Activity {
         jaSide.finish(jaSide.addTranslation(ja), ja);
         zhSide.addOwn("你说：请慢一点说");
         zhSide.offerBig(ja, "请慢一点说");
+        said.add("请慢一点说。", ja);
         say(ja, "jpn");
     }
 
@@ -374,6 +376,7 @@ public class ConversationActivity extends Activity {
         String zh = "对方说：" + a.chinese;
         zhSide.finish(zhSide.addTranslation(zh), zh);
         lastChineseSaid = a.chinese;
+        said.add(a.chinese, a.japanese);
         say(a.chinese, "zho");
         new Thread(() -> History.add(this, "对话", a.japanese, a.chinese), "tabitalk-history").start();
     }
@@ -430,6 +433,7 @@ public class ConversationActivity extends Activity {
         stopTail = false;
         nextSide = null;
         listening(side);
+        getReady(side);
         new Thread(() -> {
             boolean heard = capture(side);
             main.post(() -> {
@@ -443,6 +447,20 @@ public class ConversationActivity extends Activity {
                 if (next != null && !isFinishing()) startRecording(next);
             });
         }, "tabitalk-conv-mic").start();
+    }
+
+    /** While the person speaks the model already reads everything their sentence will be preceded by. */
+    private void getReady(Side side) {
+        final String from = side.lang, to = "zho".equals(from) ? "jpn" : "zho";
+        try {
+            worker.execute(() -> {
+                try {
+                    if (waiting.get() == 0) new AppTranslator((Global) getApplication()).warm(from, to, said);
+                } catch (Throwable t) {
+                    Log.w(TAG, "warm", t);         // only the head start is lost
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closed) { /* the screen was closed */ }
     }
 
     /** The microphone of one side shows that it is listening. */
@@ -500,6 +518,7 @@ public class ConversationActivity extends Activity {
             dropped = true;
             Side other = side == zhSide ? jaSide : zhSide;
             if (finished) { side.removeActions(); other.removeActions(); }
+            if (finished && result != null) said.forget("zho".equals(side.lang) ? heard : result, "zho".equals(side.lang) ? result : heard);
             side.remove(own);
             other.remove(view);
         }
@@ -536,6 +555,7 @@ public class ConversationActivity extends Activity {
             else if (!text.contentEquals(view.getText())) { view.setText(text); other.down(); }
             if (result == null) return;
             finished = true;
+            said.add(fromChinese ? heard : result, fromChinese ? result : heard);
             other.finish(view, result);
             if (warning != null && own != null) side.note(own, "注意：" + warning, true);
             side.mic.setBusy(false);
@@ -747,7 +767,8 @@ public class ConversationActivity extends Activity {
             }
             turn.heard = heard;
             turn.later();
-            String out = new AppTranslator(g).translate(heard, from, to, soFar -> {
+            AppTranslator tr = new AppTranslator(g);
+            String out = tr.translate(heard, from, to, said, soFar -> {
                 turn.soFar = soFar;
                 turn.later();
                 return !turn.dropped;
@@ -755,7 +776,7 @@ public class ConversationActivity extends Activity {
             if (turn.dropped) return;
             if (out == null || out.trim().isEmpty()) turn.problem = "翻译失败了，请再说一次。";
             else {
-                turn.warning = fromChinese ? AppTranslator.warningFor(heard) : null;
+                turn.warning = fromChinese ? tr.warningFor(heard) : null;
                 turn.result = out.trim();
             }
             turn.later();
