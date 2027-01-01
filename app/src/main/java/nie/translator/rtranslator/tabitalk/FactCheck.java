@@ -35,7 +35,7 @@ public final class FactCheck {
     /** 两份, 三个人, 十二点, 三百五十块: a number in words counts only in front of what it counts. */
     private static final Pattern ZH_COUNT = Pattern.compile("(第)?([一二两三四五六七八九十百千万]++)(?=(个|份|杯|张|位|名|人|点|号|楼|层|站|天|晚|瓶|碗|盘|块|元|日|月|岁|周|件|条|双|套|盒|袋|包|串|次|分|间|小时|星期|公里|米|本|支|台|片|颗|粒|升|斤|排|折))"
             + "|()((?:[一二两三四五六七八九][十百千万][一二三四五六七八九十百千万]*+|十[一二三四五六七八九]))");
-    private static final Pattern NOT_A_NUMBER = Pattern.compile("一(下|点(?!钟|半|多|到|[0-9零一二三四五六七八九十])|些|直|起|样|共|定|边|会儿|般|切|个人|位)|十分|万一|千万|百分");
+    private static final Pattern NOT_A_NUMBER = Pattern.compile("二次(入|元|加热)|一(下|点(?!钟|半|多|到|[0-9零一二三四五六七八九十])|些|直|起|样|共|定|边|会儿|般|切|个人|位)|十分|万一|千万|百分");
     private static final Pattern DIGITS = Pattern.compile("[0-9]+");
 
     private static String plain(String s) { return DeviceTestScoring.norm(s).replace(",", "").replace("，", ""); }
@@ -169,11 +169,25 @@ public final class FactCheck {
     /** 会不会淋湿 came out as "may get wet": an answer where a question was asked. */
     static boolean questionIsLost(String chinese, String japanese) { return ZH_ASKS.matcher(chinese.trim()).find() && !JA_ASKS.matcher(japanese).find(); }
 
+    /** Words somebody in trouble says: a translation without them is no help, however well it reads. */
+    private static final String[][] IN_NEED = {
+        {"报警", "警察|110|通報|おまわり|交番"}, {"警察", "警察|110|交番|おまわり|お巡り"}, {"救护车", "救急車|119"}, {"着火", "火|燃え"}, {"过敏", "アレルギー|アレルゲン|花粉症|かぶれ"}, {"医院", "病院|医院|クリニック|医者|診療"},
+        {"大使馆", "大使館"}, {"领事馆", "領事館"}, {"怀孕|孕妇", "妊娠|妊婦|マタニティ"}, {"救命", "助け"}, {"护照", "パスポート|旅券"}};
+    private static final Pattern[][] IN_NEED_P = new Pattern[IN_NEED.length][];
+    static { for (int i = 0; i < IN_NEED.length; i++) IN_NEED_P[i] = new Pattern[]{Pattern.compile(IN_NEED[i][0]), Pattern.compile(IN_NEED[i][1])}; }
+    @androidx.annotation.Nullable
+    static String lostInNeed(String chinese, String japanese) {
+        for (Pattern[] p : IN_NEED_P) { Matcher m = p[0].matcher(chinese); if (m.find() && !p[1].matcher(japanese).find()) return m.group(); }
+        return null;
+    }
+
     /** Why a Japanese translation of a Chinese sentence cannot be right, in Chinese for the owner; null when nothing is wrong. */
     public static String warning(String chinese, String japanese) {
         List<String> lost = lostInJapanese(chinese, japanese);
         if (!lost.isEmpty()) return "日语里没找到数字 " + String.join("、", lost) + "，最好用手比一下或换个说法";
-        if (!DeviceTestScoring.simplifiedLeak(japanese).isEmpty()) return "日语里混进了中文字，对方可能看不懂，换个说法再试";
+        if (!DeviceTestScoring.simplifiedLeak(japanese).isEmpty() || !JapaneseLetters.strange(japanese).isEmpty()) return "日语里混进了中文字，对方可能看不懂，换个说法再试";
+        String gone = lostInNeed(chinese, japanese);
+        if (gone != null) return "日语里没说到“" + gone + "”，换个简单的说法再试";
         if (questionIsLost(chinese, japanese)) return "你问的是问题，日语不像在问，换个简单的问法再试";
         if (noIsLost(chinese, japanese)) return "“要”和“不要”可能译反了，换个简单的说法再试";
         return null;

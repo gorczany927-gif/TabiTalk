@@ -278,11 +278,17 @@ What does not fit or is cut off for want of room is done alone at the end.
 the turns go in the language of the sentence (in their original languages the model sometimes answered with a line of the conversation), only short sentences get them (≤ 18 Chinese, ≤ 32 Japanese characters: longer ones
 say what they mean, and other people's words cost 5 of 130), and an answer that equals an earlier turn is not believed.
 
-**Rules in front of the model.** `SpokenChinese` (about 85 patterns: 回头, 倒车, 找得开, 一扎 …), `SpokenJapanese` (Osaka, slurred endings), `TravelWords` (about 840 words), `Discounts` (arithmetic: 2割引 = 8折; less sugar is no discount).
+**Rules in front of the model.** `SpokenChinese` (about 100 patterns: 回头, 倒车, 找得开, 一扎 …; what the model keeps mistaking even with its meaning beside it goes in as Japanese: 双肩包 → リュックサック), `SpokenJapanese` (Osaka, slurred endings), `TravelWords` (about 840 words), `TravelPhrases` (about 490), `Discounts` (arithmetic: 2割引 = 8折; less sugar is no discount).
 Every rule has sentences beside it that must not change (`SpokenTest`, `DiscountsTest`).
 
-**Checks behind it.** `ChineseCheck` mends old character forms, words said twice, N时 → N点, discounts; what it objects to (kana, cut off, a lost "not", lost numbers) is asked again in other words. A doubtful answer is never kept on disk, or its mark would be lost.
+**Where the words come from.** The first list was made from the sentences it was tuned on: on unseen ones it changed little. So 1,407 expressions were written by area of travel without looking at any test, each in a sentence
+(`ci/blind8/words`), the model was asked without hints, and only what it got wrong (567) and then right with the hint was kept.
+
+**Checks behind it.** `ChineseCheck` mends old character forms, words said twice, N时 → N点, discounts; what it objects to (kana, cut off, a lost "not", lost numbers, a lost word of an emergency: 报警, 火傷, 救急車) is asked again in other words. A doubtful answer is never kept on disk, or its mark would be lost.
 Choosing among several answers by looking back was tried: 78 → 82 of 110 for four times the work, left out. Word hints behind the instruction instead of in front of it, so that the instruction stays warm with hints too: 98 → 90 of 110, 120 → 107 of 130, left out.
+
+**Android reads expressions with ICU, not with Java.** `(?<=…)?` compiles on a computer and stops the class from loading on a phone: every Chinese sentence failed there while all tests were green.
+`ci/icu_patterns.py` puts every `Pattern` of the app to ICU in the workflow.
 
 **Kept on disk.** `TranslationStore`, `translations.tsv`, 2,000 texts, thrown away with every new version and with the history.
 

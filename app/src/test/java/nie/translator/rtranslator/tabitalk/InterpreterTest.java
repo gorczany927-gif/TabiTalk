@@ -176,6 +176,24 @@ public class InterpreterTest {
         assertEquals(new ArrayList<String>(), ChineseCheck.missingAllergens("卵焼きをください", "请给我这个"));
     }
 
+    @Test public void aLetterNoJapaneseKnowsIsMended() {
+        List<String[]> h = Arrays.asList(new String[]{"退烧药", "解熱剤"}, new String[]{"吧唧", "缶バッジ"});
+        assertEquals("解熱剤を一箱ください。", JapaneseLetters.mend("解熱剓を一箱ください。", h));
+        assertEquals("缶バッジはありますか？", JapaneseLetters.mend("缹バッジはありますか？", h));
+        assertEquals("剓", JapaneseLetters.strange("剓を一箱"));
+        for (String s : new String[]{"髙島屋の前で、喫茶店", "鯵と鱧と鰆、寿喜焼", "ヴィーガン〜①☎️"}) assertEquals("", JapaneseLetters.strange(s));
+        assertNotNull(FactCheck.warning("这个有没有", "烧があります"));
+    }
+
+    @Test public void whatSomebodyInTroubleSaysIsNotDropped() {
+        assertNotNull(FactCheck.warning("请帮我报警，我包没了。", "お手伝いいただけますか、私のバッグがなくなりました。"));
+        assertNull(FactCheck.warning("请帮我报警，我包没了。", "警察を呼んでください。バッグがなくなりました。"));
+        assertNull(FactCheck.warning("快叫救护车！", "早く救急車を呼んでください！"));
+        assertEquals("要紧的词", ChineseCheck.wrong("お湯で手に火傷をしました。", "我用热水把手弄湿了。"));
+        assertNull(ChineseCheck.wrong("火傷をしました。", "我烫伤了。"));
+        assertNull(ChineseCheck.wrong("迷わず救急車を呼んでください。", "请马上拨打急救电话。"));
+    }
+
     @Test public void twoPeopleOrThreeAreNotTwentyThree() {
         assertNotNull(FactCheck.warning("我们有两三个人。", "私たちは23人です。"));
         assertNull(FactCheck.warning("我们有两三个人。", "私たちは2、3人です。"));

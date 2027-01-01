@@ -77,6 +77,15 @@ public final class ChineseCheck {
         return out;
     }
 
+    /** Words of an emergency: a translation without them is no help. */
+    private static final Pattern[][] IN_NEED = need("火傷|やけど(?=を|に注意)", "烫|烧伤|灼伤", "骨折", "骨折|骨头", "アレルギー", "过敏", "救急車", "急救|救护车|120|119", "警察", "警|派出所|110", "火事|火災", "火",
+            "地震", "地震", "津波", "海啸", "避難", "避难|疏散|撤离|逃生|紧急出口|安全出口", "意識", "意识|昏迷|知觉|清醒", "妊娠|妊婦", "孕");
+    private static Pattern[][] need(String... s) {
+        Pattern[][] out = new Pattern[s.length / 2][];
+        for (int i = 0; i < out.length; i++) out[i] = new Pattern[]{Pattern.compile(s[2 * i]), Pattern.compile(s[2 * i + 1])};
+        return out;
+    }
+
     /** What is wrong with a Chinese translation, or null: a second try is worth it. */
     static String wrong(String japanese, String chinese) {
         String z = chinese.trim();
@@ -89,6 +98,7 @@ public final class ChineseCheck {
         if (nie.translator.rtranslator.voice_translation.neural_networks.translation.Discounts.lost(japanese, z)) return "折扣";
         if (JA_NO.matcher(japanese).find() && !ZH_NO.matcher(z).find()) return "否定";
         if (!missingAllergens(japanese, z).isEmpty()) return "过敏原";
+        for (Pattern[] p : IN_NEED) if (p[0].matcher(japanese).find() && !p[1].matcher(z).find()) return "要紧的词";
         int s = japanese.codePointCount(0, japanese.length()), o = z.codePointCount(0, z.length());
         if (s >= 24 && o * 4 < s) return "太短";
         if (o > 3 * s + 12) return "太长";

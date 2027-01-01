@@ -34,6 +34,7 @@ public final class SpokenJapanese {
     }
 
     static {
+        rule("やけど(?=を|に注意)|(?<=[にのがで、]|^)やけど(?=[がのし])", "火傷");   // in hiragana it was read as wet hands; そうやけど stays Osaka for but
         rule("くださ[ーあぁ]+い", "ください");
         rule("ませ[ーえぇ]+ん", "ません");
         rule("で[ーえぇ]+す(?=[。、！？]|$)", "です");

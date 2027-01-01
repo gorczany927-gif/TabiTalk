@@ -182,7 +182,10 @@ public final class Interpreter {
 
     // ---------- is it right? ----------
 
-    private static String mended(Ask a, String out) { return isZh(a.to) && isJa(a.from) ? ChineseCheck.mend(a.text, out) : out; }
+    private static String mended(Ask a, String out) {
+        if (isZh(a.from) && isJa(a.to)) return JapaneseLetters.mend(out.replace("We微信", "WeChat"), TravelGlossary.termsFor(a.text, a.from, a.to));
+        return isZh(a.to) && isJa(a.from) ? ChineseCheck.mend(a.text, out) : out;
+    }
 
     /** Why this answer should not be believed yet; null when nothing speaks against it. */
     @Nullable
@@ -220,6 +223,7 @@ public final class Interpreter {
             List<String> missing = missingNumbers(a.text, out);
             List<String> left = ChineseCheck.missingAllergens(a.text, out);
             if (!left.isEmpty()) out += "（原文里还有：" + String.join("、", left) + "）";
+            else if ("要紧的词".equals(wrong)) out += "（没把握，请对方再说一遍）";
             if (!missing.isEmpty()) out += "（没把握：原文里的数字 " + String.join("、", missing) + "）";
         } else if (isZh(a.from) && isJa(a.to)) {
             if (wrong == null) warnings.remove(a.text); else warnings.put(a.text, wrong);
