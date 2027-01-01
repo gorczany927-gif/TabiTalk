@@ -1,0 +1,508 @@
+*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+Build fingerprint: 'google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys'
+Revision: '0'
+ABI: 'x86_64'
+Timestamp: 2027-01-02 07:48:22.202815031+0900
+Process uptime: 0s
+Cmdline: /vendor/bin/hw/libgoldfish-rild
+pid: 507, tid: 525, name: libgoldfish-ril  >>> /vendor/bin/hw/libgoldfish-rild <<<
+uid: 1001
+signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0
+Cause: null pointer dereference
+    rax 000070d864540a60  rbx 000070d761600c10  rcx e1e7a3447343871c  rdx 0000000000000005
+    r8  00007ffe9ddfb080  r9  00007ffe9ddfb0a8  r10 0000000000003b34  r11 0000000000000206
+    r12 0000000000000000  r13 000070d9fb2b5970  r14 000070d761600b30  r15 0000000000000000
+    rdi 0000000000000004  rsi 0000000000000000
+    rbp 0000000000000001  rsp 000070d761600af0  rip 000070d9fb2a2d07
+
+backtrace:
+      #00 pc 0000000000061d07  /vendor/lib64/libril-modem-lib.so (radio_1_6::reportPhysicalChannelConfigs(int, int, int, RIL_Errno, void*, unsigned long)+455) (BuildId: 20ed66db338c896f8f2bd6e5430fa953)
+      #01 pc 00000000000326fa  /vendor/lib64/libril-modem-lib.so (RIL_onUnsolicitedResponse+314) (BuildId: 20ed66db338c896f8f2bd6e5430fa953)
+      #02 pc 000000000000ae4e  /vendor/lib64/libcuttlefish-ril-2.so (onUnsolicited+766) (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5)
+      #03 pc 00000000000084cd  /vendor/lib64/libcuttlefish-ril-2.so (readerLoop+893) (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5)
+      #04 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #05 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+
+memory near rax ([anon:scudo:primary]):
+    000070d864540a40 0000000000000000 0000000000000000  ................
+    000070d864540a50 364c000000090108 0000000000000000  ......L6........
+    000070d864540a60 000070d9fb2af1e0 0000000100000000  ..*..p..........
+    000070d864540a70 0000000000000000 0000000000000000  ................
+    000070d864540a80 000070d894547e30 000070d894547530  0~T..p..0uT..p..
+    000070d864540a90 0000000000000000 0000000000000000  ................
+    000070d864540aa0 0000000000000000 0000000000000000  ................
+    000070d864540ab0 0000000000000000 0000000000000000  ................
+    000070d864540ac0 0000000000000000 0000000000000000  ................
+    000070d864540ad0 0000000000000000 0000000000000000  ................
+    000070d864540ae0 000070d9fb2af8c8 000070d80453a5e0  ..*..p....S..p..
+    000070d864540af0 0000000000000000 0000000000000000  ................
+    000070d864540b00 51c7000000090008 0000000000000000  .......Q........
+    000070d864540b10 0000000000000000 0000000000000000  ................
+    000070d864540b20 0000000000000000 0000000000000000  ................
+    000070d864540b30 0000000000000000 0000000000000000  ................
+
+memory near rbx ([anon:stack_and_tls:525]):
+    000070d761600bf0 0000003000000028 000070d9f4e68d60  (...0...`....p..
+    000070d761600c00 000070d80453aca0 0000000000000000  ..S..p..........
+    000070d761600c10 0000138800000001 000000000000000b  ................
+    000070d761600c20 000070d900000001 000070d9f4e68d78  .....p..x....p..
+    000070d761600c30 e1e7a3447343871c 000070d9f4e54bc4  ..CsD....K...p..
+    000070d761600c40 000070d9f4e68cd0 000070d9f4e68d60  .....p..`....p..
+    000070d761600c50 000070d9f4e54ada 000070d9f4e542e0  .J...p...B...p..
+    000070d761600c60 000070d7f4543930 000070d9f4e5a4ce  09T..p.......p..
+    000070d761600c70 0000003000000020 000070d9fbc13be8   ...0....;...p..
+    000070d761600c80 000070da0008f000 000070d761600cf0  .....p....`a.p..
+    000070d761600c90 000070d761600d68 000070d761600d8c  h.`a.p....`a.p..
+    000070d761600ca0 000070d761600cf0 000070d9fbc14550  ..`a.p..PE...p..
+    000070d761600cb0 00000000000001fb 000070d9fbc1458b  .........E...p..
+    000070d761600cc0 000070d761600cf0 000070d9fbbacd88  ..`a.p.......p..
+    000070d761600cd0 000070d7617fbcf0 000070d761600cf0  ...a.p....`a.p..
+    000070d761600ce0 000000000000020c 000070d9fbba7bf6  .........{...p..
+
+memory near r13 (/vendor/lib64/libril-modem-lib.so):
+    000070d9fb2b5950 0000000000000000 0000000000000000  ................
+    000070d9fb2b5960 0000000000000007 000070d9fb2b5670  ........pV+..p..
+    000070d9fb2b5970 000070d864540a60 000070d814544290  `.Td.p...BT..p..
+    000070d9fb2b5980 0000000000006a81 0000000000000002  .j..............
+    000070d9fb2b5990 000070d9fb2b4b00 0000000000000004  .K+..p..........
+    000070d9fb2b59a0 0000000000000000 0000000000000000  ................
+    000070d9fb2b59b0 0000000000000000 0000000000000000  ................
+    000070d9fb2b59c0 0000000000000000 0000000000000000  ................
+    000070d9fb2b59d0 0000000000000000 0000000000000000  ................
+    000070d9fb2b59e0 0000000000000000 0000000000000000  ................
+    000070d9fb2b59f0 0000000000000000 0000000000000000  ................
+    000070d9fb2b5a00 0000000000000000 0000000000000000  ................
+    000070d9fb2b5a10 0000000000000000 0000000000000000  ................
+    000070d9fb2b5a20 0000000000000000 0000000000000000  ................
+    000070d9fb2b5a30 0000000000000000 0000000000000000  ................
+    000070d9fb2b5a40 0000000000000000 0000000000000000  ................
+
+memory near r14 ([anon:stack_and_tls:525]):
+    000070d761600b10 0000000000000000 0000000000000000  ................
+    000070d761600b20 0000000000000000 e1e7a3447343871c  ..........CsD...
+    000070d761600b30 ffffffe0ffffff7f 0000000000000000  ................
+    000070d761600b40 0000000000000000 0000000000000000  ................
+    000070d761600b50 0000000000000001 0000000000030d40  ........@.......
+    000070d761600b60 000070d82453a338 0000000100000001  8.S$.p..........
+    000070d761600b70 e1e7a3447343871c 000000000000041b  ..CsD...........
+    000070d761600b80 000070d9fb2b5998 0000000000000033  .Y+..p..3.......
+    000070d761600b90 000070d761600c10 0000000000000005  ..`a.p..........
+    000070d761600ba0 0000000000000004 000070d9fb2736fb  .........6'..p..
+    000070d761600bb0 000062edfb8d56d0 000070d9f4e68d60  .V...b..`....p..
+    000070d761600bc0 000070d9f4e55b22 000070d9f4e55264  "[...p..dR...p..
+    000070d761600bd0 0000000000000000 0000000000000010  ................
+    000070d761600be0 000070d761600c60 000070d9f4e5ce4f  `.`a.p..O....p..
+    000070d761600bf0 0000003000000028 000070d9f4e68d60  (...0...`....p..
+    000070d761600c00 000070d80453aca0 0000000000000000  ..S..p..........
+
+memory near rsp ([anon:stack_and_tls:525]):
+    000070d761600ad0 000070d761600b30 0000000000000000  0.`a.p..........
+    000070d761600ae0 0000000000000001 000070d9fb2a2ce8  .........,*..p..
+    000070d761600af0 000070d761600b50 0000138800001388  P.`a.p..........
+    000070d761600b00 0000000000000000 0000000000000000  ................
+    000070d761600b10 0000000000000000 0000000000000000  ................
+    000070d761600b20 0000000000000000 e1e7a3447343871c  ..........CsD...
+    000070d761600b30 ffffffe0ffffff7f 0000000000000000  ................
+    000070d761600b40 0000000000000000 0000000000000000  ................
+    000070d761600b50 0000000000000001 0000000000030d40  ........@.......
+    000070d761600b60 000070d82453a338 0000000100000001  8.S$.p..........
+    000070d761600b70 e1e7a3447343871c 000000000000041b  ..CsD...........
+    000070d761600b80 000070d9fb2b5998 0000000000000033  .Y+..p..3.......
+    000070d761600b90 000070d761600c10 0000000000000005  ..`a.p..........
+    000070d761600ba0 0000000000000004 000070d9fb2736fb  .........6'..p..
+    000070d761600bb0 000062edfb8d56d0 000070d9f4e68d60  .V...b..`....p..
+    000070d761600bc0 000070d9f4e55b22 000070d9f4e55264  "[...p..dR...p..
+
+memory near rip (/vendor/lib64/libril-modem-lib.so):
+    000070d9fb2a2ce0 00009968e8c031c1 202444290fc0570f  .1..h....W..)D$ 
+    000070d9fb2a2cf0 44c748102444290f 8b4b000000003024  .)D$.H.D$0....K.
+    000070d9fb2a2d00 4858708b4800e544 4810245c8d48068b  D..H.pXH..H.\$.H
+    000070d9fb2a2d10 31df894808244c8d 4b000001f890ffd2  .L$.H..1.......K
+    000070d9fb2a2d20 4808788b00e5448b e800000001bade89  .D...x.H........
+    000070d9fb2a2d30 e8df894800009edc e8f7894c00009c84  ....H.......L...
+    000070d9fb2a2d40 7c247c8000009c7c 48000000a0840f00  |....|$|.......H
+    000070d9fb2a2d50 0fc085487024448b 708d4c0000009284  .D$pH........L.p
+    000070d9fb2a2d60 c98548f8488b48f8 c14849148d487d74  .H.H.H..t}H..IH.
+    000070d9fb2a2d70 8348101c8d4804e2 8d4804e1c148dcc3  ..H...H...H...H.
+    000070d9fb2a2d80 6623ebddf748492c 0000000000841f0f  ,IH...#f........
+    000070d9fb2a2d90 000000000c43c748 0000a660e8df8948  H.C.....H...`...
+    000070d9fb2a2da0 30c58348d0c38348 e07400187b803d74  H...H..0t=.{..t.
+    000070d9fb2a2db0 74ff85480c7b8b48 d0eb00009d02e8d7  H.{.H..t........
+    000070d9fb2a2dc0 48fffbb982158d48 01bffffbb2350d8d  H......H..5.....
+    000070d9fb2a2dd0 00000006be000000 4100009871e8c031  ........1..q...A
+
+memory map (297 entries):
+    000062ed'fb8d0000-000062ed'fb8d1fff r--         0      2000  /vendor/bin/hw/libgoldfish-rild (BuildId: ea4223360854a2d209fe490007442647) (load bias 0x1000)
+    000062ed'fb8d2000-000062ed'fb8d3fff r-x      1000      2000  /vendor/bin/hw/libgoldfish-rild (BuildId: ea4223360854a2d209fe490007442647) (load bias 0x1000)
+    000062ed'fb8d4000-000062ed'fb8d4fff r--      2000      1000  /vendor/bin/hw/libgoldfish-rild (BuildId: ea4223360854a2d209fe490007442647) (load bias 0x1000)
+    000062ed'fb8d5000-000062ed'fb8d5fff rw-      2000      1000  /vendor/bin/hw/libgoldfish-rild (BuildId: ea4223360854a2d209fe490007442647) (load bias 0x1000)
+    000070d7'61508000-000070d7'61508fff ---         0      1000
+    000070d7'61509000-000070d7'61603fff rw-         0     fb000  [anon:stack_and_tls:525]
+    000070d7'61604000-000070d7'61604fff ---         0      1000
+    000070d7'61703000-000070d7'61703fff ---         0      1000
+    000070d7'61704000-000070d7'617fefff rw-         0     fb000  [anon:stack_and_tls:524]
+    000070d7'617ff000-000070d7'617fffff ---         0      1000
+    000070d7'61800000-000070d7'61863fff r--         0     64000  /apex/com.android.vndk.v31/lib64/libcrypto.so (BuildId: d371000e329300a223a7bd66ebc68a10) (load bias 0x1000)
+    000070d7'61864000-000070d7'61972fff r-x     63000    10f000  /apex/com.android.vndk.v31/lib64/libcrypto.so (BuildId: d371000e329300a223a7bd66ebc68a10) (load bias 0x1000)
+    000070d7'61973000-000070d7'61983fff r--    171000     11000  /apex/com.android.vndk.v31/lib64/libcrypto.so (BuildId: d371000e329300a223a7bd66ebc68a10) (load bias 0x1000)
+    000070d7'61984000-000070d7'61984fff rw-    181000      1000  /apex/com.android.vndk.v31/lib64/libcrypto.so (BuildId: d371000e329300a223a7bd66ebc68a10) (load bias 0x1000)
+    000070d7'61985000-000070d7'6198afff rw-         0      6000  [anon:.bss]
+    000070d7'61a00000-000070d7'643fffff ---         0   2a00000
+    000070d7'64439000-000070d7'64439fff ---         0      1000
+    000070d7'6443a000-000070d7'64534fff rw-         0     fb000  [anon:stack_and_tls:523]
+    000070d7'64535000-000070d7'64535fff ---         0      1000
+    000070d7'64536000-000070d7'95ca4fff ---         0  3176f000  [anon:cfi shadow]
+    000070d7'95ca5000-000070d7'95ca5fff r--         0      1000  [anon:cfi shadow]
+    000070d7'95ca6000-000070d7'9cbf0fff ---         0   6f4b000  [anon:cfi shadow]
+    000070d7'9cbf1000-000070d7'9cbf1fff r--         0      1000  [anon:cfi shadow]
+    000070d7'9cbf2000-000070d7'9cc04fff ---         0     13000  [anon:cfi shadow]
+    000070d7'9cc05000-000070d7'9cc05fff r--         0      1000  [anon:cfi shadow]
+    000070d7'9cc06000-000070d7'9cc06fff r--         0      1000  [anon:cfi shadow]
+    000070d7'9cc07000-000070d7'a4529fff ---         0   7923000  [anon:cfi shadow]
+    000070d7'a452a000-000070d7'a452afff r--         0      1000  [anon:cfi shadow]
+    000070d7'a452b000-000070d7'e4535fff ---         0  4000b000  [anon:cfi shadow]
+    000070d7'e4536000-000070d7'e453afff ---         0      5000
+    000070d7'e453b000-000070d7'e457afff rw-         0     40000  [anon:scudo:primary]
+    000070d7'e457b000-000070d7'f4542fff ---         0   ffc8000
+    000070d7'f4543000-000070d7'f4582fff rw-         0     40000  [anon:scudo:primary]
+    000070d7'f4583000-000070d8'04539fff ---         0   ffb7000
+    000070d8'0453a000-000070d8'04579fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'0457a000-000070d8'14542fff ---         0   ffc9000
+    000070d8'14543000-000070d8'14582fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'14583000-000070d8'24539fff ---         0   ffb7000
+    000070d8'2453a000-000070d8'24579fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'2457a000-000070d8'34544fff ---         0   ffcb000
+    000070d8'34545000-000070d8'34584fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'34585000-000070d8'4453efff ---         0   ffba000
+    000070d8'4453f000-000070d8'4457efff rw-         0     40000  [anon:scudo:primary]
+    000070d8'4457f000-000070d8'54536fff ---         0   ffb8000
+    000070d8'54537000-000070d8'54576fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'54577000-000070d8'6453ffff ---         0   ffc9000
+    000070d8'64540000-000070d8'6457ffff rw-         0     40000  [anon:scudo:primary]
+    000070d8'64580000-000070d8'74544fff ---         0   ffc5000
+    000070d8'74545000-000070d8'74584fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'74585000-000070d8'84543fff ---         0   ffbf000
+    000070d8'84544000-000070d8'84583fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'84584000-000070d8'94544fff ---         0   ffc1000
+    000070d8'94545000-000070d8'94584fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'94585000-000070d8'a4545fff ---         0   ffc1000
+    000070d8'a4546000-000070d8'a4585fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'a4586000-000070d8'b4542fff ---         0   ffbd000
+    000070d8'b4543000-000070d8'b4582fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'b4583000-000070d8'c4542fff ---         0   ffc0000
+    000070d8'c4543000-000070d8'c4582fff rw-         0     40000  [anon:scudo:primary]
+    000070d8'c4583000-000070d8'd453dfff ---         0   ffbb000
+    000070d8'd453e000-000070d8'd457dfff rw-         0     40000  [anon:scudo:primary]
+    000070d8'd457e000-000070d8'e453afff ---         0   ffbd000
+    000070d8'e453b000-000070d8'e457afff rw-         0     40000  [anon:scudo:primary]
+    000070d8'e457b000-000070d9'24537fff ---         0  3ffbd000
+    000070d9'24538000-000070d9'24577fff rw-         0     40000  [anon:scudo:primary]
+    000070d9'24578000-000070d9'34537fff ---         0   ffc0000
+    000070d9'34538000-000070d9'34577fff rw-         0     40000  [anon:scudo:primary]
+    000070d9'34578000-000070d9'f4535fff ---         0  bffbe000
+    000070d9'f4536000-000070d9'f4582fff r--         0     4d000  /apex/com.android.vndk.v31/lib64/libhidlbase.so (BuildId: 1b2830381a3a99bb7020eaf0662a032b) (load bias 0x1000)
+    000070d9'f4583000-000070d9'f45f2fff r-x     4c000     70000  /apex/com.android.vndk.v31/lib64/libhidlbase.so (BuildId: 1b2830381a3a99bb7020eaf0662a032b) (load bias 0x1000)
+    000070d9'f45f3000-000070d9'f45fefff r--     bb000      c000  /apex/com.android.vndk.v31/lib64/libhidlbase.so (BuildId: 1b2830381a3a99bb7020eaf0662a032b) (load bias 0x1000)
+    000070d9'f45ff000-000070d9'f45fffff rw-     c6000      1000  /apex/com.android.vndk.v31/lib64/libhidlbase.so (BuildId: 1b2830381a3a99bb7020eaf0662a032b) (load bias 0x1000)
+    000070d9'f4600000-000070d9'f4dfffff ---         0    800000
+    000070d9'f4e52000-000070d9'f4e59fff r--         0      8000  /vendor/lib64/libcuttlefish-ril-2.so (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5) (load bias 0x1000)
+    000070d9'f4e5a000-000070d9'f4e66fff r-x      7000      d000  /vendor/lib64/libcuttlefish-ril-2.so (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5) (load bias 0x1000)
+    000070d9'f4e67000-000070d9'f4e67fff r--     13000      1000  /vendor/lib64/libcuttlefish-ril-2.so (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5) (load bias 0x1000)
+    000070d9'f4e68000-000070d9'f4e68fff rw-     13000      1000  /vendor/lib64/libcuttlefish-ril-2.so (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5) (load bias 0x1000)
+    000070d9'f4e69000-000070d9'f4e6afff rw-         0      2000  [anon:.bss]
+    000070d9'f4e8d000-000070d9'f4f06fff r--         0     7a000  /vendor/lib64/android.hardware.radio@1.3.so (BuildId: d9bc7b6ac2343727642a00a1a42b3ba8) (load bias 0x1000)
+    000070d9'f4f07000-000070d9'f4fbffff r-x     79000     b9000  /vendor/lib64/android.hardware.radio@1.3.so (BuildId: d9bc7b6ac2343727642a00a1a42b3ba8) (load bias 0x1000)
+    000070d9'f4fc0000-000070d9'f4fd3fff r--    131000     14000  /vendor/lib64/android.hardware.radio@1.3.so (BuildId: d9bc7b6ac2343727642a00a1a42b3ba8) (load bias 0x1000)
+    000070d9'f4fd4000-000070d9'f4fd4fff rw-    144000      1000  /vendor/lib64/android.hardware.radio@1.3.so (BuildId: d9bc7b6ac2343727642a00a1a42b3ba8) (load bias 0x1000)
+    000070d9'f5004000-000070d9'f5093fff r--         0     90000  /vendor/lib64/android.hardware.radio@1.0.so (BuildId: 1a657ae3f0a8b386e8c131eaf1c9c640) (load bias 0x1000)
+    000070d9'f5094000-000070d9'f51ecfff r-x     8f000    159000  /vendor/lib64/android.hardware.radio@1.0.so (BuildId: 1a657ae3f0a8b386e8c131eaf1c9c640) (load bias 0x1000)
+    000070d9'f51ed000-000070d9'f51fdfff r--    1e7000     11000  /vendor/lib64/android.hardware.radio@1.0.so (BuildId: 1a657ae3f0a8b386e8c131eaf1c9c640) (load bias 0x1000)
+    000070d9'f51fe000-000070d9'f51fefff rw-    1f7000      1000  /vendor/lib64/android.hardware.radio@1.0.so (BuildId: 1a657ae3f0a8b386e8c131eaf1c9c640) (load bias 0x1000)
+    000070d9'f5200000-000070d9'f6dfffff ---         0   1c00000
+    000070d9'f6e4e000-000070d9'f6e61fff r--         0     14000  /vendor/lib64/android.hardware.radio.config@1.0.so (BuildId: 7617e32847b64d7b3568d6b444ac9d59) (load bias 0x1000)
+    000070d9'f6e62000-000070d9'f6e78fff r-x     13000     17000  /vendor/lib64/android.hardware.radio.config@1.0.so (BuildId: 7617e32847b64d7b3568d6b444ac9d59) (load bias 0x1000)
+    000070d9'f6e79000-000070d9'f6e7dfff r--     29000      5000  /vendor/lib64/android.hardware.radio.config@1.0.so (BuildId: 7617e32847b64d7b3568d6b444ac9d59) (load bias 0x1000)
+    000070d9'f6e7e000-000070d9'f6e7efff rw-     2d000      1000  /vendor/lib64/android.hardware.radio.config@1.0.so (BuildId: 7617e32847b64d7b3568d6b444ac9d59) (load bias 0x1000)
+    000070d9'f6eb8000-000070d9'f6ebafff r--         0      3000  /apex/com.android.vndk.v31/lib64/libhardware_legacy.so (BuildId: 38296450461964cbc0679684e30a9194) (load bias 0x1000)
+    000070d9'f6ebb000-000070d9'f6ebdfff r-x      2000      3000  /apex/com.android.vndk.v31/lib64/libhardware_legacy.so (BuildId: 38296450461964cbc0679684e30a9194) (load bias 0x1000)
+    000070d9'f6ebe000-000070d9'f6ebefff r--      4000      1000  /apex/com.android.vndk.v31/lib64/libhardware_legacy.so (BuildId: 38296450461964cbc0679684e30a9194) (load bias 0x1000)
+    000070d9'f6ebf000-000070d9'f6ebffff rw-      4000      1000  /apex/com.android.vndk.v31/lib64/libhardware_legacy.so (BuildId: 38296450461964cbc0679684e30a9194) (load bias 0x1000)
+    000070d9'f6eca000-000070d9'f6f88fff r--         0     bf000  /vendor/lib64/android.hardware.radio@1.6.so (BuildId: 3f5ec534ef899603d335663730c16c90) (load bias 0x1000)
+    000070d9'f6f89000-000070d9'f70b3fff r-x     be000    12b000  /vendor/lib64/android.hardware.radio@1.6.so (BuildId: 3f5ec534ef899603d335663730c16c90) (load bias 0x1000)
+    000070d9'f70b4000-000070d9'f70d2fff r--    1e8000     1f000  /vendor/lib64/android.hardware.radio@1.6.so (BuildId: 3f5ec534ef899603d335663730c16c90) (load bias 0x1000)
+    000070d9'f70d3000-000070d9'f70d3fff rw-    206000      1000  /vendor/lib64/android.hardware.radio@1.6.so (BuildId: 3f5ec534ef899603d335663730c16c90) (load bias 0x1000)
+    000070d9'f70e9000-000070d9'f714cfff rw-         0     64000  [anon:linker_alloc]
+    000070d9'f714d000-000070d9'f7160fff r--         0     14000  /vendor/lib64/android.hardware.radio.deprecated@1.0.so (BuildId: f165fa6a55029c5da7ab243daa93f32d) (load bias 0x1000)
+    000070d9'f7161000-000070d9'f7177fff r-x     13000     17000  /vendor/lib64/android.hardware.radio.deprecated@1.0.so (BuildId: f165fa6a55029c5da7ab243daa93f32d) (load bias 0x1000)
+    000070d9'f7178000-000070d9'f717cfff r--     29000      5000  /vendor/lib64/android.hardware.radio.deprecated@1.0.so (BuildId: f165fa6a55029c5da7ab243daa93f32d) (load bias 0x1000)
+    000070d9'f717d000-000070d9'f717dfff rw-     2d000      1000  /vendor/lib64/android.hardware.radio.deprecated@1.0.so (BuildId: f165fa6a55029c5da7ab243daa93f32d) (load bias 0x1000)
+    000070d9'f7190000-000070d9'f71affff r--         0     20000  /apex/com.android.runtime/lib64/bionic/libm.so (BuildId: 14f02b0cd8a24da5af19c7dfcfc27c2c) (load bias 0x1000)
+    000070d9'f71b0000-000070d9'f71d8fff r-x     1f000     29000  /apex/com.android.runtime/lib64/bionic/libm.so (BuildId: 14f02b0cd8a24da5af19c7dfcfc27c2c) (load bias 0x1000)
+    000070d9'f71d9000-000070d9'f71d9fff r--     47000      1000  /apex/com.android.runtime/lib64/bionic/libm.so (BuildId: 14f02b0cd8a24da5af19c7dfcfc27c2c) (load bias 0x1000)
+    000070d9'f71da000-000070d9'f71dafff rw-     47000      1000  /apex/com.android.runtime/lib64/bionic/libm.so (BuildId: 14f02b0cd8a24da5af19c7dfcfc27c2c) (load bias 0x1000)
+    000070d9'f7200000-000070d9'fa1fffff ---         0   3000000
+    000070d9'fa25b000-000070d9'fa25cfff r--         0      2000  /system/lib64/libcgrouprc.so (BuildId: 32696f7970ed15626a8fde718f43236f) (load bias 0x1000)
+    000070d9'fa25d000-000070d9'fa25efff r-x      1000      2000  /system/lib64/libcgrouprc.so (BuildId: 32696f7970ed15626a8fde718f43236f) (load bias 0x1000)
+    000070d9'fa25f000-000070d9'fa25ffff r--      2000      1000  /system/lib64/libcgrouprc.so (BuildId: 32696f7970ed15626a8fde718f43236f) (load bias 0x1000)
+    000070d9'fa260000-000070d9'fa260fff rw-      2000      1000  /system/lib64/libcgrouprc.so (BuildId: 32696f7970ed15626a8fde718f43236f) (load bias 0x1000)
+    000070d9'fa29a000-000070d9'fa2adfff r--         0     14000  /apex/com.android.vndk.v31/lib64/libbase.so (BuildId: 462d6eac90e14ff3f55fae3f533d0004) (load bias 0x1000)
+    000070d9'fa2ae000-000070d9'fa2d8fff r-x     13000     2b000  /apex/com.android.vndk.v31/lib64/libbase.so (BuildId: 462d6eac90e14ff3f55fae3f533d0004) (load bias 0x1000)
+    000070d9'fa2d9000-000070d9'fa2dafff r--     3d000      2000  /apex/com.android.vndk.v31/lib64/libbase.so (BuildId: 462d6eac90e14ff3f55fae3f533d0004) (load bias 0x1000)
+    000070d9'fa2db000-000070d9'fa2dbfff rw-     3e000      1000  /apex/com.android.vndk.v31/lib64/libbase.so (BuildId: 462d6eac90e14ff3f55fae3f533d0004) (load bias 0x1000)
+    000070d9'fa326000-000070d9'fa374fff r--         0     4f000  /apex/com.android.vndk.v31/lib64/libc++.so (BuildId: 1d4b787551aa79a12243450d12a404b8) (load bias 0x1000)
+    000070d9'fa375000-000070d9'fa3d2fff r-x     4e000     5e000  /apex/com.android.vndk.v31/lib64/libc++.so (BuildId: 1d4b787551aa79a12243450d12a404b8) (load bias 0x1000)
+    000070d9'fa3d3000-000070d9'fa3d9fff r--     ab000      7000  /apex/com.android.vndk.v31/lib64/libc++.so (BuildId: 1d4b787551aa79a12243450d12a404b8) (load bias 0x1000)
+    000070d9'fa3da000-000070d9'fa3dafff rw-     b1000      1000  /apex/com.android.vndk.v31/lib64/libc++.so (BuildId: 1d4b787551aa79a12243450d12a404b8) (load bias 0x1000)
+    000070d9'fa3db000-000070d9'fa3ddfff rw-         0      3000  [anon:.bss]
+    000070d9'fa400000-000070d9'faffffff ---         0    c00000
+    000070d9'fb05a000-000070d9'fb0dafff r--         0     81000  /vendor/lib64/android.hardware.radio@1.2.so (BuildId: a22ac95224a3a6b6e4e2994d171c3e8f) (load bias 0x1000)
+    000070d9'fb0db000-000070d9'fb1a2fff r-x     80000     c8000  /vendor/lib64/android.hardware.radio@1.2.so (BuildId: a22ac95224a3a6b6e4e2994d171c3e8f) (load bias 0x1000)
+    000070d9'fb1a3000-000070d9'fb1b6fff r--    147000     14000  /vendor/lib64/android.hardware.radio@1.2.so (BuildId: a22ac95224a3a6b6e4e2994d171c3e8f) (load bias 0x1000)
+    000070d9'fb1b7000-000070d9'fb1b7fff rw-    15a000      1000  /vendor/lib64/android.hardware.radio@1.2.so (BuildId: a22ac95224a3a6b6e4e2994d171c3e8f) (load bias 0x1000)
+    000070d9'fb1f4000-000070d9'fb1f4fff r--         0      1000  /apex/com.android.runtime/lib64/bionic/libdl_android.so (BuildId: 8cfe79f7f48131f7c15aff7d3f7f8510) (load bias 0x1000)
+    000070d9'fb1f5000-000070d9'fb1f5fff r-x         0      1000  /apex/com.android.runtime/lib64/bionic/libdl_android.so (BuildId: 8cfe79f7f48131f7c15aff7d3f7f8510) (load bias 0x1000)
+    000070d9'fb1f6000-000070d9'fb1f6fff r--         0      1000  /apex/com.android.runtime/lib64/bionic/libdl_android.so (BuildId: 8cfe79f7f48131f7c15aff7d3f7f8510) (load bias 0x1000)
+    000070d9'fb200000-000070d9'fb217fff r--         0     18000  /vendor/lib64/android.hardware.radio.config@1.1.so (BuildId: 732e540fe7f4f5aa81369cf19fb6b851) (load bias 0x1000)
+    000070d9'fb218000-000070d9'fb233fff r-x     17000     1c000  /vendor/lib64/android.hardware.radio.config@1.1.so (BuildId: 732e540fe7f4f5aa81369cf19fb6b851) (load bias 0x1000)
+    000070d9'fb234000-000070d9'fb238fff r--     32000      5000  /vendor/lib64/android.hardware.radio.config@1.1.so (BuildId: 732e540fe7f4f5aa81369cf19fb6b851) (load bias 0x1000)
+    000070d9'fb239000-000070d9'fb239fff rw-     36000      1000  /vendor/lib64/android.hardware.radio.config@1.1.so (BuildId: 732e540fe7f4f5aa81369cf19fb6b851) (load bias 0x1000)
+    000070d9'fb241000-000070d9'fb271fff r--         0     31000  /vendor/lib64/libril-modem-lib.so (BuildId: 20ed66db338c896f8f2bd6e5430fa953) (load bias 0x1000)
+    000070d9'fb272000-000070d9'fb2adfff r-x     30000     3c000  /vendor/lib64/libril-modem-lib.so (BuildId: 20ed66db338c896f8f2bd6e5430fa953) (load bias 0x1000)
+    000070d9'fb2ae000-000070d9'fb2b3fff r--     6b000      6000  /vendor/lib64/libril-modem-lib.so (BuildId: 20ed66db338c896f8f2bd6e5430fa953) (load bias 0x1000)
+    000070d9'fb2b4000-000070d9'fb2b5fff rw-     70000      2000  /vendor/lib64/libril-modem-lib.so (BuildId: 20ed66db338c896f8f2bd6e5430fa953) (load bias 0x1000)
+    000070d9'fb2ed000-000070d9'fb2f1fff r--         0      5000  /system/lib64/liblog.so (BuildId: 93b6eea29968e6806b1f68e2a8476ae0) (load bias 0x1000)
+    000070d9'fb2f2000-000070d9'fb2fbfff r-x      4000      a000  /system/lib64/liblog.so (BuildId: 93b6eea29968e6806b1f68e2a8476ae0) (load bias 0x1000)
+    000070d9'fb2fc000-000070d9'fb2fcfff r--      d000      1000  /system/lib64/liblog.so (BuildId: 93b6eea29968e6806b1f68e2a8476ae0) (load bias 0x1000)
+    000070d9'fb2fd000-000070d9'fb2fdfff rw-      d000      1000  /system/lib64/liblog.so (BuildId: 93b6eea29968e6806b1f68e2a8476ae0) (load bias 0x1000)
+    000070d9'fb2fe000-000070d9'fb2fefff rw-         0      1000  [anon:.bss]
+    000070d9'fb301000-000070d9'fb34ffff r--         0     4f000  /system/lib64/libc++.so (BuildId: 45667c284edac0f04c22f6ff1ff3c318) (load bias 0x1000)
+    000070d9'fb350000-000070d9'fb3adfff r-x     4e000     5e000  /system/lib64/libc++.so (BuildId: 45667c284edac0f04c22f6ff1ff3c318) (load bias 0x1000)
+    000070d9'fb3ae000-000070d9'fb3b4fff r--     ab000      7000  /system/lib64/libc++.so (BuildId: 45667c284edac0f04c22f6ff1ff3c318) (load bias 0x1000)
+    000070d9'fb3b5000-000070d9'fb3b5fff rw-     b1000      1000  /system/lib64/libc++.so (BuildId: 45667c284edac0f04c22f6ff1ff3c318) (load bias 0x1000)
+    000070d9'fb3b6000-000070d9'fb3b8fff rw-         0      3000  [anon:.bss]
+    000070d9'fb3ea000-000070d9'fb3ebfff r--         0      2000  /vendor/lib64/librilutils.so (BuildId: 3e9a214407056a804ad9fbd1f4e11b7b) (load bias 0x1000)
+    000070d9'fb3ec000-000070d9'fb3ecfff r-x      1000      1000  /vendor/lib64/librilutils.so (BuildId: 3e9a214407056a804ad9fbd1f4e11b7b) (load bias 0x1000)
+    000070d9'fb3ed000-000070d9'fb3edfff r--      1000      1000  /vendor/lib64/librilutils.so (BuildId: 3e9a214407056a804ad9fbd1f4e11b7b) (load bias 0x1000)
+    000070d9'fb400000-000070d9'fb48bfff r--         0     8c000  /vendor/lib64/android.hardware.radio@1.4.so (BuildId: e1bcf0600efd88974f3a2bbf2446a055) (load bias 0x1000)
+    000070d9'fb48c000-000070d9'fb563fff r-x     8b000     d8000  /vendor/lib64/android.hardware.radio@1.4.so (BuildId: e1bcf0600efd88974f3a2bbf2446a055) (load bias 0x1000)
+    000070d9'fb564000-000070d9'fb57afff r--    162000     17000  /vendor/lib64/android.hardware.radio@1.4.so (BuildId: e1bcf0600efd88974f3a2bbf2446a055) (load bias 0x1000)
+    000070d9'fb57b000-000070d9'fb57bfff rw-    178000      1000  /vendor/lib64/android.hardware.radio@1.4.so (BuildId: e1bcf0600efd88974f3a2bbf2446a055) (load bias 0x1000)
+    000070d9'fb595000-000070d9'fb5a2fff r--         0      e000  /apex/com.android.vndk.v31/lib64/libutils.so (BuildId: b4735f0100f3ac2bac77bead59cf45e8) (load bias 0x1000)
+    000070d9'fb5a3000-000070d9'fb5affff r-x      d000      d000  /apex/com.android.vndk.v31/lib64/libutils.so (BuildId: b4735f0100f3ac2bac77bead59cf45e8) (load bias 0x1000)
+    000070d9'fb5b0000-000070d9'fb5b1fff r--     19000      2000  /apex/com.android.vndk.v31/lib64/libutils.so (BuildId: b4735f0100f3ac2bac77bead59cf45e8) (load bias 0x1000)
+    000070d9'fb5b2000-000070d9'fb5b2fff rw-     1a000      1000  /apex/com.android.vndk.v31/lib64/libutils.so (BuildId: b4735f0100f3ac2bac77bead59cf45e8) (load bias 0x1000)
+    000070d9'fb5ce000-000070d9'fb5cefff r--         0      1000  /system/lib64/libvndksupport.so (BuildId: 78d0bd719629e59bb52206025495fddb) (load bias 0x1000)
+    000070d9'fb5cf000-000070d9'fb5cffff r-x         0      1000  /system/lib64/libvndksupport.so (BuildId: 78d0bd719629e59bb52206025495fddb) (load bias 0x1000)
+    000070d9'fb5d0000-000070d9'fb5d0fff r--         0      1000  /system/lib64/libvndksupport.so (BuildId: 78d0bd719629e59bb52206025495fddb) (load bias 0x1000)
+    000070d9'fb5d1000-000070d9'fb5d1fff rw-         0      1000  /system/lib64/libvndksupport.so (BuildId: 78d0bd719629e59bb52206025495fddb) (load bias 0x1000)
+    000070d9'fb602000-000070d9'fb676fff r--         0     75000  /vendor/lib64/android.hardware.radio@1.1.so (BuildId: 0d73255c5b16bab1fd4c25e374e8697f) (load bias 0x1000)
+    000070d9'fb677000-000070d9'fb72cfff r-x     74000     b6000  /vendor/lib64/android.hardware.radio@1.1.so (BuildId: 0d73255c5b16bab1fd4c25e374e8697f) (load bias 0x1000)
+    000070d9'fb72d000-000070d9'fb73efff r--    129000     12000  /vendor/lib64/android.hardware.radio@1.1.so (BuildId: 0d73255c5b16bab1fd4c25e374e8697f) (load bias 0x1000)
+    000070d9'fb73f000-000070d9'fb73ffff rw-    13a000      1000  /vendor/lib64/android.hardware.radio@1.1.so (BuildId: 0d73255c5b16bab1fd4c25e374e8697f) (load bias 0x1000)
+    000070d9'fb75d000-000070d9'fb76afff r--         0      e000  /apex/com.android.vndk.v31/lib64/android.system.suspend@1.0.so (BuildId: 9499981d3663f2bd6396bafa0de6a585) (load bias 0x1000)
+    000070d9'fb76b000-000070d9'fb778fff r-x      d000      e000  /apex/com.android.vndk.v31/lib64/android.system.suspend@1.0.so (BuildId: 9499981d3663f2bd6396bafa0de6a585) (load bias 0x1000)
+    000070d9'fb779000-000070d9'fb77cfff r--     1a000      4000  /apex/com.android.vndk.v31/lib64/android.system.suspend@1.0.so (BuildId: 9499981d3663f2bd6396bafa0de6a585) (load bias 0x1000)
+    000070d9'fb77d000-000070d9'fb77dfff rw-     1d000      1000  /apex/com.android.vndk.v31/lib64/android.system.suspend@1.0.so (BuildId: 9499981d3663f2bd6396bafa0de6a585) (load bias 0x1000)
+    000070d9'fb788000-000070d9'fb7a8fff r--         0     21000  /apex/com.android.vndk.v31/lib64/libprocessgroup.so (BuildId: cb75edc462f0848400a97fb7a8697e4d) (load bias 0x1000)
+    000070d9'fb7a9000-000070d9'fb7defff r-x     20000     36000  /apex/com.android.vndk.v31/lib64/libprocessgroup.so (BuildId: cb75edc462f0848400a97fb7a8697e4d) (load bias 0x1000)
+    000070d9'fb7df000-000070d9'fb7e1fff r--     55000      3000  /apex/com.android.vndk.v31/lib64/libprocessgroup.so (BuildId: cb75edc462f0848400a97fb7a8697e4d) (load bias 0x1000)
+    000070d9'fb7e2000-000070d9'fb7e2fff rw-     57000      1000  /apex/com.android.vndk.v31/lib64/libprocessgroup.so (BuildId: cb75edc462f0848400a97fb7a8697e4d) (load bias 0x1000)
+    000070d9'fb800000-000070d9'fb8a2fff r--         0     a3000  /vendor/lib64/android.hardware.radio@1.5.so (BuildId: 4802ea2cbb556cab989ce96bc08f0dff) (load bias 0x1000)
+    000070d9'fb8a3000-000070d9'fb99efff r-x     a2000     fc000  /vendor/lib64/android.hardware.radio@1.5.so (BuildId: 4802ea2cbb556cab989ce96bc08f0dff) (load bias 0x1000)
+    000070d9'fb99f000-000070d9'fb9b9fff r--    19d000     1b000  /vendor/lib64/android.hardware.radio@1.5.so (BuildId: 4802ea2cbb556cab989ce96bc08f0dff) (load bias 0x1000)
+    000070d9'fb9ba000-000070d9'fb9bafff rw-    1b7000      1000  /vendor/lib64/android.hardware.radio@1.5.so (BuildId: 4802ea2cbb556cab989ce96bc08f0dff) (load bias 0x1000)
+    000070d9'fb9c8000-000070d9'fb9dcfff r--         0     15000  /vendor/lib64/android.hardware.radio.config@1.3.so (BuildId: 96872fb3ce9e026027b815bd53f8fbc1) (load bias 0x1000)
+    000070d9'fb9dd000-000070d9'fb9f3fff r-x     14000     17000  /vendor/lib64/android.hardware.radio.config@1.3.so (BuildId: 96872fb3ce9e026027b815bd53f8fbc1) (load bias 0x1000)
+    000070d9'fb9f4000-000070d9'fb9f7fff r--     2a000      4000  /vendor/lib64/android.hardware.radio.config@1.3.so (BuildId: 96872fb3ce9e026027b815bd53f8fbc1) (load bias 0x1000)
+    000070d9'fb9f8000-000070d9'fb9f8fff rw-     2d000      1000  /vendor/lib64/android.hardware.radio.config@1.3.so (BuildId: 96872fb3ce9e026027b815bd53f8fbc1) (load bias 0x1000)
+    000070d9'fba1b000-000070d9'fba1bfff r--         0      1000  /apex/com.android.runtime/lib64/bionic/libdl.so (BuildId: 16f70b87c1f97559d6613ca614f56d0e) (load bias 0x1000)
+    000070d9'fba1c000-000070d9'fba1cfff r-x         0      1000  /apex/com.android.runtime/lib64/bionic/libdl.so (BuildId: 16f70b87c1f97559d6613ca614f56d0e) (load bias 0x1000)
+    000070d9'fba1d000-000070d9'fba1dfff r--         0      1000  /apex/com.android.runtime/lib64/bionic/libdl.so (BuildId: 16f70b87c1f97559d6613ca614f56d0e) (load bias 0x1000)
+    000070d9'fba1e000-000070d9'fba1efff ---         0      1000
+    000070d9'fba1f000-000070d9'fba1ffff r--         0      1000  [anon:.bss]
+    000070d9'fba50000-000070d9'fba62fff r--         0     13000  /vendor/lib64/android.hardware.radio.config@1.2.so (BuildId: 259ce9defdf0971eaed4f9490f2054a6) (load bias 0x1000)
+    000070d9'fba63000-000070d9'fba75fff r-x     12000     13000  /vendor/lib64/android.hardware.radio.config@1.2.so (BuildId: 259ce9defdf0971eaed4f9490f2054a6) (load bias 0x1000)
+    000070d9'fba76000-000070d9'fba79fff r--     24000      4000  /vendor/lib64/android.hardware.radio.config@1.2.so (BuildId: 259ce9defdf0971eaed4f9490f2054a6) (load bias 0x1000)
+    000070d9'fba7a000-000070d9'fba7afff rw-     27000      1000  /vendor/lib64/android.hardware.radio.config@1.2.so (BuildId: 259ce9defdf0971eaed4f9490f2054a6) (load bias 0x1000)
+    000070d9'fba96000-000070d9'fba96fff r--         0      1000  /apex/com.android.vndk.v31/lib64/android.hidl.safe_union@1.0.so (BuildId: 818f8f908618234cd6855b2043780253) (load bias 0x1000)
+    000070d9'fba97000-000070d9'fba97fff r-x         0      1000  /apex/com.android.vndk.v31/lib64/android.hidl.safe_union@1.0.so (BuildId: 818f8f908618234cd6855b2043780253) (load bias 0x1000)
+    000070d9'fba98000-000070d9'fba98fff r--         0      1000  /apex/com.android.vndk.v31/lib64/android.hidl.safe_union@1.0.so (BuildId: 818f8f908618234cd6855b2043780253) (load bias 0x1000)
+    000070d9'fbac3000-000070d9'fbad6fff r--         0     14000  /system/lib64/libbase.so (BuildId: a5f823bb6cb32d94038f9d5b24374cd9) (load bias 0x1000)
+    000070d9'fbad7000-000070d9'fbb01fff r-x     13000     2b000  /system/lib64/libbase.so (BuildId: a5f823bb6cb32d94038f9d5b24374cd9) (load bias 0x1000)
+    000070d9'fbb02000-000070d9'fbb03fff r--     3d000      2000  /system/lib64/libbase.so (BuildId: a5f823bb6cb32d94038f9d5b24374cd9) (load bias 0x1000)
+    000070d9'fbb04000-000070d9'fbb04fff rw-     3e000      1000  /system/lib64/libbase.so (BuildId: a5f823bb6cb32d94038f9d5b24374cd9) (load bias 0x1000)
+    000070d9'fbb4d000-000070d9'fbb90fff r--         0     44000  /apex/com.android.runtime/lib64/bionic/libc.so (BuildId: 5db8d317d3741b337ef046540bbdd0f7) (load bias 0x1000)
+    000070d9'fbb91000-000070d9'fbc1efff r-x     43000     8e000  /apex/com.android.runtime/lib64/bionic/libc.so (BuildId: 5db8d317d3741b337ef046540bbdd0f7) (load bias 0x1000)
+    000070d9'fbc1f000-000070d9'fbc23fff r--     d0000      5000  /apex/com.android.runtime/lib64/bionic/libc.so (BuildId: 5db8d317d3741b337ef046540bbdd0f7) (load bias 0x1000)
+    000070d9'fbc24000-000070d9'fbc24fff rw-     d4000      1000  /apex/com.android.runtime/lib64/bionic/libc.so (BuildId: 5db8d317d3741b337ef046540bbdd0f7) (load bias 0x1000)
+    000070d9'fbc25000-000070d9'fbc29fff rw-         0      5000  [anon:.bss]
+    000070d9'fbc2a000-000070d9'fbc2afff r--         0      1000  [anon:.bss]
+    000070d9'fbc2b000-000070d9'fc17ffff rw-         0    555000  [anon:.bss]
+    000070d9'fc1d5000-000070d9'fc1dbfff r--         0      7000  /apex/com.android.vndk.v31/lib64/libcutils.so (BuildId: ba96233631b5a457be8fe6c542794b94) (load bias 0x1000)
+    000070d9'fc1dc000-000070d9'fc1e4fff r-x      6000      9000  /apex/com.android.vndk.v31/lib64/libcutils.so (BuildId: ba96233631b5a457be8fe6c542794b94) (load bias 0x1000)
+    000070d9'fc1e5000-000070d9'fc1e6fff r--      e000      2000  /apex/com.android.vndk.v31/lib64/libcutils.so (BuildId: ba96233631b5a457be8fe6c542794b94) (load bias 0x1000)
+    000070d9'fc1e7000-000070d9'fc1e7fff rw-      f000      1000  /apex/com.android.vndk.v31/lib64/libcutils.so (BuildId: ba96233631b5a457be8fe6c542794b94) (load bias 0x1000)
+    000070d9'fc200000-000070d9'ffdfffff ---         0   3c00000
+    000070d9'ffe4e000-000070d9'ffe98fff r--         0     4b000  /apex/com.android.vndk.v31/lib64/libbinder.so (BuildId: 1dd97fdf5cd36fffdc7e2579bcbc38cb) (load bias 0x1000)
+    000070d9'ffe99000-000070d9'ffee6fff r-x     4a000     4e000  /apex/com.android.vndk.v31/lib64/libbinder.so (BuildId: 1dd97fdf5cd36fffdc7e2579bcbc38cb) (load bias 0x1000)
+    000070d9'ffee7000-000070d9'ffef5fff r--     97000      f000  /apex/com.android.vndk.v31/lib64/libbinder.so (BuildId: 1dd97fdf5cd36fffdc7e2579bcbc38cb) (load bias 0x1000)
+    000070d9'ffef6000-000070d9'ffef6fff rw-     a5000      1000  /apex/com.android.vndk.v31/lib64/libbinder.so (BuildId: 1dd97fdf5cd36fffdc7e2579bcbc38cb) (load bias 0x1000)
+    000070d9'fff41000-000070d9'fff41fff rw-         0      1000  [anon:bionic_alloc_small_objects]
+    000070d9'fffa6000-000070d9'fffabfff r--         0      6000  /vendor/lib64/libcuttlefish_fs.so (BuildId: 6e84ca27805d4319a368461baf402395) (load bias 0x1000)
+    000070d9'fffac000-000070d9'fffb3fff r-x      5000      8000  /vendor/lib64/libcuttlefish_fs.so (BuildId: 6e84ca27805d4319a368461baf402395) (load bias 0x1000)
+    000070d9'fffb4000-000070d9'fffb5fff r--      c000      2000  /vendor/lib64/libcuttlefish_fs.so (BuildId: 6e84ca27805d4319a368461baf402395) (load bias 0x1000)
+    000070d9'ffff4000-000070d9'ffff4fff rw-         0      1000  [anon:bionic_alloc_small_objects]
+    000070da'00023000-000070da'00042fff r--         0     20000  /dev/__properties__/u:object_r:vendor_net_eth0_prop:s0
+    000070da'00043000-000070da'0004dfff r--         0      b000  /vendor/lib64/libcuttlefish_utils.so (BuildId: 31fb58ed27c7e25e51592af3465e23a5) (load bias 0x1000)
+    000070da'0004e000-000070da'0005efff r-x      a000     11000  /vendor/lib64/libcuttlefish_utils.so (BuildId: 31fb58ed27c7e25e51592af3465e23a5) (load bias 0x1000)
+    000070da'0005f000-000070da'00060fff r--     1a000      2000  /vendor/lib64/libcuttlefish_utils.so (BuildId: 31fb58ed27c7e25e51592af3465e23a5) (load bias 0x1000)
+    000070da'00061000-000070da'00061fff rw-     1b000      1000  /vendor/lib64/libcuttlefish_utils.so (BuildId: 31fb58ed27c7e25e51592af3465e23a5) (load bias 0x1000)
+    000070da'0006e000-000070da'0008dfff r--         0     20000  /dev/__properties__/u:object_r:property_service_version_prop:s0
+    000070da'0008e000-000070da'0008efff ---         0      1000
+    000070da'0008f000-000070da'00096fff rw-         0      8000  [anon:thread signal stack]
+    000070da'00097000-000070da'000b6fff r--         0     20000  /dev/__properties__/u:object_r:vts_config_prop:s0
+    000070da'000b7000-000070da'000d6fff r--         0     20000  /dev/__properties__/u:object_r:hal_instrumentation_prop:s0
+    000070da'000d7000-000070da'000f6fff r--         0     20000  /dev/__properties__/u:object_r:hwservicemanager_prop:s0
+    000070da'000f7000-000070da'00116fff r--         0     20000  /dev/__properties__/u:object_r:vendor_qemu_prop:s0
+    000070da'00117000-000070da'00119fff r--         0      3000  /system/lib64/libnetd_client.so (BuildId: fca83704b0810ba532469a3f9cabc46e) (load bias 0x1000)
+    000070da'0011a000-000070da'0011afff ---         0      1000
+    000070da'0011b000-000070da'0011efff r-x      3000      4000  /system/lib64/libnetd_client.so (BuildId: fca83704b0810ba532469a3f9cabc46e) (load bias 0x1000)
+    000070da'0011f000-000070da'00120fff r--      6000      2000  /system/lib64/libnetd_client.so (BuildId: fca83704b0810ba532469a3f9cabc46e) (load bias 0x1000)
+    000070da'00121000-000070da'00121fff rw-      7000      1000  /system/lib64/libnetd_client.so (BuildId: fca83704b0810ba532469a3f9cabc46e) (load bias 0x1000)
+    000070da'00123000-000070da'00123fff ---         0      1000
+    000070da'00124000-000070da'0012bfff rw-         0      8000  [anon:thread signal stack]
+    000070da'0012c000-000070da'0014bfff r--         0     20000  /dev/__properties__/u:object_r:bootloader_prop:s0
+    000070da'0014c000-000070da'0014cfff ---         0      1000
+    000070da'0014d000-000070da'00154fff rw-         0      8000  [anon:thread signal stack]
+    000070da'00155000-000070da'00174fff r--         0     20000  /dev/__properties__/u:object_r:vendor_default_prop:s0
+    000070da'00175000-000070da'00194fff r--         0     20000  /dev/__properties__/u:object_r:heapprofd_prop:s0
+    000070da'00195000-000070da'001b4fff r--         0     20000  /dev/__properties__/u:object_r:libc_debug_prop:s0
+    000070da'001b5000-000070da'001d4fff r--         0     20000  /dev/__properties__/u:object_r:debug_prop:s0
+    000070da'001d5000-000070da'001f4fff r--         0     20000  /dev/__properties__/properties_serial
+    000070da'001f5000-000070da'001f7fff rw-         0      3000  [anon:System property context nodes]
+    000070da'001f8000-000070da'00207fff r--         0     10000  /dev/__properties__/property_info
+    000070da'00208000-000070da'00208fff ---         0      1000
+    000070da'00209000-000070da'0020bfff rw-         0      3000  [anon:stack_and_tls:main]
+    000070da'0020c000-000070da'0020cfff ---         0      1000
+    000070da'00211000-000070da'00230fff r--         0     20000  /dev/__properties__/u:object_r:build_prop:s0
+    000070da'00231000-000070da'00250fff r--         0     20000  /dev/__properties__/u:object_r:log_tag_prop:s0
+    000070da'00251000-000070da'00270fff r--         0     20000  /dev/__properties__/u:object_r:vendor_socket_hook_prop:s0
+    000070da'00271000-000070da'002d4fff r--         0     64000  [anon:linker_alloc]
+    000070da'002d5000-000070da'002d5fff rw-         0      1000  [anon:bionic_alloc_small_objects]
+    000070da'002d7000-000070da'002d7fff rw-         0      1000  [anon:bionic_alloc_small_objects]
+    000070da'002d9000-000070da'002dafff rw-         0      2000  [anon:bionic_alloc_small_objects]
+    000070da'002dd000-000070da'00340fff r--         0     64000  [anon:linker_alloc]
+    000070da'00341000-000070da'00344fff rw-         0      4000  [anon:bionic_alloc_small_objects]
+    000070da'00346000-000070da'00349fff rw-         0      4000  [anon:bionic_alloc_small_objects]
+    000070da'0034b000-000070da'0034bfff rw-         0      1000  [anon:bionic_alloc_small_objects]
+    000070da'0034c000-000070da'0034cfff rw-         0      1000  [anon:bionic_alloc_lob]
+    000070da'0034d000-000070da'0034ffff rw-         0      3000  [anon:bionic_alloc_small_objects]
+    000070da'00350000-000070da'0036ffff r--         0     20000  /dev/__properties__/u:object_r:vndk_prop:s0
+    000070da'00370000-000070da'00372fff rw-         0      3000  [anon:bionic_alloc_small_objects]
+    000070da'00373000-000070da'00373fff rw-         0      1000  [anon:bionic_alloc_lob]
+    000070da'00374000-000070da'003d7fff r--         0     64000  [anon:linker_alloc]
+    000070da'003d8000-000070da'003d8fff rw-         0      1000  [anon:bionic_alloc_small_objects]
+    000070da'003d9000-000070da'003f8fff r--         0     20000  /dev/__properties__/u:object_r:debug_prop:s0
+    000070da'003f9000-000070da'00418fff r--         0     20000  /dev/__properties__/u:object_r:build_prop:s0
+    000070da'00419000-000070da'00419fff ---         0      1000
+    000070da'0041a000-000070da'00421fff rw-         0      8000
+    000070da'00422000-000070da'00422fff ---         0      1000
+    000070da'00423000-000070da'00442fff r--         0     20000  /dev/__properties__/properties_serial
+    000070da'00443000-000070da'00445fff rw-         0      3000  [anon:System property context nodes]
+    000070da'00446000-000070da'00455fff r--         0     10000  /dev/__properties__/property_info
+    000070da'00456000-000070da'004b9fff r--         0     64000  [anon:linker_alloc]
+    000070da'004ba000-000070da'004bbfff rw-         0      2000  [anon:bionic_alloc_small_objects]
+    000070da'004bc000-000070da'004bcfff r--         0      1000  [anon:atexit handlers]
+    000070da'004bd000-000070da'004bdfff ---         0      1000
+    000070da'004be000-000070da'004c5fff rw-         0      8000  [anon:thread signal stack]
+    000070da'004c6000-000070da'004c6fff rw-         0      1000  [anon:arc4random data]
+    000070da'004c8000-000070da'004c8fff r--         0      1000  [anon:atexit handlers]
+    000070da'004c9000-000070da'004c9fff rw-         0      1000  [anon:arc4random data]
+    000070da'004ca000-000070da'0050dfff r--         0     44000  /apex/com.android.runtime/bin/linker64 (BuildId: a7680631649e2adb992974846d108305) (load bias 0x1000)
+    000070da'0050e000-000070da'00600fff r-x     43000     f3000  /apex/com.android.runtime/bin/linker64 (BuildId: a7680631649e2adb992974846d108305) (load bias 0x1000)
+    000070da'00601000-000070da'00608fff r--    135000      8000  /apex/com.android.runtime/bin/linker64 (BuildId: a7680631649e2adb992974846d108305) (load bias 0x1000)
+    000070da'00609000-000070da'0060afff rw-    13c000      2000  /apex/com.android.runtime/bin/linker64 (BuildId: a7680631649e2adb992974846d108305) (load bias 0x1000)
+    000070da'0060b000-000070da'0060efff rw-         0      4000  [anon:.bss]
+    000070da'0060f000-000070da'0060ffff r--         0      1000  [anon:.bss]
+    000070da'00610000-000070da'00615fff rw-         0      6000  [anon:.bss]
+    00007ffe'9ddb8000-00007ffe'9ddd8fff rw-         0     21000  [stack]
+    00007ffe'9ddfb000-00007ffe'9ddfefff r--         0      4000  [vvar]
+    00007ffe'9ddff000-00007ffe'9ddfffff r-x         0      1000  [vdso]
+    ffffffff'ff600000-ffffffff'ff600fff --x         0      1000  [vsyscall]
+--------- tail end of log main
+01-02 07:47:57.314   507   507 I HidlServiceManagement: Registered android.hardware.radio@1.6::IRadio/slot1
+01-02 07:47:57.315   507   507 I HidlServiceManagement: Registered android.hardware.radio.config@1.3::IRadioConfig/default
+01-02 07:48:11.529   507   507 E RIL     : Error 0 opening logical channel: 0
+01-02 07:48:11.758   507   507 E RIL     : Error 0 opening logical channel: 0
+01-02 07:48:12.971   507   507 E RIL     : Error 0 transmitting APDU: 0
+01-02 07:48:13.227   507   507 E RIL     : Error 0 transmitting APDU: 0
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+Cmdline: /vendor/bin/hw/libgoldfish-rild
+pid: 507, tid: 507, name: libgoldfish-ril  >>> /vendor/bin/hw/libgoldfish-rild <<<
+uid: 1001
+    rax fffffffffffffffc  rbx 0000000000000000  rcx 000070d9fbbff9e7  rdx 00007ffe9ddd7ce0
+    r8  0000000000000000  r9  000070d8c4549f10  r10 0000000000000007  r11 0000000000000206
+    r12 000070d8c4549fb8  r13 000062edfb8d56f0  r14 000070d8c454a040  r15 000070d8c4549f10
+    rdi 0000000000000005  rsi 00000000c0306201
+    rbp 00007ffe9ddd7ce0  rsp 00007ffe9ddd7b38  rip 000070d9fbbff9e7
+
+backtrace:
+      #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #02 pc 0000000000052f34  /apex/com.android.vndk.v31/lib64/libhidlbase.so (android::hardware::IPCThreadState::getAndExecuteCommand()+228) (BuildId: 1b2830381a3a99bb7020eaf0662a032b)
+      #03 pc 0000000000052d89  /apex/com.android.vndk.v31/lib64/libhidlbase.so (android::hardware::IPCThreadState::joinThreadPool(bool)+89) (BuildId: 1b2830381a3a99bb7020eaf0662a032b)
+      #04 pc 0000000000002efc  /vendor/bin/hw/libgoldfish-rild (main+1132) (BuildId: ea4223360854a2d209fe490007442647)
+      #05 pc 0000000000050079  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+89) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+Cmdline: /vendor/bin/hw/libgoldfish-rild
+pid: 507, tid: 523, name: libgoldfish-ril  >>> /vendor/bin/hw/libgoldfish-rild <<<
+uid: 1001
+    rax fffffffffffffdfe  rbx 000070d764531bc0  rcx 000070d9fbc00a8a  rdx 0000000000000000
+    r8  000070d764531b70  r9  0000000000000000  r10 0000000000000000  r11 0000000000000246
+    r12 000070d764531be0  r13 000070d764531b70  r14 0000000000000000  r15 0000000000000000
+    rdi 0000000000000007  rsi 000070d764531be0
+    rbp 0000000000000007  rsp 000070d764531b68  rip 000070d9fbc00a8a
+
+backtrace:
+      #00 pc 00000000000b3a8a  /apex/com.android.runtime/lib64/bionic/libc.so (__pselect6+10) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #01 pc 000000000006a46d  /apex/com.android.runtime/lib64/bionic/libc.so (select+93) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #02 pc 00000000000364db  /vendor/lib64/libril-modem-lib.so (ril_event_loop()+379) (BuildId: 20ed66db338c896f8f2bd6e5430fa953)
+      #03 pc 0000000000032a65  /vendor/lib64/libril-modem-lib.so (android::eventLoop(void*)+245) (BuildId: 20ed66db338c896f8f2bd6e5430fa953)
+      #04 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #05 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+Cmdline: /vendor/bin/hw/libgoldfish-rild
+pid: 507, tid: 524, name: libgoldfish-ril  >>> /vendor/bin/hw/libgoldfish-rild <<<
+uid: 1001
+    rax fffffffffffffe00  rbx 0000000000000000  rcx 000070d9fbba7df8  rdx 0000000000000004
+    r8  0000000000000000  r9  00000000ffffffff  r10 0000000000000000  r11 0000000000000246
+    r12 000070d7617fbff0  r13 0000000000000000  r14 0000000000000004  r15 000070d9f4e6adac
+    rdi 000070d9f4e6adac  rsi 0000000000000089
+    rbp 0000000000000089  rsp 000070d7617fbbd8  rip 000070d9fbba7df8
+
+backtrace:
+      #00 pc 000000000005adf8  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+24) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #01 pc 000000000005f422  /apex/com.android.runtime/lib64/bionic/libc.so (__futex_wait_ex(void volatile*, bool, int, bool, timespec const*)+146) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #02 pc 00000000000c68e2  /apex/com.android.runtime/lib64/bionic/libc.so (pthread_cond_wait+50) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #03 pc 000000000000a65a  /vendor/lib64/libcuttlefish-ril-2.so (mainLoop+330) (BuildId: b8b8c7f6406ad1356eb98dbcf25d77b5)
+      #04 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+      #05 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55) (BuildId: 5db8d317d3741b337ef046540bbdd0f7)
+
+open files:
+    fd 0: /dev/null (unowned)
+    fd 1: /dev/null (unowned)
+    fd 2: /dev/null (unowned)
+    fd 3: socket:[27138] (unowned)
+    fd 4: /dev/pmsg0 (unowned)
+    fd 5: /dev/binderfs/hwbinder (unowned)
+    fd 6: pipe:[28852] (unowned)
+    fd 7: pipe:[28852] (unowned)
+    fd 8: /dev/vport7p1 (unowned)
+    fd 9: /sys/kernel/tracing/trace_marker (unowned)
+--------- log main
+01-02 07:47:57.314   507   507 I HidlServiceManagement: Registered android.hardware.radio@1.6::IRadio/slot1
+01-02 07:47:57.315   507   507 I HidlServiceManagement: Registered android.hardware.radio.config@1.3::IRadioConfig/default
+01-02 07:48:11.529   507   507 E RIL     : Error 0 opening logical channel: 0
+01-02 07:48:11.758   507   507 E RIL     : Error 0 opening logical channel: 0
+01-02 07:48:12.971   507   507 E RIL     : Error 0 transmitting APDU: 0
+01-02 07:48:13.227   507   507 E RIL     : Error 0 transmitting APDU: 0
