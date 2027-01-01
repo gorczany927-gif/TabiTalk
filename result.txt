@@ -1,0 +1,11 @@
+OK   旧版：两部分下完进首页  238s
+OK   旧版：模型都在  29
+OK   新版直接装在旧版上面  all command complete in 992 ms
+All files should be loaded. Notifying the device.
+OK   新版：直接进首页，不要求重新下载  com.tabitalk.app/nie.translator.rtranslator.tabitalk.HomeActivity
+OK   模型文件一个不少、大小不变  29 → 29 
+OK   离线准备：全部显示已安装
+OK   新版：断网拍照翻译  完成：4 段，121.8 秒
+OK   没有闪退
+
+8/8 ok
