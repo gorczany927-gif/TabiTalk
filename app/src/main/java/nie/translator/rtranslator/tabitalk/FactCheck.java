@@ -43,7 +43,7 @@ public final class FactCheck {
     /** Every number of a Chinese sentence, as digits. Ones in words (一个) are left out: other languages often drop them. */
     static Set<String> numbersInChinese(String text) {
         Set<String> out = new LinkedHashSet<>();
-        String s = NOT_A_NUMBER.matcher(apart(text)).replaceAll(" ");
+        String s = NOT_A_NUMBER.matcher(apart(nie.translator.rtranslator.voice_translation.neural_networks.translation.SpokenChinese.ranges(text))).replaceAll(" ");
         Matcher m = DIGITS.matcher(s);
         while (m.find()) out.add(trim0(m.group()));
         m = ZH_COUNT.matcher(s);
@@ -90,7 +90,7 @@ public final class FactCheck {
     }
 
     private static final String[][] JA_WORDS = {
-            {"1", "ひとつ|ひとり|一つ|一人|1つ"}, {"2", "ふたつ|ふたり|二人|二つ|両方|ペア|カップル|ツイン|ダブル|ふつか|2"}, {"3", "みっつ|三つ|みっか|3"}, {"4", "よっつ|四つ|よっか"},
+            {"1", "ひとつ|ひとり|一つ|一人|1つ"}, {"2", "ふたつ|ふたり|二人|二つ|両方|ペア|カップル|ツイン|ダブル|ふつか"}, {"3", "みっつ|三つ|みっか"}, {"4", "よっつ|四つ|よっか"},
             {"5", "いつつ|いつか"}, {"6", "むっつ|むいか"}, {"7", "ななつ|なのか"}, {"8", "やっつ|ようか"}, {"9", "ここのつ|ここのか"}, {"10", "とお(?!り)|とおか"}, {"20", "はたち|はつか"}, {"30", "半"}};
 
     /** Every number a Japanese sentence can be read as holding: digits, kanji numbers, ふたつ, 午後3時 as 3 and 15. */

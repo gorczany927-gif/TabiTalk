@@ -10,7 +10,8 @@ import nie.translator.rtranslator.voice_translation.neural_networks.translation.
 
 /**
  * How long one waits, before (v1.0.59: a sentence at a time, one warm cache) and now, in the same order of work: a conversation in which
- * the speakers take turns and every Chinese sentence is looked back at, then 32 lines of a menu.
+ * the speakers take turns and every Chinese sentence is looked back at, then 64 lines of menus, labels and signs not used for tuning.
+ * "before" runs in a folder with the files of v1.0.59.
  * Written against what both versions have; "now" goes through AppEval, which only the new version can compile.
  * usage: Speed graph.onnx tokenizer.json before | Speed … now assets
  */
@@ -21,12 +22,13 @@ public class Speed {
 
     public static void main(String[] a) throws Exception {
         List<String> menu = new ArrayList<>();
-        for (String l : Files.readAllLines(Paths.get("ci/blind8/sets/names_t.tsv"), StandardCharsets.UTF_8)) if (menu.size() < 32 && !l.startsWith("#") && !l.isEmpty()) menu.add(l.split("\t")[0]);
+        for (String l : Files.readAllLines(Paths.get("ci/blind8/sets/names_h.tsv"), StandardCharsets.UTF_8)) if (menu.size() < 64 && !l.startsWith("#") && !l.isEmpty()) menu.add(l.split("\t")[0]);
         HuggingFaceTokenizer hf = HuggingFaceTokenizer.newInstance(Paths.get(a[1]));
         java.util.function.Function<String, int[]> ids = s -> { long[] l = hf.encode(s, false, false).getIds(); int[] r = new int[l.length]; for (int i = 0; i < r.length; i++) r[i] = (int) l[i]; return r; };
         TravelGlossary.modelKnowsPlainWords = true;
         if (a[2].equals("before")) {
             HyFast m = new HyFast(OrtEnvironment.getEnvironment(), a[0], 4, ids.apply("<｜hy_place▁holder▁no▁2｜>")[0]);
+            TravelGlossary.extraJaZh = new MenuDictionary(new java.io.FileInputStream("app/src/main/assets/menu/ja_zh.tsv"))::entriesIn;
             long first = 0, all = 0;
             for (int round = 0; round < 3; round++) {
                 first = all = 0;
@@ -37,9 +39,11 @@ public class Speed {
                     if (zh) m.generate(ids.apply(prompt(hf.decode(Arrays.stream(out).asLongStream().toArray()), false)), 128, null);
                 }
             }
+            MenuDictionary d = new MenuDictionary(new java.io.FileInputStream("app/src/main/assets/menu/ja_zh.tsv"));
+            MenuEngine engine = new MenuEngine(d, (t, x, y) -> { try { return hf.decode(Arrays.stream(m.generate(ids.apply(prompt(t, false)), 128, null)).asLongStream().toArray()); } catch (Exception e) { throw new RuntimeException(e); } });
             long t0 = System.nanoTime();
-            for (String s : menu) m.generate(ids.apply(prompt(s, false)), 128, null);
-            System.out.printf("before: first word after %d ms, sentence after %d ms; %d menu lines %.1f s%n", first / TALK.length, all / TALK.length, menu.size(), (System.nanoTime() - t0) / 1e9);
+            for (String s : menu) engine.translate(s, "jpn", "zho");
+            System.out.printf("before: first word after %d ms, sentence after %d ms; %d lines of photographs %.1f s (%d by the model)%n", first / TALK.length, all / TALK.length, menu.size(), (System.nanoTime() - t0) / 1e9, engine.modelCalls());
         } else AppEval.talk(a[0], a[1], a[3], TALK, menu);
     }
 

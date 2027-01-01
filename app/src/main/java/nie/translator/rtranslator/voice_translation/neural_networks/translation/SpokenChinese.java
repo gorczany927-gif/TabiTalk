@@ -152,6 +152,7 @@ public final class SpokenChinese {
         rule("刷不出(去|站)", "刷卡出不了检票口", "卡|票|站|闸", null);
         rule("(麻烦|请|师傅)?(您|你)?(能不能|能)?(把车)?开快(点|一点)(儿)?", "请开车开快一点", "麻烦|师傅|赶|飞机|火车|车|快点", "窗|门|空调|冷气");
         rule("(?<![面背钱书皮])包(子)?(?=(要|用|不用|需要|能|可以)?(不)?(加热|热一下|热热))", "面包");
+        rule("限购(几|多少)", "最多能买$1");
         rule("味(儿|道)?(大|重|冲)的?", "气味大的", "味儿|带|车|吃", "口味|味道(不错|好)");
         rule("说话(有点(儿)?|太|挺|很)?冲", "说话的语气不客气");
         rule("(卡|交通卡|票)刷进去了", "进站的时候$1刷成功了");
@@ -168,17 +169,17 @@ public final class SpokenChinese {
         rule("小(一|1)号的?", "小一个尺码的", "衣|鞋|裤|尺码|松|大了|试|穿", null);
     }
 
-    private static final Pattern RANGE = Pattern.compile("(?<![一二三四五六七八九百千])(十)?([一二三四五六七八])([二三四五六七八九])(十)?(?=(多|来)?(个|岁|天|点|块|分钟|人|位|年|公里|米|次|瓶|件|度|张|小时|日元))");
+    private static final Pattern RANGE = Pattern.compile("(?<![一二三四五六七八九百千])(十)?([一二两三四五六七八])([二三四五六七八九])(十)?(?=(多|来)?(个|岁|天|点|块|分钟|人|位|年|公里|米|次|瓶|件|度|张|小时|日元|晚|站|杯|份|盒|片|粒|斤|公斤|周|月|楼))");
 
-    /** 七八岁 is 7到8岁 and 二三十个 20到30个: the model reads the two numbers as one, 78. */
-    private static String ranges(String t) {
+    /** 七八岁 is 7、8岁 and 二三十个 20、30个: the model reads the two numbers as one, 78, and with 到 between them still does. */
+    public static String ranges(String t) {
         Matcher m = RANGE.matcher(t);
         StringBuffer sb = new StringBuffer();
         String n = "一二三四五六七八九";
         while (m.find()) {
-            int a = n.indexOf(m.group(2)) + 1, b = n.indexOf(m.group(3)) + 1;
+            int a = m.group(2).equals("两") ? 2 : n.indexOf(m.group(2)) + 1, b = n.indexOf(m.group(3)) + 1;
             boolean teens = m.group(1) != null, tens = m.group(4) != null;
-            m.appendReplacement(sb, a >= b || b - a > 2 || teens && tens ? m.group() : teens ? "1" + a + "到1" + b : tens ? a + "0到" + b + "0" : a + "到" + b);
+            m.appendReplacement(sb, a >= b || b - a > 2 || teens && tens ? m.group() : teens ? "1" + a + "、1" + b : tens ? a + "0、" + b + "0" : a + "、" + b);
         }
         return m.appendTail(sb).toString();
     }

@@ -176,6 +176,11 @@ public class InterpreterTest {
         assertEquals(new ArrayList<String>(), ChineseCheck.missingAllergens("卵焼きをください", "请给我这个"));
     }
 
+    @Test public void twoPeopleOrThreeAreNotTwentyThree() {
+        assertNotNull(FactCheck.warning("我们有两三个人。", "私たちは23人です。"));
+        assertNull(FactCheck.warning("我们有两三个人。", "私たちは2、3人です。"));
+    }
+
     @Test public void aQuestionStaysAQuestion() {
         assertNotNull(FactCheck.warning("会不会淋湿？", "濡れるかもしれません。"));
         for (String[] x : new String[][]{{"会不会淋湿？", "濡れますか？"}, {"能便宜点吗", "安くしてください。"}, {"这个多少钱", "おいくらですか。"}, {"我想问一下几点关门", "閉店は何時ですか。"}, {"这么好吃", "とてもおいしいです。"}})

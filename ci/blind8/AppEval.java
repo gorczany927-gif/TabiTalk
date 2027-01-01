@@ -44,6 +44,15 @@ public class AppEval {
         {"我们的末班车是23点40分。", "終電は23時40分です。"}, {"这道菜里有花生吗？", "この料理にピーナッツは入っていますか？"}, {"行李可以寄存到晚上8点。", "お荷物は夜8時までお預かりできます。"},
     };
 
+    /** What AppTranslator is for the photo screen. */
+    private static final class Lines implements TranslationBatch.Many, MenuEngine.Sure {
+        final Interpreter it;
+        Lines(Interpreter it) { this.it = it; }
+        @Override public String translate(String t, String x, String y) throws InterruptedException { return it.translate(t, x, y, null, null); }
+        @Override public void translateAll(List<String> t, String x, String y, TranslationBatch.Found e) throws InterruptedException { it.translateAll(t, x, y, e::found); }
+        @Override public float sureOf(String t) { return it.sureOf(t); }
+    }
+
     /** The conversation of Speed as the app holds it: the beginning is read while the person speaks, earlier turns go along. */
     static void talk(String graph, String tokenizer, String assets, String[][] talk, List<String> menu) throws Exception {
         HyRunner r = open(graph, tokenizer, 4);
@@ -68,12 +77,11 @@ public class AppEval {
             }
         }
         Interpreter it = interpreter(assets, r, "new");
+        MenuEngine engine = new MenuEngine(new MenuDictionary(new FileInputStream(assets + "/menu/ja_zh.tsv")), new Lines(it));
         long t0 = System.nanoTime();
-        List<Ask> asks = new ArrayList<>();
-        for (String m : menu) asks.add(new Ask(m, "jpn", "zho"));
-        r.translateAll(asks, (i, x) -> true);
+        engine.translateAll(menu, "jpn", "zho", (i, x) -> true);
         long n = talk.length * 1_000_000L;
-        System.out.printf("now: first word after %d ms, sentence after %d ms, done while the person speaks %d ms; %d menu lines %.1f s%n", first / n, all / n, ahead / n, menu.size(), (System.nanoTime() - t0) / 1e9);
+        System.out.printf("now: first word after %d ms, sentence after %d ms, done while the person speaks %d ms; %d lines of photographs %.1f s (%d by the model)%n", first / n, all / n, ahead / n, menu.size(), (System.nanoTime() - t0) / 1e9, engine.modelCalls());
         r.close();
     }
 
@@ -92,14 +100,9 @@ public class AppEval {
             long[] ms = new long[out.length];
             long t0 = System.nanoTime();
             if (names) {
-                class M implements TranslationBatch.Many, MenuEngine.Sure {
-                    @Override public String translate(String t, String x, String y) throws InterruptedException { return it.translate(t, x, y, null, null); }
-                    @Override public void translateAll(List<String> t, String x, String y, TranslationBatch.Found e) throws InterruptedException { it.translateAll(t, x, y, e::found); }
-                    @Override public float sureOf(String t) { return it.sureOf(t); }
-                }
                 List<String> texts = new ArrayList<>();
                 for (String[] x : rows) texts.add(x[0]);
-                new MenuEngine(menu, new M()).translateAll(texts, from, to, (i, t) -> { out[i] = t; ms[i] = (System.nanoTime() - t0) / 1_000_000; return true; });
+                new MenuEngine(menu, new Lines(it)).translateAll(texts, from, to, (i, t) -> { out[i] = t; ms[i] = (System.nanoTime() - t0) / 1_000_000; return true; });
             } else if (set.startsWith("dlg")) {
                 for (int i = 0; i < out.length; i++) {
                     String[] x = rows.get(i);

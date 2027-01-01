@@ -282,7 +282,7 @@ say what they mean, and other people's words cost 5 of 130), and an answer that 
 Every rule has sentences beside it that must not change (`SpokenTest`, `DiscountsTest`).
 
 **Checks behind it.** `ChineseCheck` mends old character forms, words said twice, N时 → N点, discounts; what it objects to (kana, cut off, a lost "not", lost numbers) is asked again in other words. A doubtful answer is never kept on disk, or its mark would be lost.
-Choosing among several answers by looking back was tried: 78 → 82 of 110 for four times the work, left out.
+Choosing among several answers by looking back was tried: 78 → 82 of 110 for four times the work, left out. Word hints behind the instruction instead of in front of it, so that the instruction stays warm with hints too: 98 → 90 of 110, 120 → 107 of 130, left out.
 
 **Kept on disk.** `TranslationStore`, `translations.tsv`, 2,000 texts, thrown away with every new version and with the history.
 
