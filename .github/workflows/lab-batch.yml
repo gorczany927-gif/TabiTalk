@@ -1,0 +1,27 @@
+# Speed of translating several texts at once, on an ARM server limited to the phone's instructions (branches lab/batch*).
+name: Lab batch
+on: { push: { branches: [ 'lab/batch*' ], paths: [ 'ci/batch/**', '.github/workflows/lab-batch.yml' ] } }
+permissions: { contents: write }
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { m: [ new, old ] } }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}", M: "${{ matrix.m }}" }
+        run: |
+          set -uxo pipefail
+          W=$RUNNER_TEMP/w; mkdir -p $W/out; R=$W/out/log.txt; lscpu | head -15 > $R; A=$PWD/app/src/main/assets/hy; cd ci/batch
+          python3 -m venv $W/v; . $W/v/bin/activate; pip install -q onnxruntime==1.32.0 onnx tokenizers==0.22.1 numpy
+          gcc -shared -fPIC -o $W/asphone.so asphone.c -ldl
+          if [ "$M" = new ]; then
+            B=https://github.com/${GITHUB_REPOSITORY}/releases/download/models-v1; mkdir $W/m
+            for p in hymt3-a.bin hymt3-b.bin hymt3-c.bin hymt3-d.bin hymt3-tokenizer.json; do curl -sSfL --retry 4 -o $W/m/$p $B/$p; done
+            python regraph.py $A/hymt3.onnx $W/m/b.onnx; T=$W/m/hymt3-tokenizer.json; G=$W/m/b.onnx
+          else
+            curl -sSfL --retry 4 -o $W/h.zip https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/HY-MT.zip; unzip -q $W/h.zip -d $W
+            python regraph.py $A/hymt15.onnx $W/HY-MT/b.onnx; T=$W/HY-MT/tokenizer.json; G=$W/HY-MT/b.onnx
+          fi
+          LD_PRELOAD=$W/asphone.so python arm.py $G $T >> $R 2>$W/err.txt; tail -3 $W/err.txt >> $R
+          cd $W/out && git init -q && git checkout -q -b x && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" x:refs/heads/ci-results/batch-$M
